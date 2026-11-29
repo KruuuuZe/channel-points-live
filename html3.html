@@ -7845,8 +7845,10 @@ const Tanks = {
     if (!t.dead && t.hp < .6 && Math.random() < (t.hp < .3 ? .5 : .2)) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-w * .25, w * .25), y: top + H * .35, vx: rand(-20, 20), vy: rand(-110, -50), r: rand(20, 40), at: now, life: rand(900, 1500), dark: 1 });
     if (t.dead && Math.random() < .6) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-w * .3, w * .3), y: top + H * .45, vx: rand(-20, 20), vy: rand(-140, -60), r: rand(30, 60), at: now, life: rand(1200, 2000), dark: 1 });
     // name (their Twitch color) and health bar above it
-    const cx = t.park ? Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)) : this.cx(t), ny = top - 70, bw = 260;       // (parked: over its barrel, the part that shows)
-    g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif"; g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, cx, ny); g.fillStyle = t.color; g.fillText(t.name, cx, ny);
+    let cx = t.park ? Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)) : this.cx(t); const ny = top - 70, bw = 260;       // (parked: over its barrel, the part that shows)
+    g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif";
+    { const nw = Math.max(g.measureText(t.name).width, bw + 8) / 2 + 20; cx = Math.max(nw, Math.min(2560 - nw, cx)); }       // (a long name is kept whole on screen, the bar under it moving with it)
+    g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, cx, ny); g.fillStyle = t.color; g.fillText(t.name, cx, ny);
     if (t.park || now < (t.intro || 0)) { g.font = "800 26px 'Segoe UI', sans-serif"; g.lineWidth = 6; g.strokeStyle = "#000"; const ws = "Win Streak: " + (t.streak || 0); g.strokeText(ws, cx, ny + 40); g.fillStyle = "#fde68a"; g.fillText(ws, cx, ny + 40); }
     if (!t.park && !(now < (t.intro || 0))) {                                            // (parked, waiting for the next battle: its name and win streak)
     g.fillStyle = "#000b"; g.fillRect(cx - bw / 2 - 4, ny + 26, bw + 8, 22); g.fillStyle = t.hp > .6 ? "#4ade80" : t.hp > .3 ? "#facc15" : "#ef4444"; g.fillRect(cx - bw / 2, ny + 30, bw * Math.max(0, t.hp), 14);
@@ -9623,7 +9625,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a9d00e3", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "c0b078d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
