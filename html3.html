@@ -7213,7 +7213,7 @@ const SharedVid = {
   st: { on: false, item: null }, key: "", player: null, endT: 0, ytWait: null, twWait: null,
   set(st) { this.st = Object.assign({ on: false, item: null }, st || {}); if (this.st.vol != null) this.setVol(this.st.vol); const it = this.st.on && this.st.item, k = it ? it.kind + ":" + it.id + ":" + (it.n || 0) : "";
     $("#svid").classList.toggle("on", !!it); if (k === this.key) { if (it) this.plate(it); return; } this.key = k; this.close(); if (it) this.open(it); Mirror.send(true); },
-  close() { clearTimeout(this.endT); clearInterval(this.cdT); this.vEl = null; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); try { this.player && this.player.destroy && this.player.destroy(); } catch (e) {} this.player = null; $("#svid .box").innerHTML = ""; Float.remove(this.fl); this.fl = null; setTimeout(() => Float.sweep(), 1200); },
+  close() { clearTimeout(this.endT); clearInterval(this.cdT); clearInterval(this.clipT); this.viaVod = false; this.clipAt = 0; this.vEl = null; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); try { this.player && this.player.destroy && this.player.destroy(); } catch (e) {} this.player = null; $("#svid .box").innerHTML = ""; Float.remove(this.fl); this.fl = null; setTimeout(() => Float.sweep(), 1200); },
   ended(why) { const k = this.key; this.close(); $("#svid").classList.remove("on"); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "svidEnded", key: k, why }); },
   /* the left ¾ (1920×1080): a frame with the sharer's name on its top edge, the video snug inside it */
   place(it, ar) { const box = $("#svid .box"), frm = $("#svid .frm"), tall = it.kind === "yt" && it.short, B = 34, T = 74, G = 12, AW = 1920, AH = 1080;     // G: room for the green ring's glow at the edges
@@ -7226,7 +7226,7 @@ const SharedVid = {
     if (who) { const b = document.createElement("b"); b.textContent = who; pl.append(b); } },        // just the sharer's name (no logo)
   vol: 1,
   setVol(v) { this.vol = Math.max(0, Math.min(1, +v)); if (isNaN(this.vol)) this.vol = 1; const p = this.player; if (!p) return;
-    try { if (p.setVolume && window.YT && p.getIframe) { p.unMute(); p.setVolume(Math.round(this.vol * 100)); } else if (p.setVolume) { p.setMuted(false); p.setVolume(this.vol); } } catch (e) {} },
+    try { if (p.setVolume && p.unMute) { p.unMute(); p.setVolume(Math.round(this.vol * 100)); } else if (p.setVolume) { p.setMuted(false); p.setVolume(this.vol); } } catch (e) {} },
   open(it) { const box = $("#svid .box");
     if (it.kind === "img") {          // a picture: shown (framed, its own shape) until it's switched off or another link is picked
       const key = this.key, im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer";
@@ -7249,9 +7249,8 @@ const SharedVid = {
       const go = () => v.play().catch(() => { v.muted = true; v.play().catch(fail); });       // (if the browser won't start it with sound, it starts muted rather than not at all)
       KickVid.attach(v, it.src, hls, fail).then(ok => { if (ok && this.key === key) go(); });
       this.endT = setTimeout(() => { if (this.key === key) this.ended("done"); }, ((+it.dur || 90) + 8) * 1000); }       // (in case it never says it has ended)
-    else if (it.kind === "clip") {          // a clip has no "ended" signal: it's closed when its length has played
-      const f = document.createElement("iframe"); f.allow = "autoplay; encrypted-media"; f.src = "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(it.id) + "&parent=" + host + "&autoplay=true&muted=false"; this.fl.h.replaceChildren(f);
-      this.endT = setTimeout(() => { if (this.key === key) this.ended("done"); }, ((+it.dur || 60) + 2) * 1000); }
+    else if (it.kind === "clip" && it.vid && it.off != null && +it.dur > 0) this.clipVod(it, key, host, div);
+    else if (it.kind === "clip") this.clipFrame(it, key, host);
     else this.tw().then(() => { if (this.key !== key || !window.Twitch || !Twitch.Player) return;
       const o = { parent: [host], autoplay: true, muted: false, width: "100%", height: "100%", controls: false }; if (it.kind === "vod") o.video = it.id; else o.channel = it.id;
       this.player = new Twitch.Player(div.id, o);
@@ -7259,6 +7258,23 @@ const SharedVid = {
       this.player.addEventListener(Twitch.Player.ENDED, () => { if (this.key === key) this.ended("done"); });
       if (Twitch.Player.OFFLINE) this.player.addEventListener(Twitch.Player.OFFLINE, () => { if (this.key === key && it.kind === "live") this.ended("offline"); }); });
     this.countdown(it); },
+  // a Twitch clip played as the part of its video it came from (Twitch's player for videos: it takes the volume slider,
+  // which Twitch's clip player can't). From where the clip starts, for the clip's length. If the video won't play
+  // (deleted, expired, subscribers only), the clip's own player takes over (its volume can't be changed)
+  clipVod(it, key, host, div) { this.viaVod = false;
+    this.tw().then(() => { if (this.key !== key) return; if (!window.Twitch || !Twitch.Player) return this.clipFrame(it, key, host);
+      const off = Math.max(0, +it.off), dur = +it.dur, hms = Math.floor(off / 3600) + "h" + Math.floor(off % 3600 / 60) + "m" + Math.floor(off % 60) + "s";
+      const p = this.player = new Twitch.Player(div.id, { parent: [host], autoplay: true, muted: false, width: "100%", height: "100%", controls: false, video: String(it.vid).replace(/^v/, ""), time: hms });
+      let ok = false; const fall = () => { if (this.key !== key || ok) return; clearInterval(this.clipT); try { p.destroy && p.destroy(); } catch (e) {} this.player = null; this.viaVod = false; this.clipFrame(it, key, host); };
+      p.addEventListener(Twitch.Player.READY, () => { try { p.setMuted(false); p.setVolume(this.vol); p.seek(off); p.play(); } catch (x) {} });
+      p.addEventListener(Twitch.Player.PLAYING, () => { if (ok) return; ok = true; this.viaVod = true; try { p.setMuted(false); p.setVolume(this.vol); if (Math.abs(p.getCurrentTime() - off) > 2) p.seek(off); } catch (x) {}
+        clearInterval(this.clipT); this.clipT = setInterval(() => { if (this.key !== key) return clearInterval(this.clipT); let t = 0; try { t = p.getCurrentTime(); } catch (x) {} if (t >= off + dur - .15) { clearInterval(this.clipT); this.ended("done"); } }, 200);
+        this.endT = setTimeout(() => { if (this.key === key) this.ended("done"); }, (dur + 30) * 1000); });           // (in case it stalls)
+      if (Twitch.Player.ENDED) p.addEventListener(Twitch.Player.ENDED, () => { if (this.key === key && ok) this.ended("done"); });
+      setTimeout(fall, 10000); }); },
+  // a Twitch clip in Twitch's clip player: it has no "ended" signal, so it's closed when its length has played
+  clipFrame(it, key, host) { const f = document.createElement("iframe"); f.allow = "autoplay; encrypted-media"; f.src = "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(it.id) + "&parent=" + host + "&autoplay=true&muted=false"; this.fl.h.replaceChildren(f);
+    clearTimeout(this.endT); this.endT = setTimeout(() => { if (this.key === key) this.ended("done"); }, ((+it.dur || 60) + 2) * 1000); this.clipAt = performance.now(); },
   // ---- the seconds left, counting down in the bottom-right corner while a video plays (not for a live stream, or a picture)
   countdown(it) { clearInterval(this.cdT); if (it.kind === "live" || !this.fl) return; const cd = document.createElement("div"); cd.className = "svcd"; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); cd.innerHTML = '<i><svg viewBox="0 0 20 28"><defs><linearGradient id="svcdG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path d="M13 0 L2 15 L9 15 L5 28 L18 11 L11 11 Z" fill="url(#svcdG)"/></svg></i><b></b>'; $("#svid .frm").append(cd);
     const t0 = performance.now(), key = this.key, b = cd.querySelector("b");
@@ -7266,7 +7282,8 @@ const SharedVid = {
       try { if (it.kind === "yt" && p && p.getDuration) { const d = p.getDuration(); return d > 0 ? d - p.getCurrentTime() : null; }
         if (it.kind === "vod" && p && p.getDuration) { const d = p.getDuration(); return d > 0 ? d - p.getCurrentTime() : null; }
         if (it.kind === "kclip" && this.vEl) { const d = this.vEl.duration; return isFinite(d) && d > 0 && this.vEl.currentTime > 0 ? d - this.vEl.currentTime : null; }
-        if (it.kind === "clip" && +it.dur > 0) { const e = (performance.now() - t0) / 1000 - 1.5; return e > 0 ? +it.dur - e : null; }        // (a Twitch clip says nothing: counted from when it started loading)
+        if (it.kind === "clip" && this.viaVod && p && p.getCurrentTime) return +it.off + +it.dur - p.getCurrentTime();
+        if (it.kind === "clip" && +it.dur > 0 && this.clipAt) { const e = (performance.now() - this.clipAt) / 1000 - 1.5; return e > 0 ? +it.dur - e : null; }        // (a Twitch clip says nothing: counted from when it started loading)
       } catch (e) {} return null; };
     this.cdT = setInterval(() => { if (this.key !== key) return clearInterval(this.cdT); const r = left(); if (r == null || r < 0) { cd.classList.remove("on"); return; }
       const n = Math.ceil(r - .05), txt = n >= 60 ? Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0") : String(n); if (b.textContent !== txt) b.textContent = txt; cd.classList.add("on"); }, 200); },
@@ -9635,7 +9652,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "23e72d1", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "39df48a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
