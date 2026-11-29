@@ -277,7 +277,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 @keyframes edge{0%{opacity:0}12%{opacity:1}35%{opacity:1}100%{opacity:0}}
 
 /* ---------- !scroop: a Foxhole scrap pile appears bottom-left; the first to type !scroop claims it ---------- */
-#scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none}
+#scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
 #scrap .heap{position:absolute;bottom:0;width:190px;height:118px;transform-origin:50% 100%;transform:translateY(160px) scaleY(.4);opacity:0;
   transition:transform .9s cubic-bezier(.3,1.4,.4,1),opacity .5s}
 #scrap .heap.up{transform:none;opacity:1}
@@ -2478,7 +2478,8 @@ const SOLDIER_SVG = `<svg viewBox="0 0 120 160">
 const Scrap = {
   KEY: "scroopHaul", TEAMKEY: "scroopTeams", RESET: 8 * 3600 * 1000,
   FIRST: 60000, GAP: [60000, 600000], MAX: 1,     // first pile a minute after load, then a new one 1-10 minutes after each claim; one pile at a time
-  SLOTS: [2400],                                   // one pile, bottom-right; its right edge is picked at random, 25-100px from the right side, each time it appears
+  SLOTS: [2400, 2400],                             // one pile at a time on its own, bottom-right (its right edge picked at random, 25-100px from the right
+                                                   // side, each time it appears); the second is for a destroyed tank's pile (see fromTank)
   piles: [], timer: 0, boardT: 0, built: false, teams: {}, teamAt: {},
   build() {
     if (this.built) return; this.built = true;
@@ -2533,20 +2534,25 @@ const Scrap = {
     clearTimeout(this.boardT); this.boardT = setTimeout(() => b.classList.remove("on"), 10000); },            // (shows for 10 seconds)
   start() { this.build(); if (MIRROR) return; this.schedule(this.FIRST); this.listenSA(); },       // (the touchpad copy gets its piles and digs from OBS)
   busy() { return this.piles.filter(p => p.state !== "none").length; },
-  schedule(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => { this.timer = 0; this.spawn(); }, ms); },
+  schedule(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => { this.timer = 0; if (this.busy() < this.MAX) this.spawn(); }, ms); },       // (not while a pile is already out, a tank's one too: the next comes after it's scrooped)
   next() { if (!MIRROR && !this.timer && this.busy() < this.MAX) this.schedule(rand(this.GAP[0], this.GAP[1])); },
   // the touchpad copy: the same piles as OBS ([waiting?, x] for each)
   sync(sp) { this.build(); sp.forEach(([st, x], i) => { const p = this.piles[i]; if (!p) return;
-    if (st === 1 && p.state === "none") this.spawn(x);
+    if (st === 1 && p.state === "none") this.spawn(x, i);
     else if (st === 0 && p.state === "up") { p.state = "none"; p.el.classList.remove("up", "hit"); p.el.classList.add("gone"); } }); },
-  spawn(atX) {
+  // a tank destroyed in a tank battle leaves a scrap pile on its side of the screen (the left tank: bottom left), unless
+  // there's already a pile showing on that side
+  fromTank(s) { if (MIRROR) return; this.build(); const left = s === 0;
+    if (this.piles.some(p => p.state !== "none" && (left ? p.x < 1280 : p.x >= 1280))) return;
+    this.spawn(left ? Math.round(rand(25, 100)) : null); },
+  spawn(atX, i) {
     this.build();
     const free = this.piles.filter(p => p.state === "none");
     if (!free.length) return null;
-    const p = free[Math.floor(Math.random() * free.length)];
+    const p = i != null && this.piles[i] && this.piles[i].state === "none" ? this.piles[i] : free[0];          // (the copy: the same pile as OBS's)
     p.state = "up"; p.at = Date.now(); const h = p.el;
     p.x = atX != null ? atX : Math.round(2560 - 190 - rand(25, 100)); h.style.left = p.x + "px";      // the pile is 190px wide
-    Mirror.fwd("Scrap.spawn", [p.x]);
+    Mirror.fwd("Scrap.spawn", [p.x, this.piles.indexOf(p)]);
     h.innerHTML = heapSVG();      // a new look every time
     h.classList.remove("gone", "up", "hit"); void h.offsetWidth; h.classList.add("up");     // silent: no sound when a pile appears
     for (let j = 0; j < 18; j++) P.push({ type: "spark", x: p.x + rand(10, 180), y: 1426, vx: rand(-2.5, 2.5), vy: rand(-3, -.5), life: 0, max: rand(500, 900),
@@ -7680,6 +7686,7 @@ const Tanks = {
         if (!w.leaving) { w.rep = this.REPAIRS; w.bonus = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%"); if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, 1800);
       if (!MIRROR && w && !w.dead) Flak.loot({ login: /^test\d$/.test(w.k) ? "test" : w.k, name: w.name, color: w.color }, this.cx(w), this.GY - this.H - 250); }       // the winner's loot, as for !flak: over the winning tank
     if (t.turret) { t.turret = false; this.part(t, "turret", now); } this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed");
+    if (!MIRROR) setTimeout(() => Scrap.fromTank(t.s), 1200);                     // its scrap pile, on its side (as the blast clears)
     const D = t.obl && this.sp("tank_" + t.team + "_destroyed"); setTimeout(() => { if (this.slots[t.s] === t) { this.slots[t.s] = null; this.saveOut(); } }, Math.max(4500, D ? (D.frames || 1) * (D.ms || 90) + 2500 : 0)); },
   // a piece blown off: it flies off spinning and falls (the turret) or drops and rolls away (the tracks)
   part(t, which, now) { const dir = t.s ? 1 : -1;
@@ -9431,8 +9438,8 @@ Mirror.ON = {
   "Lurk.join": (...a) => Lurk.join(...a), "Lurk.leave": k => Lurk.leave(k), "Wanted.set": n => Wanted.set(n),
   "Face.fire": () => Face.fire(), "Face.bark": () => Face.bark(), "Face.doAction": () => Face.doAction(),
   snow: (x, name, color) => { Face.snowIn = [x, name, color]; }, "snow.at": (x, name) => { Face.snowAt = [x, name]; },
-  "Scrap.spawn": x => Scrap.sync([[1, x]]),
-  "Scrap.run": (i, x, job) => { Scrap.build(); const p = Scrap.piles[i]; if (!p) return; if (p.state === "none") Scrap.spawn(x); if (p.state !== "up") return; p.state = "claimed"; Scrap.run(p, job); },
+  "Scrap.spawn": (x, i) => { const a = []; a[+i || 0] = [1, x]; Scrap.sync(a); },
+  "Scrap.run": (i, x, job) => { Scrap.build(); const p = Scrap.piles[i]; if (!p) return; if (p.state === "none") Scrap.spawn(x, i); if (p.state !== "up") return; p.state = "claimed"; Scrap.run(p, job); },
   "Scrap.board": html => Scrap.showBoard(html),
   toast: (...a) => toast(...a),
   "gem.sp": (who, x, y, n, col) => { const g = BitGems.find(who); if (g && g.local) return; BitGems.sparkle(x, y, n, col); BitGems.start(); },
@@ -9625,7 +9632,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c0b078d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e653010", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
