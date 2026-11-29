@@ -5965,9 +5965,9 @@ const ScrapHaul = {
     const loopF = (sp, t) => sp && sp.frames > 1 ? Math.floor(Math.max(0, t) / (sp.ms || 100)) % sp.frames : 0;
     const onceF = (sp, t, dur) => sp && sp.frames > 1 ? Math.min(sp.frames - 1, Math.floor(Math.max(0, t) / dur * sp.frames)) : 0;
     const beep = () => { if (!Sound.ctx) return; const c = Sound.ctx, o = c.createOscillator(), v = c.createGain(), t = c.currentTime;
-      o.type = "square"; o.frequency.value = 1050; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.05, t + .01); v.gain.setValueAtTime(.05, t + .22); v.gain.linearRampToValueAtTime(0, t + .25);
+      o.type = "square"; o.frequency.value = 1050; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.03, t + .01); v.gain.setValueAtTime(.03, t + .22); v.gain.linearRampToValueAtTime(0, t + .25);
       o.connect(v); v.connect(Sound.out || c.destination); o.start(t); o.stop(t + .3); };
-    const crash = (vol, dur) => { if (Sound.ctx) Sound.burst(Sound.ctx.currentTime, dur || .5, vol || .05, "lowpass", 900, 120); };
+    const crash = (vol, dur) => { if (Sound.ctx) Sound.burst(Sound.ctx.currentTime, dur || .5, (vol || .05) * .6, "lowpass", 900, 120); };
     const chunk = (x, y, vx, vy, big) => bits.push({ x, y, vx, vy, r: rand(0, 6.3), spin: rand(-.2, .2), s: big ? rand(14, 26) : rand(6, 14), tyre: Math.random() < .25,
       c: ["#5b4a3a", "#7a5a3a", "#6d6d6d", "#8a4b2a", "#3b3b3b"][Math.floor(Math.random() * 5)], life: 1 });
     const puffAt = (x, y, n, dark) => { for (let i = 0; i < n; i++) dust.push({ x: x + rand(-20, 20), y: y + rand(-8, 4), vx: rand(-1.2, 1.2), vy: rand(-1.4, -.3), r: rand(14, 26), a: dark ? .35 : .28, c: dark ? "70,64,58" : "170,150,120", life: 1 }); };
@@ -6020,7 +6020,7 @@ const ScrapHaul = {
       if (t < T.pop + (T.popEnd - T.pop) * .45 && !S.scrap_guy_pop) { drawGuy(); drawPile(); } else { drawPile(); drawGuy(); }
       // his shout: the gold-lettered picture pops up over his head (springs in, bobs, fades as he runs)
       if (show && t > T.popEnd - 200 && t < T.run + 600) { const a = t - T.popEnd + 200, im = this.img();
-        if (!saidIt) { saidIt = true; MySounds.play("scrap"); }                    // his sound (🔊+ / YouTube sounds) plays as he pops out and the word appears
+        if (!saidIt) { saidIt = true; const au = MySounds.play("scrap"); if (au) au.volume = .6; }      // (60%: 40% quieter)                    // his sound (🔊+ / YouTube sounds) plays as he pops out and the word appears
         if (im && im.complete && im.naturalWidth) { const k = a < 260 ? (a / 260) * 1.15 : a < 420 ? 1.15 - (a - 260) / 160 * .15 : 1, w = 300 * k, h = w * im.naturalHeight / im.naturalWidth;
           g.save(); g.globalAlpha = Math.min(1, a / 150) * (t > T.run ? Math.max(0, 1 - (t - T.run) / 600) : 1); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 14;
           g.drawImage(im, gx - w / 2, gy - GUYH - 70 - h / 2 + Math.sin(a / 260) * 4, w, h); g.restore(); }
@@ -9594,7 +9594,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "45f37e7", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "d9cd91e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
