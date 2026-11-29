@@ -7935,8 +7935,9 @@ const Flak = {
   // battle, wins loot: the same kinds and odds as a scroop pile but three times the amount, added to their scrap totals.
   // It shows where the plane was (or over the winning tank): their name (in their Twitch color) and what they got
   TIMES: 3,
+  // (a golden find is always just the one: it isn't tripled)
   loot(by, x, y) { if (!by) return; if (by.login === "test") by = { login: "", name: by.name, color: by.color };          // (the test bar's: shown, not added to anyone)
-    const r = Scrap.roll(); if (!r.l.gold) r.n *= this.TIMES;         // (a golden find is always just the one) const i = SCRAP_LOOT.indexOf(r.l), color = by.color || TWITCH_DEFAULTS[(by.name || "").length % TWITCH_DEFAULTS.length];
+    const r = Scrap.roll(); if (!r.l.gold) r.n *= this.TIMES; const i = SCRAP_LOOT.indexOf(r.l), color = by.color || TWITCH_DEFAULTS[(by.name || "").length % TWITCH_DEFAULTS.length];
     if (by.login) Scrap.credit(by.login, by.name, color, r.l, r.n);
     this.show(by.name, color, i, r.n, x, y); Mirror.fwd("flak.loot", [by.name, color, i, r.n, Math.round(x), Math.round(y)]); },
   show(name, color, i, n, x, y) { const l = SCRAP_LOOT[i] || LOOT[0], o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c);
@@ -9622,7 +9623,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0ab46fd", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a9d00e3", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
