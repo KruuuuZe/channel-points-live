@@ -7618,6 +7618,9 @@ const Tanks = {
     const team = (Scrap.picked && Scrap.picked[k]) || (Scrap.teams && Scrap.teams[k]) || (s ? "blue" : "green");
     const c = color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length];
     const st = this.streaks[k] || 0; this.add(s, k, name || login, c, team === "blue" ? "blue" : "green", st); Mirror.fwd("tank.add", [s, k, name || login, c, team === "blue" ? "blue" : "green", st]); },
+  // !tank: into whichever side is open (both open: either one). Both taken: in line for the side with the shorter line
+  cmdAny(login, name, color) { if (MIRROR) return; const free = [0, 1].filter(s => !this.slots[s]);
+    const s = free.length ? free[Math.floor(Math.random() * free.length)] : (this.q[0].length <= this.q[1].length ? 0 : 1); this.cmd(s + 1, login, name, color); },
   // each viewer's win streak, kept between battles, leaving and streams: it only ends when their tank is destroyed
   streaks: (() => { try { return JSON.parse(localStorage.getItem("tankStreaks")) || {}; } catch (e) { return {}; } })(),
   saveStreaks() { if (MIRROR) return; try { localStorage.setItem("tankStreaks", JSON.stringify(this.streaks)); } catch (e) {} },
@@ -9030,6 +9033,7 @@ const Chat = {
       else if (/^!snow\b/i.test(msg)) { Face.chatSnow(tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]); Lurk.leave(login); }
       else if (/^!scroopleaderboard\b/i.test(msg)) { if (Scrap.boardOk("scroop")) Scrap.showBoard(); }
       else if (/^!tank[12]\b/i.test(msg)) Tanks.cmd(+msg[5], login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
+      else if (/^!tank\b/i.test(msg)) Tanks.cmdAny(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);      // !tank: whichever side is open
       else if (/^!repair\b/i.test(msg) || msg.includes("kruuuuWrench1")) Tanks.repairCmd(login);          // (the wrench emote counts as !repair)
       else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
       else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
@@ -9652,7 +9656,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "39df48a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "cf4a922", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
