@@ -6133,7 +6133,7 @@ const Oddball = {
     // the sound starts when the clip reaches the point the song lines up with (SYNC), at 35% volume. While it plays, the
     // clip follows the song's own clock, so the singers' mouths stay on the words however late the sound starts
     const DELAY = this.SYNC, cv = $("#oddcv"), g = cv.getContext("2d"), W = 2560, H = 1440, S = ChefArt.sprites, im = this.img(), t0 = performance.now();
-    Sound.init(); let au = null; setTimeout(() => { au = MySounds.play("oddball"); if (au) { au.volume = .35; const f = () => { if (isFinite(au.duration) && au.duration > 2) D = au.duration * 1000; }; f(); au.addEventListener("loadedmetadata", f); } }, DELAY); let D = 11050;
+    Sound.init(); let au = null; setTimeout(() => { au = MySounds.play("oddball"); if (au) { au.volume = .175; const f = () => { if (isFinite(au.duration) && au.duration > 2) D = au.duration * 1000; }; f(); au.addEventListener("loadedmetadata", f); } }, DELAY); let D = 11050;
     const bw = this.FW * this.K, bh = this.FH * this.K, bx = 30, sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
     const back = v => { v = Math.max(0, Math.min(1, v)); const c = 1.6; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2); };
     // his whole name on one line across the top of the screen (an underscore sits low and flat)
@@ -9594,7 +9594,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c9ae147", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "45f37e7", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
