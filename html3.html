@@ -441,6 +441,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 #emo .emoF{position:absolute;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,#fff 0 30%,#fff7c2 45%,rgba(255,220,120,0) 70%)}
 #vincv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:9}
 #drawcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:12}
+#zoomcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:12}
 #flagcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:9}
 #bagcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:8}
 #customcv,.cxcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:9}
@@ -546,6 +547,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
   <canvas id="flagcv" width="2560" height="1440"></canvas>
   <canvas id="vincv" width="2560" height="1440"></canvas>
   <canvas id="drawcv" width="2560" height="1440"></canvas>
+  <canvas id="zoomcv" width="2560" height="1440"></canvas>
   <div id="emo"></div>
   <canvas id="tankbcv" width="2560" height="1440"></canvas><canvas id="flakcv" width="2560" height="1440"></canvas><div id="flakloot"></div><div id="salvbar"></div><div id="salvboard"></div>
   <canvas id="planecv" width="2560" height="1440"></canvas>
@@ -6900,7 +6902,7 @@ const Mirror = {
     if (this.fxQ.length) this.fxT = setTimeout(() => { this.fxT = 0; this.fxPump(); }, 400); },
   // your finger on the touchpad: the copy does these itself, straight away (the app sends the same to OBS)
   local(c) { if (!MIRROR || !c) return; this.touchAt = performance.now();
-    if (c.cmd === "cloudGo") { Face.goTo(+c.x, +c.y); return; } if (c.cmd === "draw") { Draw.msg(c); return; }
+    if (c.cmd === "cloudGo") { Face.goTo(+c.x, +c.y); return; } if (c.cmd === "draw") { Draw.msg(c); return; } if (c.cmd === "zoom") { Zoom.msg(c); return; }
     if (c.cmd === "planeTouch") { Plane.touch(); return; } if (c.cmd === "planeGo") { Plane.go(c.x, c.y); return; } if (c.cmd === "planeAct") { Plane.act(c.a); return; } if (c.cmd === "planeFire") { Plane.setFire(c.on); return; }
     const T = String(c.n).startsWith("dice:") ? Dice : BitGems;
     if (c.cmd === "gemGrab") T.grab(c.n); else if (c.cmd === "gemMove") { T.moveTo(c.n, +c.x, +c.y); const g = T.find(c.n); if (g && g.held) g.local = this.touchAt; }
@@ -7021,7 +7023,8 @@ window.onRemote = c => {
   else if (c.cmd === "customRun") CustomFx.run(c.id, c.user || "");
   else if (c.cmd === "customSet") CustomFx.set(c.id, !!c.on);
   else if (c.cmd === "punch") PunchBag.punch(c.dx, c.power);
-  else if (c.cmd === "draw") Draw.msg(c);                                       // ✏️ drawing on the stream with your finger, from the touchpad
+  else if (c.cmd === "draw") Draw.msg(c);
+  else if (c.cmd === "zoom") Zoom.msg(c);                                       // 🔲 Zoom Square, from the touchpad                                       // ✏️ drawing on the stream with your finger, from the touchpad
   else if (c.cmd === "lli") LiveLook.set(c.st);
   else if (c.cmd === "svidVol") SharedVid.setVol(c.vol);
   else if (c.cmd === "svid") SharedVid.set(c.st);                              // 🔗 a shared link's video, from the app                                // 📺 live look-in, from the app                  // from the Camera page (or a tap on the bag on the touchpad)
@@ -7186,6 +7189,98 @@ const Draw = {
         g.moveTo(q.x, q.y - r); g.quadraticCurveTo(q.x, q.y, q.x + r, q.y); g.quadraticCurveTo(q.x, q.y, q.x, q.y + r); g.quadraticCurveTo(q.x, q.y, q.x - r, q.y); g.quadraticCurveTo(q.x, q.y, q.x, q.y - r); g.fill(); }
       return true; });
     g.restore(); return this.strokes.length || this.parts.length; }
+};
+
+/* ================= 🔲 Zoom Square =================
+   With 🔲 Zoom Square on (under the touchpad), dragging a finger draws a box (the screen's shape, 16:9) that shows on
+   stream in the logo's colours. 🔍 Zoom In swirls the game picture into that box: through OBS's own remote control
+   (OBS WebSocket, Tools › WebSocket Server Settings) the game source (the biggest capture in the scene on air, or the
+   one named in the app) spins once round while it grows until the box fills the screen. ↩ Zoom Out swirls back and
+   puts the source exactly as it was. The overlay itself (alerts, chat, effects) isn't zoomed.
+   OBS's password, if it has one, comes from the app with each command. */
+const Zoom = {
+  ws: null, ok: false, rq: {}, n: 0, box: null, state: "out", busy: false, DUR: 1500,
+  SAVE: "kzZoom",          // what the source looked like before zooming, so Zoom Out can put it back (even after a reload)
+  say(msg, bad) { toast("🔲 " + msg, bad, 4000); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "zoomSt", msg, bad: !!bad }); },
+  msg(c) { if (c.pw != null) this.pw = c.pw; if (c.src != null) this.src = c.src;
+    if (c.box) { this.box = c.box; this.boxAt = performance.now(); this.drawBox(); }
+    if (c.clear) { this.box = null; this.drawBox(); }
+    if (MIRROR) return;
+    if (c.go === "in") this.zoomIn(); else if (c.go === "out") this.zoomOut(); },
+  // ---- the box on stream (and in the touchpad copy): a glowing frame in the logo's colours with corner brackets
+  drawBox() { const g = $("#zoomcv").getContext("2d"); g.clearRect(0, 0, 2560, 1440); const b = this.box; if (!b || this.state === "in") return;
+    const x = b.x * 2560, y = b.y * 1440, w = b.w * 2560, h = b.h * 1440; if (w < 4 || h < 4) return;
+    g.save(); const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, "#a3e635"); gr.addColorStop(.5, "#4ade80"); gr.addColorStop(1, "#a855f7");
+    g.fillStyle = "rgba(10,6,24,.18)"; g.fillRect(x, y, w, h);
+    g.shadowColor = "#a855f7"; g.shadowBlur = 18; g.strokeStyle = gr; g.lineWidth = 5; g.setLineDash([22, 12]); g.strokeRect(x, y, w, h); g.setLineDash([]);
+    const L = Math.min(60, w / 4, h / 4); g.lineWidth = 10; g.lineCap = "round"; g.beginPath();
+    [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, dx, dy]) => { g.moveTo(cx + dx * L, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy * L); }); g.stroke(); g.restore(); },
+  fadeBox() { const cv = $("#zoomcv"); cv.style.transition = "opacity .35s"; cv.style.opacity = 0; setTimeout(() => { this.drawBox(); cv.style.opacity = 1; }, 400); },
+  // ---- OBS WebSocket
+  connect() { if (this.ok && this.ws && this.ws.readyState === 1) return Promise.resolve(true); if (this.conning) return this.conning;
+    return this.conning = new Promise(done => { const fin = v => { this.conning = null; done(v); };
+      const port = qs.get("obsport") || "4455", pw = this.pw || qs.get("obspw") || ""; let ws, hello = false;
+      try { ws = this.ws = new WebSocket("ws://127.0.0.1:" + port); } catch (e) { this.say("couldn't reach OBS WebSocket", true); return fin(false); }
+      const timer = setTimeout(() => { try { ws.close(); } catch (e) {} this.say(hello ? "OBS didn't accept the login: check the OBS WebSocket password in the app" : "no answer from OBS WebSocket: in OBS, Tools › WebSocket Server Settings › tick Enable WebSocket server (port 4455)", true); fin(false); }, 4000);
+      const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), sha = async t => b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+      ws.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m.op === 0) { hello = true; const id = { rpcVersion: 1, eventSubscriptions: 0 };
+          if (m.d.authentication) { if (!pw) { clearTimeout(timer); this.say("OBS WebSocket has a password: type it in the app (Zoom Square › OBS WebSocket password)", true); try { ws.close(); } catch (x) {} return fin(false); }
+            id.authentication = await sha((await sha(pw + m.d.authentication.salt)) + m.d.authentication.challenge); }
+          ws.send(JSON.stringify({ op: 1, d: id })); }
+        else if (m.op === 2) { clearTimeout(timer); this.ok = true; fin(true); }
+        else if (m.op === 7) { const f = this.rq[m.d.requestId]; if (f) { delete this.rq[m.d.requestId]; f(m.d); } } };
+      ws.onclose = e => { this.ok = false; if (e.code === 4009) { clearTimeout(timer); this.say("OBS says the WebSocket password is wrong", true); fin(false); } };
+      ws.onerror = () => {}; }); },
+  req(type, data, noWait) { const id = "z" + (++this.n); if (!this.ws || this.ws.readyState !== 1) return Promise.resolve(null);
+    this.ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data || {} } })); if (noWait) return Promise.resolve(null);
+    return new Promise(ok => { this.rq[id] = d => ok(d.requestStatus && d.requestStatus.result ? (d.responseData || {}) : null); setTimeout(() => { if (this.rq[id]) { delete this.rq[id]; ok(null); } }, 3000); }); },
+  // the source to zoom: the one named in the app, else the biggest capture (or nested scene) in the scene on air
+  async target() { const sc = await this.req("GetCurrentProgramScene"); const scene = sc && (sc.currentProgramSceneName || sc.sceneName); if (!scene) return null;
+    const L = await this.req("GetSceneItemList", { sceneName: scene }); const items = (L && L.sceneItems || []).filter(i => i.sceneItemEnabled !== false);
+    const want = String(this.src || "").trim().toLowerCase(); let pick = want ? items.filter(i => i.sourceName.toLowerCase() === want) : items.filter(i => !/browser_source|image_source|color_source|text_|ffmpeg_source|vlc_source|slideshow/.test(i.inputKind || ""));
+    if (want && !pick.length) { this.say("no source named \"" + this.src + "\" in the scene on air (" + scene + ")", true); return null; }
+    let best = null;
+    for (const it of pick) { const t = await this.req("GetSceneItemTransform", { sceneName: scene, sceneItemId: it.sceneItemId }); const tr = t && t.sceneItemTransform; if (!tr) continue;
+      const a = (tr.width || 0) * (tr.height || 0); if (!best || a > best.a) best = { a, scene, id: it.sceneItemId, name: it.sourceName, tr }; }
+    return best; },
+  // where the source sits on the canvas (unzoomed, unrotated): its top-left corner and scale
+  place(tr) { const al = tr.alignment == null ? 5 : tr.alignment, w = tr.width || 0, h = tr.height || 0;
+    const L = tr.positionX - (al & 1 ? 0 : al & 2 ? w : w / 2), T = tr.positionY - (al & 4 ? 0 : al & 8 ? h : h / 2);
+    const cw = (tr.sourceWidth || w) - (tr.cropLeft || 0) - (tr.cropRight || 0), ch = (tr.sourceHeight || h) - (tr.cropTop || 0) - (tr.cropBottom || 0);
+    return { L, T, sx: cw ? w / cw : 1, sy: ch ? h / ch : 1 }; },
+  // one frame: looking at view box V (canvas pixels: centre vx, vy, width vw), the source turned by rot degrees
+  frame(z, V, rot, wait) { const k = this.W / V.w, th = rot * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), P = z.p;
+    const dx = k * (P.L - V.x - V.w / 2), dy = k * (P.T - V.y - V.w * this.H / this.W / 2), px = this.W / 2 + c * dx - s * dy, py = this.H / 2 + s * dx + c * dy;
+    return this.req("SetSceneItemTransform", { sceneName: z.scene, sceneItemId: z.id, sceneItemTransform: { alignment: 5, boundsType: "OBS_BOUNDS_NONE", positionX: px, positionY: py, rotation: ((rot % 360) + 360) % 360, scaleX: P.sx * k, scaleY: P.sy * k } }, !wait); },
+  anim(z, from, to, spin) { return new Promise(done => { const t0 = performance.now(), D = this.DUR, ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const step = () => { const u = Math.min(1, (performance.now() - t0) / D), e = ease(u), lw = Math.exp(Math.log(from.w) + (Math.log(to.w) - Math.log(from.w)) * e);
+      const V = { w: lw, x: 0, y: 0 }, cx = from.x + from.w / 2 + (to.x + to.w / 2 - from.x - from.w / 2) * e, cy = from.y + from.w * this.H / this.W / 2 + (to.y + to.w * this.H / this.W / 2 - from.y - from.w * this.H / this.W / 2) * e;
+      V.x = cx - lw / 2; V.y = cy - lw * this.H / this.W / 2;
+      if (u < 1) { this.frame(z, V, spin * e); setTimeout(step, 33); } else this.frame(z, to, 0, true).then(done); };
+    step(); }); },
+  async zoomIn() { if (this.busy) return; const b = this.box; if (!b || b.w < .02) return this.say("draw a box on the touchpad first", true);
+    this.busy = true;
+    try { if (!(await this.connect())) return;
+      const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
+      let z = null; try { z = JSON.parse(localStorage.getItem(this.SAVE)); } catch (e) {}
+      if (!z || !z.tr) { const t = await this.target(); if (!t) { if (!this.src) this.say("couldn't find the game source in the scene on air", true); return; }
+        z = { scene: t.scene, id: t.id, name: t.name, tr: t.tr, cur: null }; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {} }
+      z.p = this.place(z.tr);
+      const full = { x: 0, y: 0, w: this.W }, cur = z.cur || full, to = { x: b.x * this.W, y: b.y * this.H, w: b.w * this.W };
+      this.state = "in"; this.fadeBox();
+      await this.anim(z, cur, to, 360); z.cur = to; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {}
+      this.say("zoomed in on " + z.name);
+    } finally { this.busy = false; } },
+  async zoomOut() { if (this.busy) return; let z = null; try { z = JSON.parse(localStorage.getItem(this.SAVE)); } catch (e) {}
+    if (!z || !z.tr) { this.state = "out"; this.drawBox(); return this.say("not zoomed in"); }
+    this.busy = true;
+    try { if (!(await this.connect())) return; const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
+      z.p = this.place(z.tr); await this.anim(z, z.cur || { x: 0, y: 0, w: this.W }, { x: 0, y: 0, w: this.W }, -360);
+      const o = Object.assign({}, z.tr); ["width", "height", "sourceWidth", "sourceHeight"].forEach(k => delete o[k]);
+      await this.req("SetSceneItemTransform", { sceneName: z.scene, sceneItemId: z.id, sceneItemTransform: o });          // exactly as it was
+      try { localStorage.removeItem(this.SAVE); } catch (e) {} this.state = "out"; this.box = null; this.drawBox(); this.say("zoomed back out");
+    } finally { this.busy = false; } }
 };
 
 const Float = {
@@ -9656,7 +9751,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "8ad8ec2", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "ac4e524", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
