@@ -7209,44 +7209,13 @@ const Zoom = {
   ws: null, ok: false, rq: {}, n: 0, box: null, state: "out", busy: false, DUR: 1500,
   SAVE: "kzZoom",          // what the source looked like before zooming, so Zoom Out can put it back (even after a reload)
   say(msg, bad) { toast("🔲 " + msg, bad, 4000); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "zoomSt", msg, bad: !!bad }); },
-  msg(c) { if (c.pw != null) this.pw = c.pw; if (c.src != null) this.src = c.src; if (c.cam != null) this.cam = c.cam;
+  msg(c) { if (c.pw != null) this.pw = c.pw; if (c.src != null) this.src = c.src;
     if (c.box) { this.box = c.box; this.boxAt = performance.now(); this.drawBox(); }
     if (c.clear) { this.box = null; this.drawBox(); }
     if (MIRROR) return;
     if ((c.go || c.test) && window.remoteSend) window.remoteSend({ cmd: "zoomSt", ack: 1 });          // (the app knows the overlay got it)
     if (c.pan && c.box) this.pan(c.box);
-    if (c.go === "in") this.zoomIn(); else if (c.go === "out") this.zoomOut(); else if (c.go === "360") this.spin360(); else if (c.test) this.test(); },
-  // ---- 🔄 360: your camera (the video capture device in the scene on air, or the one named in the app) goes once
-  // round the screen: from where it is, left, up the left side, across the top, down the right side and back along
-  // the bottom to where it started, always turned so the top of the picture (your head) faces the middle of the
-  // screen. Then it's put back exactly as it was.
-  async camItem() { const sc = await this.req("GetCurrentProgramScene"); const scene = sc && (sc.currentProgramSceneName || sc.sceneName); if (!scene) return null;
-    const L = await this.req("GetSceneItemList", { sceneName: scene }); const items = (L && L.sceneItems || []).filter(i => i.sceneItemEnabled !== false);
-    const want = String(this.cam || "").trim().toLowerCase();
-    const it = want ? items.find(i => i.sourceName.toLowerCase() === want) : (items.find(i => /dshow_input|av_capture_input|v4l2_input|macos-avcapture/.test(i.inputKind || "")) || items.find(i => /video capture|webcam|camera|\bcam\b|facecam/i.test(i.sourceName)));
-    if (!it) { this.say(want ? "no source named \"" + this.cam + "\" in the scene on air (" + scene + ")" : "couldn't find your camera (a video capture device) in the scene on air: type its name in 🔍 Zoom settings", true); return null; }
-    const t = await this.req("GetSceneItemTransform", { sceneName: scene, sceneItemId: it.sceneItemId }); if (!t || !t.sceneItemTransform) return null;
-    return { scene, id: it.sceneItemId, name: it.sourceName, tr: t.sceneItemTransform }; },
-  async spin360() { if (this.spinning) return; this.spinning = true;
-    try { if (!(await this.connect())) return; const vs = await this.req("GetVideoSettings"), W = (vs && vs.baseWidth) || 2560, H = (vs && vs.baseHeight) || 1440;
-      const c = await this.camItem(); if (!c) return; const tr = c.tr, p = this.place(tr), w = tr.width || 0, h = tr.height || 0;
-      const X0 = p.L + w / 2, Y0 = p.T + h / 2, R0 = tr.rotation || 0, CX = W / 2, CY = H / 2, M = Math.max(w, h) / 2 + 20;
-      const rx = Math.max(60, CX - M), ry = Math.max(40, CY - M), N = 4;                 // (a rounded-square loop that hugs the screen's edges)
-      const at = th => { const cs = Math.cos(th), sn = Math.sin(th); return [CX + rx * Math.sign(cs) * Math.pow(Math.abs(cs), 2 / N), CY + ry * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / N)]; };
-      const th0 = Math.atan2(Y0 - CY, X0 - CX), D = 6500, t0 = performance.now(), ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
-      const base = { alignment: 0, positionX: X0, positionY: Y0, rotation: R0 };
-      this.say("🔄 360!");
-      await new Promise(done => { const step = () => { const u = Math.min(1, (performance.now() - t0) / D), th = th0 + 2 * Math.PI * ease(u), pt = at(th);
-          const b = sm(u / .12) * sm((1 - u) / .12);                                    // (eases off its own spot at the start, and back onto it at the end)
-          // head toward the middle: turned by the angle round the middle (straight up at the bottom, on its side at the
-          // sides, upside down at the top), one whole turn by the end; blended from and back to its own turn
-          const rp = th0 * 180 / Math.PI - 90 + (th - th0) * 180 / Math.PI, rb = u < .5 ? R0 : R0 + 360, rot = rb + (rp - rb) * b;
-          const x = X0 + (pt[0] - X0) * b, y = Y0 + (pt[1] - Y0) * b;
-          this.req("SetSceneItemTransform", { sceneName: c.scene, sceneItemId: c.id, sceneItemTransform: Object.assign({}, base, { positionX: x, positionY: y, rotation: ((rot % 360) + 360) % 360 }) }, true);
-          if (u < 1) setTimeout(step, 16); else done(); }; step(); });
-      const o = Object.assign({}, tr); ["width", "height", "sourceWidth", "sourceHeight"].forEach(k => delete o[k]);
-      await this.req("SetSceneItemTransform", { sceneName: c.scene, sceneItemId: c.id, sceneItemTransform: o });             // exactly as it was
-    } catch (e) { this.say("360 failed: " + (e && e.message || e), true); } finally { this.spinning = false; } },
+    if (c.go === "in") this.zoomIn(); else if (c.go === "out") this.zoomOut(); else if (c.test) this.test(); },
   // while zoomed in: the box being moved on the touchpad moves where it's zoomed in (eased toward the finger, so it
   // glides smoothly whichever way the app's messages come)
   // (still zooming in: it moves there once it's in)
@@ -9813,7 +9782,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "afd5691", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "78e0ee2", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
