@@ -7329,6 +7329,7 @@ const Zoom = {
 const Brain = {
   busy: false,
   msg(c) { if (MIRROR) return; if (c.pw != null) Zoom.pw = c.pw; if (c.cam != null) Zoom.cam = c.cam; if (c.head) this.head = c.head;
+    if ((c.snap || c.go) && window.remoteSend) window.remoteSend({ cmd: "zoomSt", ack: 1 });
     if (c.snap) this.snapForApp(); else if (c.go) this.run(); },
   // your camera in the scene on air: the one named in the app, else the video capture device
   async cam() { const sc = await Zoom.req("GetCurrentProgramScene"); const scene = sc && (sc.currentProgramSceneName || sc.sceneName); if (!scene) return null;
@@ -7343,8 +7344,10 @@ const Brain = {
   // a small snapshot for the app, to mark where your head is (sent in pieces)
   async snapForApp() { if (!(await Zoom.connect())) return; const c = await this.cam(); if (!c) return;
     const img = await this.shot(c.name, 480); if (!img) return Zoom.say("OBS didn't give a snapshot of " + c.name, true);
-    const CH = 18000, n = Math.ceil(img.length / CH), id = Date.now().toString(36);
-    for (let i = 0; i < n; i++) window.remoteSend && window.remoteSend({ cmd: "brainSnap", id, part: i, parts: n, data: img.slice(i * CH, (i + 1) * CH) }); },
+    // (in small pieces, a little apart, so neither route to the app chokes on them)
+    const CH = 9000, n = Math.ceil(img.length / CH), id = Date.now().toString(36);
+    if (window.remoteSend) window.remoteSend({ cmd: "zoomSt", msg: "📸 got a snapshot of " + c.name + ", sending it to the app…" });
+    for (let i = 0; i < n; i++) { window.remoteSend && window.remoteSend({ cmd: "brainSnap", id, part: i, parts: n, data: img.slice(i * CH, (i + 1) * CH) }); await new Promise(ok => setTimeout(ok, 120)); } },
   load(src) { return new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; }); },
   async run() { if (this.busy) return; const H0 = this.head; if (!H0 || !H0.top || !H0.l || !H0.r) return Zoom.say("mark your head first: 🔍 Zoom settings › 🧠 Mark my head", true);
     this.busy = true;
@@ -9886,7 +9889,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a7fb340", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "1600d72", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
