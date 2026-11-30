@@ -7207,7 +7207,20 @@ const Zoom = {
     if (c.clear) { this.box = null; this.drawBox(); }
     if (MIRROR) return;
     if ((c.go || c.test) && window.remoteSend) window.remoteSend({ cmd: "zoomSt", ack: 1 });          // (the app knows the overlay got it)
+    if (c.pan && c.box) this.pan(c.box);
     if (c.go === "in") this.zoomIn(); else if (c.go === "out") this.zoomOut(); else if (c.test) this.test(); },
+  // while zoomed in: the box being moved on the touchpad moves where it's zoomed in (eased toward the finger, so it
+  // glides smoothly whichever way the app's messages come)
+  async pan(b) { if (this.busy) return; this.panT = { x: b.x * (this.W || 2560), y: b.y * (this.H || 1440), w: b.w * (this.W || 2560) }; this.panAt = performance.now();
+    if (this.panI || this.panPrep) return;
+    if (!this.z) { let z = null; try { z = JSON.parse(localStorage.getItem(this.SAVE)); } catch (e) {} if (!z || !z.tr || !z.cur) return;          // (not zoomed in)
+      this.panPrep = true; try { if (!(await this.connect())) return; const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
+        z.p = this.place(z.tr); this.z = z; this.panT = { x: b.x * this.W, y: b.y * this.H, w: b.w * this.W }; } finally { this.panPrep = false; } }
+    const z = this.z; if (!z || !z.cur) return;
+    this.panI = setInterval(() => { const c = z.cur, t = this.panT, k = .35; c.x += (t.x - c.x) * k; c.y += (t.y - c.y) * k; c.w += (t.w - c.w) * k;
+      if (performance.now() - this.panAt > 500 && Math.abs(t.x - c.x) < 1 && Math.abs(t.y - c.y) < 1) { clearInterval(this.panI); this.panI = 0; Object.assign(c, t); this.frame(z, c, 0, true);
+        try { localStorage.setItem(this.SAVE, JSON.stringify(Object.assign({}, z, { p: undefined }))); } catch (e) {} return; }
+      this.frame(z, c, 0); }, 33); },
   async test() { if (!(await this.connect())) return; const sc = await this.req("GetCurrentProgramScene"), t = await this.target(); if (!t) return;
     this.say("✓ connected to OBS · scene \"" + ((sc && (sc.currentProgramSceneName || sc.sceneName)) || "?") + "\" · will zoom \"" + t.name + "\""); },
   // ---- the box on stream (and in the touchpad copy): a glowing frame in the logo's colours with corner brackets
@@ -7262,7 +7275,7 @@ const Zoom = {
       V.x = cx - lw / 2; V.y = cy - lw * this.H / this.W / 2;
       if (u < 1) { this.frame(z, V, spin * e); setTimeout(step, 33); } else this.frame(z, to, 0, true).then(done); };
     step(); }); },
-  async zoomIn() { if (this.busy) return; const b = this.box; if (!b || b.w < .02) return this.say("draw a box on the touchpad first", true);
+  async zoomIn() { if (this.busy) return; if (this.z && this.z.cur) { try { const sv = JSON.parse(localStorage.getItem(this.SAVE)); if (sv) { sv.cur = this.z.cur; localStorage.setItem(this.SAVE, JSON.stringify(sv)); } } catch (e) {} } const b = this.box; if (!b || b.w < .02) return this.say("draw a box on the touchpad first", true);
     this.busy = true;
     try { if (!(await this.connect())) return;
       const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
@@ -7272,13 +7285,15 @@ const Zoom = {
       z.p = this.place(z.tr);
       const full = { x: 0, y: 0, w: this.W }, cur = z.cur || full, to = { x: b.x * this.W, y: b.y * this.H, w: b.w * this.W };
       this.state = "in"; this.fadeBox();
-      await this.anim(z, cur, to, 0); z.cur = to; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {}
+      clearInterval(this.panI); this.panI = 0;
+      await this.anim(z, cur, to, 0); z.cur = to; this.z = z; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {}
       this.say("zoomed in on " + z.name);
     } catch (e) { this.say("zoom failed: " + (e && e.message || e), true); } finally { this.busy = false; } },
   async zoomOut() { if (this.busy) return; let z = null; try { z = JSON.parse(localStorage.getItem(this.SAVE)); } catch (e) {}
     if (!z || !z.tr) { this.state = "out"; this.drawBox(); return this.say("not zoomed in"); }
     this.busy = true;
     try { if (!(await this.connect())) return; const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
+      clearInterval(this.panI); this.panI = 0; if (this.z && this.z.cur) z.cur = this.z.cur; this.z = null;
       z.p = this.place(z.tr); await this.anim(z, z.cur || { x: 0, y: 0, w: this.W }, { x: 0, y: 0, w: this.W }, 0);
       const o = Object.assign({}, z.tr); ["width", "height", "sourceWidth", "sourceHeight"].forEach(k => delete o[k]);
       await this.req("SetSceneItemTransform", { sceneName: z.scene, sceneItemId: z.id, sceneItemTransform: o });          // exactly as it was
@@ -9754,7 +9769,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "88907d4", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "facf2b0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
