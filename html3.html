@@ -7331,18 +7331,29 @@ const Brain = {
   msg(c) { if (MIRROR) return; if (c.pw != null) Zoom.pw = c.pw; if (c.cam != null) Zoom.cam = c.cam; if (c.head) this.head = c.head;
     if ((c.snap || c.go) && window.remoteSend) window.remoteSend({ cmd: "zoomSt", ack: 1 });
     if (c.snap) this.snapForApp(); else if (c.go) this.run(); },
-  // your camera in the scene on air: the one named in the app, else the video capture device
+  // your camera in the scene on air: the one named in the app, else the video capture device. It's looked for inside
+  // groups and nested scenes too, and where it ends up on the screen is worked out through them
   async cam() { const sc = await Zoom.req("GetCurrentProgramScene"); const scene = sc && (sc.currentProgramSceneName || sc.sceneName); if (!scene) return null;
-    const L = await Zoom.req("GetSceneItemList", { sceneName: scene }); const items = (L && L.sceneItems || []).filter(i => i.sceneItemEnabled !== false);
-    const want = String(Zoom.cam || "").trim().toLowerCase();
-    const it = want ? items.find(i => i.sourceName.toLowerCase() === want) : (items.find(i => /dshow_input|av_capture_input|v4l2_input|macos-avcapture/.test(i.inputKind || "")) || items.find(i => /video capture|webcam|camera|facecam/i.test(i.sourceName)));
-    if (!it) { Zoom.say(want ? "no camera source named \"" + Zoom.cam + "\" in the scene on air" : "couldn't find your camera (a video capture device) in the scene on air: type its name in 🔍 Zoom settings", true); return null; }
-    const t = await Zoom.req("GetSceneItemTransform", { sceneName: scene, sceneItemId: it.sceneItemId }); if (!t || !t.sceneItemTransform) return null;
-    return { name: it.sourceName, tr: t.sceneItemTransform }; },
+    const want = String(Zoom.cam || "").trim().toLowerCase().replace(/\s+/g, " "), byName = i => i.sourceName.trim().toLowerCase().replace(/\s+/g, " ") === want;
+    const seen = [];
+    const isCam = i => /dshow_input|av_capture_input|v4l2_input|macos-avcapture/.test(i.inputKind || "") || /video capture|webcam|camera|facecam/i.test(i.sourceName);
+    const look = async (name, group, xf, depth) => { if (depth > 4) return null;
+      const L = await Zoom.req(group ? "GetGroupSceneItemList" : "GetSceneItemList", { sceneName: name }); const all = L && L.sceneItems || [];
+      all.forEach(i => seen.push(i.sourceName + (i.sceneItemEnabled === false ? " (hidden)" : ""))); const items = all.filter(i => i.sceneItemEnabled !== false);
+      const order = want ? items : [...items.filter(i => /dshow_input|av_capture_input|v4l2_input|macos-avcapture/.test(i.inputKind || "")), ...items];
+      for (const it of order) { const hit = want ? byName(it) : isCam(it), nest = it.isGroup || it.sourceType === "OBS_SOURCE_TYPE_SCENE"; if (!hit && !nest) continue;
+        const t = await Zoom.req("GetSceneItemTransform", { sceneName: name, sceneItemId: it.sceneItemId }); const tr = t && t.sceneItemTransform; if (!tr) continue;
+        const p = Zoom.place(tr), pl = { L: xf.ox + xf.kx * p.L, T: xf.oy + xf.ky * p.T, sx: xf.kx * p.sx, sy: xf.ky * p.sy };
+        if (hit) return { name: it.sourceName, tr, pl };
+        const inner = await look(it.sourceName, !!it.isGroup, { ox: pl.L - pl.sx * (tr.cropLeft || 0), oy: pl.T - pl.sy * (tr.cropTop || 0), kx: pl.sx, ky: pl.sy }, depth + 1); if (inner) return inner; }
+      return null; };
+    const found = await look(scene, false, { ox: 0, oy: 0, kx: 1, ky: 1 }, 0);
+    if (!found) { Zoom.say((want ? "no source named \"" + Zoom.cam + "\" showing" : "couldn't find your camera (a video capture device)") + " in the scene on air, \"" + scene + "\". Sources there: " + (seen.slice(0, 20).join(", ") || "none"), true); return null; }
+    return found; },
   async shot(name, width) { const d = Object.assign({ sourceName: name, imageFormat: "jpg", imageCompressionQuality: 85 }, width ? { imageWidth: width } : {});
     const r = await Zoom.req("GetSourceScreenshot", d); return r && r.imageData || null; },
   // a small snapshot for the app, to mark where your head is (sent in pieces)
-  async snapForApp() { if (!(await Zoom.connect())) return; const c = await this.cam(); if (!c) return;
+  async snapForApp() { if (!(await Zoom.connect())) return; const named = String(Zoom.cam || "").trim(), c = named ? { name: named } : await this.cam(); if (!c) return;
     const img = await this.shot(c.name, 480); if (!img) return Zoom.say("OBS didn't give a snapshot of " + c.name, true);
     // (in small pieces, a little apart, so neither route to the app chokes on them)
     const CH = 9000, n = Math.ceil(img.length / CH), id = Date.now().toString(36);
@@ -7352,12 +7363,12 @@ const Brain = {
   async run() { if (this.busy) return; const H0 = this.head; if (!H0 || !H0.top || !H0.l || !H0.r) return Zoom.say("mark your head first: 🔍 Zoom settings › 🧠 Mark my head", true);
     this.busy = true;
     try { if (!(await Zoom.connect())) return; const c = await this.cam(); if (!c) return; const data = await this.shot(c.name); if (!data) return Zoom.say("OBS didn't give a snapshot of " + c.name, true);
-      const snap = await this.load(data); if (!snap) return; await this.play(snap, c.tr, H0);
+      const snap = await this.load(data); if (!snap) return; this.pl = c.pl; await this.play(snap, c.tr, H0);
     } catch (e) { Zoom.say("brain failed: " + (e && e.message || e), true); } finally { this.busy = false; } },
   play(snap, tr, H0) { return new Promise(done => {
     const cv = $("#braincv"), g = cv.getContext("2d"), SW = snap.naturalWidth, SH = snap.naturalHeight;
     // the camera picture's place on the canvas: source pixel (x, y) is at (ox + kx·x, oy + ky·y)
-    const p = Zoom.place(tr), kx = p.sx * ((tr.sourceWidth || SW) / SW), ky = p.sy * ((tr.sourceHeight || SH) / SH);
+    const p = this.pl || Zoom.place(tr), kx = p.sx * ((tr.sourceWidth || SW) / SW), ky = p.sy * ((tr.sourceHeight || SH) / SH);
     const ox = p.L - kx * (tr.cropLeft || 0) * SW / (tr.sourceWidth || SW), oy = p.T - ky * (tr.cropTop || 0) * SH / (tr.sourceHeight || SH);
     const toSrc = q => [q[0] * SW, q[1] * SH];
     const T = toSrc(H0.top), Lp = toSrc(H0.l), Rp = toSrc(H0.r), cutY = (Lp[1] + Rp[1]) / 2, cx = (Lp[0] + Rp[0]) / 2;
@@ -9889,7 +9900,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "1600d72", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "29a3d4b", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
