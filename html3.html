@@ -9534,7 +9534,7 @@ const ChatBox = {
   KEY: "kzChatBox", el: null,
   get() { let v = {}; try { v = JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) {} return v; },
   put(o) { const v = Object.assign(this.get(), o); try { localStorage.setItem(this.KEY, JSON.stringify(v)); } catch (e) {} return v; },
-  DEF: { x: 2560 - 1280 - 30, y: 180, w: 1280, h: 196 },
+  DEF: { x: 2560 - 1280 - 30, y: 980, w: 1280, h: 196 },
   init() {
     const el = this.el = $("#chatbox"), lines = el.querySelector(".lines"); this.lines = lines; this.layout();
     el.querySelector(".x").onclick = e => { e.stopPropagation(); this.show(false); if (window.remoteSend) window.remoteSend({ cmd: "chatShown", on: false }); };
@@ -9552,6 +9552,8 @@ const ChatBox = {
       c = this.put({ x, y, w, nudge1: 1 }); this.cur = null; this.layout(); }                  // moved 100 right and 75 down once, narrowed so it stays clear of the right edge
     if (!c.down800) { const h = c.h || this.DEF.h, y = Math.min(1440 - 10 - h, (c.y != null ? c.y : this.DEF.y) + 800); c = this.put({ y, down800: 1 }); this.cur = null; this.layout(); }      // moved 800 down once (kept on the screen)
     if (!c.up800) { const y = Math.max(10, (c.y != null ? c.y : this.DEF.y) - 800); c = this.put({ y, up800: 1 }); this.cur = null; this.layout(); }      // then moved 800 back up once (kept on the screen)
+    // and then 800 down again, once (kept on the screen)
+    if (!c.down800b) { const h = c.h || this.DEF.h, y = Math.min(1440 - 10 - h, (c.y != null ? c.y : this.DEF.y) + 800); c = this.put({ y, down800b: 1 }); this.cur = null; this.layout(); }
     this.show(c.show !== false); this.bg(c.bg !== false); this.el.classList.add("idle"); if (!MIRROR) this.connect();
   },
   box(o, live) { const c = Object.assign({}, this.DEF, this.get(), this.cur || {}, o || {}); if (o) { this.cur = c; this.layout(c); } return c; },
@@ -9782,7 +9784,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "bad3fea", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "00a7e4a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
