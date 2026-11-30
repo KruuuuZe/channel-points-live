@@ -7192,11 +7192,11 @@ const Draw = {
 };
 
 /* ================= 🔲 Zoom Square =================
-   With 🔲 Zoom Square on (under the touchpad), dragging a finger draws a box (the screen's shape, 16:9) that shows on
-   stream in the logo's colours. 🔍 Zoom In swirls the game picture into that box: through OBS's own remote control
-   (OBS WebSocket, Tools › WebSocket Server Settings) the game source (the biggest capture in the scene on air, or the
-   one named in the app) spins once round while it grows until the box fills the screen. ↩ Zoom Out swirls back and
-   puts the source exactly as it was. The overlay itself (alerts, chat, effects) isn't zoomed.
+   With 🔲 Zoom Square on (under the touchpad), dragging a finger draws a box (the screen's shape, 16:9), shown only on
+   the touchpad (never on stream). 🔍 Zoom In zooms the game picture straight into that box: through OBS's own remote
+   control (OBS WebSocket, Tools › WebSocket Server Settings) the game source (the biggest capture in the scene on air,
+   or the one named in the app) grows until the box fills the screen. ↩ Zoom Out zooms straight back and puts the
+   source exactly as it was. The overlay itself (alerts, chat, effects) isn't zoomed.
    OBS's password, if it has one, comes from the app with each command. */
 const Zoom = {
   ws: null, ok: false, rq: {}, n: 0, box: null, state: "out", busy: false, DUR: 1500,
@@ -7211,7 +7211,7 @@ const Zoom = {
   async test() { if (!(await this.connect())) return; const sc = await this.req("GetCurrentProgramScene"), t = await this.target(); if (!t) return;
     this.say("✓ connected to OBS · scene \"" + ((sc && (sc.currentProgramSceneName || sc.sceneName)) || "?") + "\" · will zoom \"" + t.name + "\""); },
   // ---- the box on stream (and in the touchpad copy): a glowing frame in the logo's colours with corner brackets
-  drawBox() { const g = $("#zoomcv").getContext("2d"); g.clearRect(0, 0, 2560, 1440); const b = this.box; if (!b || this.state === "in") return;
+  drawBox() { const g = $("#zoomcv").getContext("2d"); g.clearRect(0, 0, 2560, 1440); const b = this.box; if (!b || this.state === "in" || !MIRROR) return;        // (only on the touchpad, never on stream)
     const x = b.x * 2560, y = b.y * 1440, w = b.w * 2560, h = b.h * 1440; if (w < 4 || h < 4) return;
     g.save(); const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, "#a3e635"); gr.addColorStop(.5, "#4ade80"); gr.addColorStop(1, "#a855f7");
     g.fillStyle = "rgba(10,6,24,.18)"; g.fillRect(x, y, w, h);
@@ -7272,14 +7272,14 @@ const Zoom = {
       z.p = this.place(z.tr);
       const full = { x: 0, y: 0, w: this.W }, cur = z.cur || full, to = { x: b.x * this.W, y: b.y * this.H, w: b.w * this.W };
       this.state = "in"; this.fadeBox();
-      await this.anim(z, cur, to, 360); z.cur = to; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {}
+      await this.anim(z, cur, to, 0); z.cur = to; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {}
       this.say("zoomed in on " + z.name);
     } catch (e) { this.say("zoom failed: " + (e && e.message || e), true); } finally { this.busy = false; } },
   async zoomOut() { if (this.busy) return; let z = null; try { z = JSON.parse(localStorage.getItem(this.SAVE)); } catch (e) {}
     if (!z || !z.tr) { this.state = "out"; this.drawBox(); return this.say("not zoomed in"); }
     this.busy = true;
     try { if (!(await this.connect())) return; const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
-      z.p = this.place(z.tr); await this.anim(z, z.cur || { x: 0, y: 0, w: this.W }, { x: 0, y: 0, w: this.W }, -360);
+      z.p = this.place(z.tr); await this.anim(z, z.cur || { x: 0, y: 0, w: this.W }, { x: 0, y: 0, w: this.W }, 0);
       const o = Object.assign({}, z.tr); ["width", "height", "sourceWidth", "sourceHeight"].forEach(k => delete o[k]);
       await this.req("SetSceneItemTransform", { sceneName: z.scene, sceneItemId: z.id, sceneItemTransform: o });          // exactly as it was
       try { localStorage.removeItem(this.SAVE); } catch (e) {} this.state = "out"; this.box = null; this.drawBox(); this.say("zoomed back out");
@@ -9754,7 +9754,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0419079", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "88907d4", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
