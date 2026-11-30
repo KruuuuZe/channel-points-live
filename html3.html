@@ -7218,10 +7218,14 @@ const Zoom = {
       this.panPrep = true; try { if (!(await this.connect())) return; const vs = await this.req("GetVideoSettings"); this.W = (vs && vs.baseWidth) || 2560; this.H = (vs && vs.baseHeight) || 1440;
         z.p = this.place(z.tr); this.z = z; this.panT = { x: b.x * this.W, y: b.y * this.H, w: b.w * this.W }; } finally { this.panPrep = false; } }
     const z = this.z; if (!z || !z.cur) return;
-    this.panI = setInterval(() => { const c = z.cur, t = this.panT, k = .35; c.x += (t.x - c.x) * k; c.y += (t.y - c.y) * k; c.w += (t.w - c.w) * k;
-      if (performance.now() - this.panAt > 500 && Math.abs(t.x - c.x) < 1 && Math.abs(t.y - c.y) < 1) { clearInterval(this.panI); this.panI = 0; Object.assign(c, t); this.frame(z, c, 0, true);
+    // (slow and smooth: it eases toward the finger, about a third of a second behind, and never faster than a third of
+    // the screen's width a second, sixty steps a second)
+    let last = performance.now();
+    this.panI = setInterval(() => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; const c = z.cur, t = this.panT, k = 1 - Math.exp(-dt / .35), cap = this.W * .33 * dt;
+      let dx = (t.x - c.x) * k, dy = (t.y - c.y) * k; const d = Math.hypot(dx, dy); if (d > cap) { dx *= cap / d; dy *= cap / d; } c.x += dx; c.y += dy; c.w += (t.w - c.w) * k;
+      if (now - this.panAt > 500 && Math.abs(t.x - c.x) < 1 && Math.abs(t.y - c.y) < 1) { clearInterval(this.panI); this.panI = 0; Object.assign(c, t); this.frame(z, c, 0, true);
         try { localStorage.setItem(this.SAVE, JSON.stringify(Object.assign({}, z, { p: undefined }))); } catch (e) {} return; }
-      this.frame(z, c, 0); }, 33); },
+      this.frame(z, c, 0); }, 16); },
   async test() { if (!(await this.connect())) return; const sc = await this.req("GetCurrentProgramScene"), t = await this.target(); if (!t) return;
     this.say("✓ connected to OBS · scene \"" + ((sc && (sc.currentProgramSceneName || sc.sceneName)) || "?") + "\" · will zoom \"" + t.name + "\""); },
   // ---- the box on stream (and in the touchpad copy): a glowing frame in the logo's colours with corner brackets
@@ -9771,7 +9775,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "d26c032", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5511e6f", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
