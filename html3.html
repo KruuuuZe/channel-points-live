@@ -7206,7 +7206,10 @@ const Zoom = {
     if (c.box) { this.box = c.box; this.boxAt = performance.now(); this.drawBox(); }
     if (c.clear) { this.box = null; this.drawBox(); }
     if (MIRROR) return;
-    if (c.go === "in") this.zoomIn(); else if (c.go === "out") this.zoomOut(); },
+    if ((c.go || c.test) && window.remoteSend) window.remoteSend({ cmd: "zoomSt", ack: 1 });          // (the app knows the overlay got it)
+    if (c.go === "in") this.zoomIn(); else if (c.go === "out") this.zoomOut(); else if (c.test) this.test(); },
+  async test() { if (!(await this.connect())) return; const sc = await this.req("GetCurrentProgramScene"), t = await this.target(); if (!t) return;
+    this.say("✓ connected to OBS · scene \"" + ((sc && (sc.currentProgramSceneName || sc.sceneName)) || "?") + "\" · will zoom \"" + t.name + "\""); },
   // ---- the box on stream (and in the touchpad copy): a glowing frame in the logo's colours with corner brackets
   drawBox() { const g = $("#zoomcv").getContext("2d"); g.clearRect(0, 0, 2560, 1440); const b = this.box; if (!b || this.state === "in") return;
     const x = b.x * 2560, y = b.y * 1440, w = b.w * 2560, h = b.h * 1440; if (w < 4 || h < 4) return;
@@ -7220,7 +7223,7 @@ const Zoom = {
   connect() { if (this.ok && this.ws && this.ws.readyState === 1) return Promise.resolve(true); if (this.conning) return this.conning;
     return this.conning = new Promise(done => { const fin = v => { this.conning = null; done(v); };
       const port = qs.get("obsport") || "4455", pw = this.pw || qs.get("obspw") || ""; let ws, hello = false;
-      try { ws = this.ws = new WebSocket("ws://127.0.0.1:" + port); } catch (e) { this.say("couldn't reach OBS WebSocket", true); return fin(false); }
+      try { ws = this.ws = new WebSocket("ws://127.0.0.1:" + port); } catch (e) { this.say("the overlay isn't allowed to open OBS WebSocket (" + (e && e.message || e) + ")", true); return fin(false); }
       const timer = setTimeout(() => { try { ws.close(); } catch (e) {} this.say(hello ? "OBS didn't accept the login: check the OBS WebSocket password in the app" : "no answer from OBS WebSocket: in OBS, Tools › WebSocket Server Settings › tick Enable WebSocket server (port 4455)", true); fin(false); }, 4000);
       const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), sha = async t => b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
       ws.onmessage = async e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -7271,7 +7274,7 @@ const Zoom = {
       this.state = "in"; this.fadeBox();
       await this.anim(z, cur, to, 360); z.cur = to; try { localStorage.setItem(this.SAVE, JSON.stringify(z)); } catch (e) {}
       this.say("zoomed in on " + z.name);
-    } finally { this.busy = false; } },
+    } catch (e) { this.say("zoom failed: " + (e && e.message || e), true); } finally { this.busy = false; } },
   async zoomOut() { if (this.busy) return; let z = null; try { z = JSON.parse(localStorage.getItem(this.SAVE)); } catch (e) {}
     if (!z || !z.tr) { this.state = "out"; this.drawBox(); return this.say("not zoomed in"); }
     this.busy = true;
@@ -7280,7 +7283,7 @@ const Zoom = {
       const o = Object.assign({}, z.tr); ["width", "height", "sourceWidth", "sourceHeight"].forEach(k => delete o[k]);
       await this.req("SetSceneItemTransform", { sceneName: z.scene, sceneItemId: z.id, sceneItemTransform: o });          // exactly as it was
       try { localStorage.removeItem(this.SAVE); } catch (e) {} this.state = "out"; this.box = null; this.drawBox(); this.say("zoomed back out");
-    } finally { this.busy = false; } }
+    } catch (e) { this.say("zoom out failed: " + (e && e.message || e), true); } finally { this.busy = false; } }
 };
 
 const Float = {
@@ -9751,7 +9754,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "ac4e524", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "0419079", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
