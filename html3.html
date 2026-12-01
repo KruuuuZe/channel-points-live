@@ -2596,10 +2596,10 @@ const Scrap = {
       if (l.gold && !MIRROR) this.goldAdd(l.k, n);                         // the running total of golden fruit scrooped
     }
     this.save(); },
-  // ---- 💬 every !scroop shares some scrap with everyone who has chatted this stream: +1 each for Salvage, +2 for
+  // ---- 💬 a !scroop has a 20% chance to share some scrap with everyone who has chatted this stream: +1 each for Salvage, +2 for
   // Components or Sulfur, +3 for a Rare Metal or a golden find. The list of chatters is cleared with the app's
   // 💬 Reset chatters button (SCROOP section), ready for the next stream. Bots aren't counted.
-  CHATKEY: "scroopChatters",
+  CHATKEY: "scroopChatters", SHARE_CHANCE: .2,
   BOTS: /^(streamelements|nightbot|streamlabs|moobot|fossabot|soundalerts|sery_bot|wizebot|kofistreambot|commanderroot|blerp|streamstickers|pokemoncommunitygame|own3d|botrixoficial|tangiabot)$/,
   chatters() { try { return JSON.parse(localStorage.getItem(this.CHATKEY)) || {}; } catch (e) { return {}; } },
   chatter(login, name, color) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k || this.BOTS.test(k)) return; const c = this.chatters();
@@ -2683,7 +2683,8 @@ const Scrap = {
     // how many hits it takes and what's inside are decided here, up front, so the touchpad copy shows the very same dig
     if (!job.hits) job.hits = 10 + Math.floor(Math.random() * 6);                       // 10 to 15 hits to break a pile
     if (!job.roll) { const r = this.roll(); job.roll = [SCRAP_LOOT.indexOf(r.l), r.l.gold ? 1 : r.n * Flak.TIMES]; }
-    if (job.share == null && !MIRROR) job.share = this.sharePer(SCRAP_LOOT[job.roll[0]] || LOOT[0]) * Object.keys(this.chatters()).length;        // (a scroop pile pays the same as the plane and a tank win: three times the rolled amount)
+    // (a 20% chance this dig shares scrap with chat)
+    if (job.share == null && !MIRROR) job.share = Math.random() < this.SHARE_CHANCE ? this.sharePer(SCRAP_LOOT[job.roll[0]] || LOOT[0]) * Object.keys(this.chatters()).length : 0;        // (a scroop pile pays the same as the plane and a tank win: three times the rolled amount)
     Mirror.began2("Scrap.run", [this.piles.indexOf(p), p.x, job], () => p.state === "claimed");
     Sound.init(); MySounds.play("scroop");
     // the soldier stands just left of the pile, facing it (toward the right edge). A pile on the left side of the
@@ -2729,7 +2730,7 @@ const Scrap = {
     kick();
     const l = SCRAP_LOOT[job.roll[0]] || LOOT[0], n = job.roll[1];
     this.credit(job.k, job.name, job.color, l, n);
-    const shared = MIRROR ? (job.share || 0) : this.shareOut(l);
+    const shared = MIRROR || !job.share ? (job.share || 0) : this.shareOut(l);
     const sx = ox + 95, sy = 1440 - 90, ex = M ? ox + 150 : ox + 40, ey = 1440 - (l.rare ? 400 : 330);
     const o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c);
     const art = l.gold && ChefArt.sprites[l.art];
@@ -9813,7 +9814,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b7549a8", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f870133", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
