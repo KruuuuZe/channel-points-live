@@ -298,6 +298,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .loot{position:absolute;display:flex;align-items:center;gap:8px;font-size:30px;font-weight:900;white-space:nowrap;color:var(--lc);
   text-shadow:0 3px 0 #000,0 0 16px var(--lc);pointer-events:none;transform:translate(-50%,-50%)}
 .loot svg{width:54px;height:54px;filter:drop-shadow(0 0 10px var(--lc))}
+.loot .share{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font-size:24px;font-weight:900;color:#facc15;text-shadow:0 2px 0 #000,0 0 10px #facc15aa;white-space:nowrap}
 .loot.rare{font-size:40px}
 .loot.rare svg{width:76px;height:76px}
 .loot img.gb{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 0 14px #facc15)}
@@ -2595,6 +2596,21 @@ const Scrap = {
       if (l.gold && !MIRROR) this.goldAdd(l.k, n);                         // the running total of golden fruit scrooped
     }
     this.save(); },
+  // ---- 💬 every !scroop shares some scrap with everyone who has chatted this stream: +1 each for Salvage, +2 for
+  // Components or Sulfur, +3 for a Rare Metal or a golden find. The list of chatters is cleared with the app's
+  // 💬 Reset chatters button (SCROOP section), ready for the next stream. Bots aren't counted.
+  CHATKEY: "scroopChatters",
+  BOTS: /^(streamelements|nightbot|streamlabs|moobot|fossabot|soundalerts|sery_bot|wizebot|kofistreambot|commanderroot|blerp|streamstickers|pokemoncommunitygame|own3d|botrixoficial|tangiabot)$/,
+  chatters() { try { return JSON.parse(localStorage.getItem(this.CHATKEY)) || {}; } catch (e) { return {}; } },
+  chatter(login, name, color) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k || this.BOTS.test(k)) return; const c = this.chatters();
+    if (c[k] && c[k].name === name && c[k].color === color) return; c[k] = { name: name || k, color: color || "" }; try { localStorage.setItem(this.CHATKEY, JSON.stringify(c)); } catch (e) {} },
+  sharePer(l) { return l.gold || l.rare ? 3 : l.k === "comp" || l.k === "sulf" ? 2 : 1; },
+  // pays it out (as Salvage) and says how much went out in all
+  shareOut(l) { const per = this.sharePer(l), c = this.chatters(), ks = Object.keys(c); if (!ks.length) return 0;
+    this.build(); if (Date.now() - (this.data.t || 0) > this.RESET) this.data = { t: Date.now(), users: {} };
+    ks.forEach(k => { const v = c[k], color = v.color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length];
+      for (const book of [this.data.users, this.all.users]) { const u = book[k] || (book[k] = { name: v.name, color, pts: 0, salv: 0, comp: 0, sulf: 0, rare: 0 }); u.salv = (u.salv || 0) + per; u.pts += per; } });
+    this.save(); return per * ks.length; },
   // !salvage: a bubble across the top with how much salvage they have (All Time: everything they've won, scrooping, with
   // !flak and in tank battles, is salvage; it's what !repair spends), for 5 seconds, in their Twitch color; several at
   // once line up side by side
@@ -2666,7 +2682,8 @@ const Scrap = {
   run(p, job) {
     // how many hits it takes and what's inside are decided here, up front, so the touchpad copy shows the very same dig
     if (!job.hits) job.hits = 10 + Math.floor(Math.random() * 6);                       // 10 to 15 hits to break a pile
-    if (!job.roll) { const r = this.roll(); job.roll = [SCRAP_LOOT.indexOf(r.l), r.l.gold ? 1 : r.n * Flak.TIMES]; }        // (a scroop pile pays the same as the plane and a tank win: three times the rolled amount)
+    if (!job.roll) { const r = this.roll(); job.roll = [SCRAP_LOOT.indexOf(r.l), r.l.gold ? 1 : r.n * Flak.TIMES]; }
+    if (job.share == null && !MIRROR) job.share = this.sharePer(SCRAP_LOOT[job.roll[0]] || LOOT[0]) * Object.keys(this.chatters()).length;        // (a scroop pile pays the same as the plane and a tank win: three times the rolled amount)
     Mirror.began2("Scrap.run", [this.piles.indexOf(p), p.x, job], () => p.state === "claimed");
     Sound.init(); MySounds.play("scroop");
     // the soldier stands just left of the pile, facing it (toward the right edge). A pile on the left side of the
@@ -2712,11 +2729,14 @@ const Scrap = {
     kick();
     const l = SCRAP_LOOT[job.roll[0]] || LOOT[0], n = job.roll[1];
     this.credit(job.k, job.name, job.color, l, n);
+    const shared = MIRROR ? (job.share || 0) : this.shareOut(l);
     const sx = ox + 95, sy = 1440 - 90, ex = M ? ox + 150 : ox + 40, ey = 1440 - (l.rare ? 400 : 330);
     const o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c);
     const art = l.gold && ChefArt.sprites[l.art];
     if (art) { const im = document.createElement("img"); im.src = art.img.src; im.className = "gb"; o.append(im); } else o.innerHTML = l.svg;
-    o.append((l.gold ? "" : "+" + n + " ") + l.name + (l.gold ? (n > 1 ? " ×" + n : "") + "!" : "")); o.style.left = sx + "px"; o.style.top = sy + "px"; layer.append(o);
+    o.append((l.gold ? "" : "+" + n + " ") + l.name + (l.gold ? (n > 1 ? " ×" + n : "") + "!" : ""));
+    if (shared > 0) o.append(el("div", "share", "+" + fmt(shared) + " scrap to chat 💬"));
+    o.style.left = sx + "px"; o.style.top = sy + "px"; layer.append(o);
     o.animate([{ transform: "translate(-50%,-50%) scale(.3)", left: sx + "px", top: sy + "px", opacity: 0 },
       { transform: "translate(-50%,-50%) scale(1.15)", left: (sx + ex) / 2 + "px", top: (ey - 60) + "px", opacity: 1, offset: .3 },
       { transform: "translate(-50%,-50%) scale(1)", left: ex + "px", top: ey + "px", opacity: 1, offset: .45 },
@@ -7107,6 +7127,7 @@ window.onRemote = c => {
     if (c.action === "spawn") { if (!Scrap.piles.some(p => p.state !== "none")) { clearTimeout(Scrap.timer); Scrap.timer = 0; Scrap.spawn(); } }
     else if (c.action === "board") Scrap.showBoard();
     else if (c.action === "resetdaily") { Scrap.data = { t: Date.now(), users: {} }; Scrap.save(); Scrap.board(); }
+    else if (c.action === "resetchatters") { const n = Object.keys(Scrap.chatters()).length; try { localStorage.removeItem(Scrap.CHATKEY); } catch (e) {} toast("💬 Chatters list cleared (" + n + " chatters)", false, 4000); }
   } else if (c.cmd === "alertsOff") AlertsOff.set(c.st);
   else if (c.cmd === "firstsSeen") AutoFx.learn(c.day, c.list);
   else if (c.cmd === "recentAsk") Recent.tell();
@@ -9153,7 +9174,7 @@ const Chat = {
     if (pm > 0) {
       const login = (line.match(/ :([^!]+)!/) || [])[1] || "";
       const msg = line.slice(line.indexOf(" :", pm) + 2).trim();
-      AutoFx.chat(login);
+      AutoFx.chat(login); Scrap.chatter(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       if (/^!lurk\b/i.test(msg)) Recent.note("lurk", tags["display-name"] || login, 1, tags.color || chatColors[tags["user-id"]]);
       if (/^!lurk\b/i.test(msg)) Lurk.join(tags["display-name"] || login, login, tags.color || chatColors[tags["user-id"]]);
       else if (/^!(star[1-6]|staroff)\b/i.test(msg)) {         // wanted stars: the streamer only (counts as chat, so a lurking streamer leaves the tower)
@@ -9792,7 +9813,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "ab0c4b0", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b7549a8", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
