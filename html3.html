@@ -2599,7 +2599,7 @@ const Scrap = {
   // ---- 💬 a !scroop has a 20% chance to share some scrap with everyone who has chatted this stream: +1 each for Salvage, +2 for
   // Components or Sulfur, +3 for a Rare Metal or a golden find. The list of chatters is cleared with the app's
   // 💬 Reset chatters button (SCROOP section), ready for the next stream. Bots aren't counted.
-  CHATKEY: "scroopChatters", SHARE_CHANCE: .2,
+  CHATKEY: "scroopChatters", SHARE_CHANCE: 0,          // (switched off: chat no longer gets a share of !scroop finds)
   BOTS: /^(streamelements|nightbot|streamlabs|moobot|fossabot|soundalerts|sery_bot|wizebot|kofistreambot|commanderroot|blerp|streamstickers|pokemoncommunitygame|own3d|botrixoficial|tangiabot)$/,
   chatters() { try { return JSON.parse(localStorage.getItem(this.CHATKEY)) || {}; } catch (e) { return {}; } },
   chatter(login, name, color) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k || this.BOTS.test(k)) return; const c = this.chatters();
@@ -9845,7 +9845,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "8e09bca", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2b36c3a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
