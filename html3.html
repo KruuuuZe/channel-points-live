@@ -30,6 +30,8 @@ body.fit{background:#06050c}
 #chatbox .ln.gone{opacity:0}
 /* each message shows for 10 s then fades; with nothing left showing, the whole box (background too) fades away */
 #chatbox{transition:opacity .8s} #chatbox.idle{opacity:0} #chatbox.idle:hover{opacity:1}
+/* (the touchpad copy, while you move the chat box from the app: the box shows with a glowing dashed outline) */
+#chatbox.edit,#chatbox.edit.idle,#chatbox.edit.off{display:block;opacity:1;outline:6px dashed #a3e635;outline-offset:-3px;box-shadow:0 0 0 4px #7c3aed88,0 0 40px #a855f7aa}
 @keyframes cfIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #chatbox .cf-ic{display:inline-block;vertical-align:-.12em;margin-right:.3em} #chatbox .cf-nm{font-weight:900} #chatbox .cf-nm::after{content:":";color:#d8d0f0}
 #chatbox .cf-em{height:1.35em;vertical-align:middle;margin:0 .05em}
@@ -6860,7 +6862,7 @@ const Mirror = {
   // the things that only change now and then (OBS sends them when they change, and whenever the touchpad opens)
   slowIn(o) { if (!MIRROR || !o || o.v !== this.V || !o.s) return; const s = o.s;
     if (s.ql || s.np || s.em) this.caughtUp(s);
-    if (s.cb) { ChatBox.put(s.cb); ChatBox.cur = null; ChatBox.layout(); ChatBox.el.classList.toggle("off", s.cb.show === false); ChatBox.el.classList.toggle("clear", s.cb.bg === false); }
+    if (s.cb && !ChatBox.editing) { ChatBox.put(s.cb); ChatBox.cur = null; ChatBox.layout(); ChatBox.el.classList.toggle("off", s.cb.show === false); ChatBox.el.classList.toggle("clear", s.cb.bg === false); }
     if (s.wl != null && s.wl !== Wanted.level) Wanted.set(s.wl, true);
     if (s.lk) Lurk.sync(s.lk);
     if (s.sp) Scrap.sync(s.sp);
@@ -6908,7 +6910,9 @@ const Mirror = {
     if (this.fxQ.length) this.fxT = setTimeout(() => { this.fxT = 0; this.fxPump(); }, 400); },
   // your finger on the touchpad: the copy does these itself, straight away (the app sends the same to OBS)
   local(c) { if (!MIRROR || !c) return; this.touchAt = performance.now();
-    if (c.cmd === "cloudGo") { Face.goTo(+c.x, +c.y); return; } if (c.cmd === "draw") { Draw.msg(c); return; } if (c.cmd === "zoom") { Zoom.msg(c); return; }
+    if (c.cmd === "cloudGo") { Face.goTo(+c.x, +c.y); return; } if (c.cmd === "draw") { Draw.msg(c); return; }
+    if (c.cmd === "chatEdit") { ChatBox.editing = !!c.on; ChatBox.el.classList.toggle("edit", !!c.on); if (!c.on) { if (c.keep && ChatBox.cur) ChatBox.put(ChatBox.cur); ChatBox.cur = null; ChatBox.layout(); } return; }
+    if (c.cmd === "chatBox") { ChatBox.box(c.box); return; } if (c.cmd === "zoom") { Zoom.msg(c); return; }
     if (c.cmd === "planeTouch") { Plane.touch(); return; } if (c.cmd === "planeGo") { Plane.go(c.x, c.y); return; } if (c.cmd === "planeAct") { Plane.act(c.a); return; } if (c.cmd === "planeFire") { Plane.setFire(c.on); return; }
     const T = String(c.n).startsWith("dice:") ? Dice : BitGems;
     if (c.cmd === "gemGrab") T.grab(c.n); else if (c.cmd === "gemMove") { T.moveTo(c.n, +c.x, +c.y); const g = T.find(c.n); if (g && g.held) g.local = this.touchAt; }
@@ -7051,6 +7055,8 @@ window.onRemote = c => {
   else if (c.cmd === "chatBg") { ChatBox.bg(!!c.on); ChatBox.tell(); }
   else if (c.cmd === "chatBadges") { ChatFeed.loadBadges(c.token, c.cid, c.bid); ChatFeed.loadExtra(c.bid); }
   else if (c.cmd === "chatReset") ChatBox.reset();
+  else if (c.cmd === "chatBox") { if (!c.box) { ChatBox.cur = null; ChatBox.layout(); } else { ChatBox.box(c.box); if (c.save) ChatBox.put(ChatBox.cur); } }       // moved and sized from the app (saved when you lock it in)
+  else if (c.cmd === "chatShift") ChatBox.shift(c.dy);
   else if (c.cmd === "firstsReset") { AutoFx.reset(); toast("First-chat effects reset: each viewer's next chat plays theirs again", false, 5000); }
   else if (c.cmd === "effect" && c.name === "bolt") Bolt.run();
   else if (c.cmd === "effect" && c.name === "train") Train.run();
@@ -9563,6 +9569,8 @@ const ChatBox = {
   show(on) { this.put({ show: !!on }); this.el.classList.toggle("off", !on); },
   bg(on) { this.put({ bg: !!on }); this.el.classList.toggle("clear", !on); },
   reset() { this.put({ x: this.DEF.x, y: this.DEF.y, w: this.DEF.w, h: this.DEF.h }); this.cur = null; this.layout(); this.show(true); },
+  // ⬆ / ⬇ from the app: up or down by dy, kept on the screen, and saved
+  shift(dy) { const c = this.box(); this.box({ y: Math.max(0, Math.min(1440 - c.h, c.y + (+dy || 0))) }); this.put(this.cur); },
   connect() { const c = this.get(); ChatFeed.start({ twitch: c.twitch || (Live && Live.login) || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }, m => this.add(m)); },
   add(m) { try { Emotes.chat(m); } catch (e) {}                                 // (its emotes also float up onto the stream)
     const d = document.createElement("div"); d.className = "ln"; ChatFeed.render(m, d); this.lines.append(d); while (this.lines.children.length > 12) this.lines.firstChild.remove();
@@ -9784,7 +9792,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "00a7e4a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "ab0c4b0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
