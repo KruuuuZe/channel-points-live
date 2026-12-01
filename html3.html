@@ -2723,13 +2723,11 @@ const Scrap = {
     if (w._uni && w._uni.sp.frames > 1) { const n = w._uni.sp.frames;             // (each swing plays its frames once: the hammer lands on the same beat as the drawn one)
       w._uni.d.animate([{ backgroundPosition: "0% 0" }, { backgroundPosition: "100% 0" }], { duration: SW, iterations: HITS, delay: 500, easing: "steps(" + n + ", jump-none)", fill: "both" })
         .onfinish = () => { w._uni.d.style.backgroundPosition = "0% 0"; }; }
-    // one long swing, a full circle: from the pile (100deg, in front) the hammer sweeps back low under him to behind
-    // him (250deg), keeps going round up behind and over his helmet (360deg, straight up), and comes down hard on the
-    // pile again (460deg, the same as 100deg: the next swing starts where this one ended)
-    arm.animate([{ transform: "rotate(100deg)", offset: 0, easing: "ease-in-out" }, { transform: "rotate(250deg)", offset: .3, easing: "cubic-bezier(.4,0,.85,.55)" },
-      { transform: "rotate(460deg)", offset: .6, easing: "ease-out" }, { transform: "rotate(454deg)", offset: .72, easing: "ease-in-out" }, { transform: "rotate(460deg)", offset: 1 }],
+    // raised behind the helmet (-60deg), then down onto the pile (100deg: handle level, head face-down on the scrap)
+    arm.animate([{ transform: "rotate(-60deg)", offset: 0, easing: "ease-in-out" }, { transform: "rotate(-60deg)", offset: .42, easing: "cubic-bezier(.55,0,.9,.6)" },
+      { transform: "rotate(100deg)", offset: .6, easing: "ease-out" }, { transform: "rotate(94deg)", offset: .72 }, { transform: "rotate(-60deg)", offset: 1 }],
       { duration: SW, iterations: HITS, delay: 500, fill: "both" })
-      .onfinish = () => arm.animate([{ transform: "rotate(100deg)" }, { transform: "rotate(0deg)" }], { duration: 400, easing: "ease-out", fill: "forwards" });
+      .onfinish = () => arm.animate([{ transform: "rotate(-60deg)" }, { transform: "rotate(0deg)" }], { duration: 400, easing: "ease-out", fill: "forwards" });
     // where the hammer head lands (bottom of the head at 100deg)
     const hitX = M ? X + 22 : X + 98, hitY = 1440 - 160 + 128;
     const h = p.el;
@@ -9847,7 +9845,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a467b30", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "3918230", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
