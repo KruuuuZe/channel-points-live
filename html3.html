@@ -665,6 +665,8 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
   <button class="b-lurk" data-t="lurk">!lurk</button><button class="snd" data-snd="lurk" title="Add a sound for this alert">🔊+</button>
   <select id="tStars" aria-label="Wanted level"><option value="">Wanted stars…</option><option value="0">!staroff</option><option value="1">!star1</option><option value="2">!star2</option><option value="3">!star3</option><option value="4">!star4</option><option value="5">!star5</option><option value="6">!star6</option></select>
   <select id="tTeam" aria-label="Stream Avatars team"><option value="green">Green team</option><option value="blue">Blue team</option><option value="">No team</option></select>
+  <select id="tUni" aria-label="Uniform for the !scroop test"><option value="0">Uniform 0 (standard)</option><option value="1">Uniform 1</option></select>
+  <select id="tSide" aria-label="Which pile for the !scroop test"><option value="right">Right pile</option><option value="left">Left pile</option></select>
   <button class="b-scrap" data-t="scroop">!scroop</button><button class="snd" data-snd="scroop" title="Add a sound for this alert">🔊+</button>
   <button class="b-scrap" data-t="scroopboard">!scroopleaderboard</button><button class="b-scrap" data-t="salvboard">!salvageleaderboard</button>
   <button class="b-bolt" data-t="bolt">⚡ Bolt</button><button class="snd" data-snd="bolt" title="Add a sound for this effect">🔊+</button>
@@ -2651,17 +2653,20 @@ const Scrap = {
     const l = LOOT.find(x => (r -= x.w) < 0) || LOOT[0];
     return { l, n: Math.round(rand(l.min, l.max + .999) - .5) };
   },
-  dig(name, login, color, test) {
-    this.build();
-    let p = this.piles.filter(x => x.state === "up").sort((a, b) => a.at - b.at)[0];    // the pile that's been waiting longest
-    if (!p && test) { p = this.spawn(); if (!p) return; setTimeout(() => this.dig(name, login, color, true), 1100); return; }
+  // (test: the test bar's !scroop, with which pile (opts.side: "left" or "right") and which uniform (opts.uni: 0 or 1))
+  dig(name, login, color, test, opts) {
+    this.build(); const side = test && opts && opts.side, onSide = x => !side || (side === "left" ? x.x < 1280 : x.x >= 1280);
+    let p = this.piles.filter(x => x.state === "up" && onSide(x)).sort((a, b) => a.at - b.at)[0];    // the pile that's been waiting longest
+    if (!p && test) { p = this.spawn(side === "left" ? Math.round(rand(25, 100)) : null); if (!p) return; setTimeout(() => this.dig(name, login, color, true, opts), 1100); return; }
     if (!p) return;                                   // no pile waiting (or they're all being scrooped): too late
     p.state = "claimed";
     if (Date.now() - (this.data.t || 0) > this.RESET) this.data = { t: Date.now(), users: {} };
     const k = (login || name).toLowerCase(), asked = Date.now();
     // the name shows in the team color (Colonial green, BlueWarden blue); no team: their Twitch color
     const go = () => { const team = this.picked[k] || this.teams[k] || "";
-      this.run(p, { name, k, team, color: this.TEAMCOL[team] || color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length], twitch: color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length] }); };
+      const job = { name, k, team, color: this.TEAMCOL[team] || color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length], twitch: color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length] };
+      if (test && opts) job.uni = opts.uni === 1 && (team === "green" || team === "blue") && this.uniArt(team) ? 1 : 0;      // (a test never unlocks a uniform)
+      this.run(p, job); };
     if (test) return go();
     // Stream Avatars reports this viewer's nametag when they type !scroop; give it up to 3 s to arrive
     // (if it comes later, the soldier's uniform still changes to match: see saMessage)
@@ -8972,7 +8977,8 @@ document.querySelectorAll("#testbar [data-t]").forEach(b => b.onclick = () => {
   else if (t === "lurk") Lurk.join(name, name, color);
   else if (t === "scroopboard") Scrap.showBoard();
   else if (t === "salvboard") Scrap.salvBoard();
-  else if (t === "scroop") { Scrap.setTeam(name, $("#tTeam").value); Scrap.dig(name, name, color, true); }
+  else if (t === "scroop") { Scrap.setTeam(name, $("#tTeam").value); Scrap.dig(name, name, color, true, { side: $("#tSide").value, uni: +$("#tUni").value });
+    if (+$("#tUni").value === 1 && !Scrap.uniArt($("#tTeam").value)) toast("🎖 Uniform 1 " + ($("#tTeam").value || "(no team)") + " art isn't in OBS yet: the standard soldier is shown", true, 4000); }
   else if (t === "bolt") Bolt.run();
   else if (t === "train") Train.run();
   else if (t === "flags") Flags.run();
@@ -9845,7 +9851,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2b36c3a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e82ded7", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
