@@ -1511,13 +1511,13 @@ Mountain.init();
 /* ================= 👀 our own watch streaks =================
    Counted for everyone with chat open while you're live (Twitch tells the overlay who comes and goes, read
    anonymously), and anyone who chats: one watched stream each, once per stream. Missing streams is fine: a streak is
-   only lost after they've missed more than 7 streams in a row AND it's been over 7 days. Their spot on the mountain
+   only lost after they've missed more than 7 streams in a row (however many days that is). Their spot on the mountain
    is their best streak (a lost streak doesn't move them down). Every 10 (10, 20, 30…) pays them 1,000 scrap (Salvage).
    The first time they chat in a stream, if they've reached a milestone (5, 10, 20, 30, every 10…) that hasn't been
    shown yet, it plays: the mountain and "Thank you for the watch streak". Whether you're live is asked of Twitch
    every minute (with the overlay's token). Kept in OBS (localStorage kzWatch). */
 const WatchStreak = {
-  KEY: "kzWatch", MISS: 7, DAYS: 7, PAY: 1000, present: new Set(), live: false,
+  KEY: "kzWatch", MISS: 7, PAY: 1000, present: new Set(), live: false,
   BOTS: /^(streamelements|nightbot|streamlabs|moobot|fossabot|soundalerts|sery_bot|wizebot|kofistreambot|commanderroot|blerp|streamstickers|pokemoncommunitygame|own3d|botrixoficial|tangiabot|justinfan\d+)$/,
   d: null,
   load() { if (this.d) return this.d; try { this.d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) {} if (!this.d || !this.d.users) this.d = { n: 0, sid: "", users: {} };
@@ -1526,7 +1526,14 @@ const WatchStreak = {
         Object.assign(u, { streak: 310, best: Math.max(310, u.best || 0), last: this.d.n, lastAt: Date.now(), paid: Math.max(31, u.paid || 0) });
         const m = Mountain.list.find(x => x.k === k); if (m) m.value = Math.max(m.value, 310); else Mountain.list.push({ k, name, color: TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length], value: 310 }); });
       Mountain.save(); this.d.seed310 = 1; this.save(); }
+    // (one-time: everyone already on the mountain carries on from the Twitch watch streak they last shared)
+    if (!this.d.fromMtn) { Mountain.list.forEach(x => this.adopt(x.k, x.name, x.color, x.value, true)); this.d.fromMtn = 1; this.save(); }
     return this.d; },
+  // a Twitch watch streak (shared in chat, or already on the mountain): if it's higher than ours, ours carries on from
+  // it (counted as watched this stream; no back pay for the 10s it skipped; its milestone counts as shown)
+  adopt(k, name, color, value, quiet) { k = String(k || "").toLowerCase(); value = +value || 0; if (MIRROR || !k || !value) return; const D = this.d || this.load(), u = D.users[k] || (D.users[k] = { name: name || k, color: color || "", streak: 0, best: 0, last: -1, lastAt: 0, paid: 0 });
+    if (name) u.name = name; if (color) u.color = color; if (value <= (u.streak || 0)) return;
+    u.streak = value; u.best = Math.max(u.best || 0, value); u.last = D.n; u.lastAt = Date.now(); u.paid = Math.max(u.paid || 0, Math.floor(value / 10)); u.ann = Math.max(u.ann || 0, this.milestone(value)); if (!quiet) this.save(); },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch (e) {} },
   start(me) { if (MIRROR) return; this.me = String(me || "").toLowerCase(); this.load(); this.check(); setInterval(() => this.check(), 60000); },
   // are you live? a new stream (a new Twitch stream id) counts as the next stream
@@ -1539,7 +1546,7 @@ const WatchStreak = {
   // this viewer watched this stream: their streak goes up (once a stream)
   count(k, name, color) { if (MIRROR || !this.live || !k || k === this.me || this.BOTS.test(k)) return null; const D = this.load(), u = D.users[k] || (D.users[k] = { name: name || k, color: color || "", streak: 0, best: 0, last: -1, lastAt: 0, paid: 0 });
     if (name) u.name = name; if (color) u.color = color; if (u.last === D.n) return u;
-    const missed = u.last < 0 ? 0 : D.n - u.last - 1, lost = u.streak > 0 && missed > this.MISS && Date.now() - (u.lastAt || 0) > this.DAYS * 864e5;
+    const missed = u.last < 0 ? 0 : D.n - u.last - 1, lost = u.streak > 0 && missed > this.MISS;
     u.streak = lost || !u.streak ? 1 : u.streak + 1; u.best = Math.max(u.best || 0, u.streak); u.last = D.n; u.lastAt = Date.now();
     const lvl = Math.floor(u.streak / 10);
     if (lvl > (u.paid || 0)) { const add = (lvl - (u.paid || 0)) * this.PAY; u.paid = lvl; this.pay(k, u, add); }
@@ -9292,6 +9299,8 @@ const Chat = {
     }
     if (line.indexOf(" USERNOTICE ") > 0 && tags["msg-id"] === "viewermilestone" && tags["msg-param-category"] === "watch-streak" && (Recent.note("streak", tags["display-name"] || tags.login, +tags["msg-param-value"] || 1, tags.color || chatColors[tags["user-id"]]), !AlertsOff.off("streak")))
       Alerts.streak(tags["display-name"] || tags.login || "viewer", +tags["msg-param-value"] || 1, tags.login, tags.color || chatColors[tags["user-id"]]);
+    // (a Twitch watch streak shared in chat: ours carries on from it if it's higher)
+    if (line.indexOf(" USERNOTICE ") > 0 && tags["msg-id"] === "viewermilestone" && tags["msg-param-category"] === "watch-streak") WatchStreak.adopt(tags.login, tags["display-name"], tags.color || chatColors[tags["user-id"]], +tags["msg-param-value"] || 0);
   }
 };
 
@@ -9905,7 +9914,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6cc6e84", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "57c0ac9", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
