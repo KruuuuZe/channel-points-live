@@ -1508,6 +1508,7 @@ const Mountain = {
   }
 };
 Mountain.init();
+setInterval(() => { try { Plane.autoTick(); } catch (e) {} }, 10000);          // ⏰ the plane appears by itself at :10 and :40
 /* ================= 👀 our own watch streaks =================
    Counted for everyone with chat open while you're live (Twitch tells the overlay who comes and goes, read
    anonymously), and anyone who chats: one watched stream each, once per stream. Missing streams is fine: a streak is
@@ -8292,6 +8293,16 @@ const Plane = {
     else { const since = now - this.goAt; if (since > 3 && since < 260) this.gap += (since - this.gap) * .3; }
     this.goAt = now; this.tx = nx; this.ty = ny; this.gs = Math.hypot(nx - this.gx, ny - this.gy) / Math.max(.012, this.gap / 1000);      // the speed that gets the glide there just as the next place is due
     this.start(); },
+  // ⏰ at 10 and 40 minutes past every hour (the PC's clock), the plane switches itself on and appears somewhere along
+  // the top of the screen, facing toward the middle, blinking for its first two seconds; then it's yours to fly as usual
+  autoTick() { if (MIRROR) return; const d = new Date(), m = d.getMinutes(), key = d.toDateString() + " " + d.getHours() + ":" + m;
+    if ((m === 10 || m === 40) && this.autoKey !== key) { this.autoKey = key; if (!(this.on && this.shown && !this.leaving)) this.appear(Math.round(rand(300, 2260)), Math.round(rand(170, 360))); } },
+  appear(x, y) { const now = performance.now(); if (!this.on) { this.on = true; this.prep(); }
+    this.shown = true; this.leaving = false; this.dead = 0; this.down = this.again = false; this.fire = false;
+    this.D = x < 1280 ? 1 : -1; this.x = this.gx = this.tx = x; this.y = this.gy = this.ty = y; this.vx = this.vy = 0;
+    this.psi = this.psiT = this.D > 0 ? 0 : Math.PI; this.psiV = this.p = this.pV = this.back = 0; this.man = this.want = null; this.gap = 16; this.gs = 1e9; this.goAt = now; this.safeUntil = now + 2200;
+    for (let i = 0; i < 30; i++) P.push({ type: "spark", x, y, vx: rand(-6, 6), vy: rand(-6, 6), life: 0, max: rand(500, 900), c: Math.random() < .5 ? [255, 255, 255] : [190, 200, 215], s: rand(3, 7), drag: .93, g: 0 });
+    kick(); this.start(); if (!MIRROR) { Mirror.fwd("plane.appear", [x, y]); Mirror.send(true); } },
   // it flies in from the nearer side, at that height
   enter(nx, ny) { this.shown = true; this.leaving = false; this.D = nx > 1280 ? -1 : 1; this.x = this.gx = this.D > 0 ? -300 : 2860; this.y = this.gy = ny; this.vx = this.D * 1500; this.vy = 0;
     this.psi = this.psiT = this.D > 0 ? 0 : Math.PI; this.psiV = this.p = this.pV = this.back = 0; this.man = this.want = null; this.gap = 16; this.tx = nx; this.ty = ny; this.gs = 1e9; this.goAt = performance.now(); },
@@ -9730,7 +9741,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y) => Flak.show(name, color, i, n, x, y), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -9914,7 +9925,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "57c0ac9", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "7064d5d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
