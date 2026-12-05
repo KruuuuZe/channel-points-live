@@ -6379,10 +6379,14 @@ const Yume = {
       if (t >= DIVE0 && t < END) { const zc = this.zc || (this.zc = document.createElement("canvas")); if (zc.width !== W) { zc.width = W; zc.height = H; }
         const z = zc.getContext("2d"), EY = H * .5, LE = LHF * 1.05, cut = t < ZHOLD ? -200 : -200 + (H + 400) * sm((t - ZHOLD) / ZFADE), dh = LHF * .75;
         z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(0, 0, W, H); z.globalCompositeOperation = "lighter"; z.lineJoin = z.lineCap = "round";
+        // (the electric name: evenly spaced by each letter's real width, centred on the screen; each letter's ninjas come
+        // down close together, side by side, right over their letter)
+        if (!this.EX || this.EXh !== LE) { z.font = this.ZFONT(LE); const ws = this.WORD.split("").map(c => z.measureText(c).width), gap = LE * .16, tw = ws.reduce((a, b) => a + b, 0) + gap * (N - 1); let x0 = (W - tw) / 2;
+          this.EX = ws.map(w => { const c = x0 + w / 2; x0 += w + gap; return c; }); this.EXh = LE; }
         const divers = [];
-        stars.forEach(st => { const i = st.i, d = t - (DIVE0 + i * DSTEP); if (d < 0) return; const lead = DTOP + (DBOT - DTOP) * Math.min(1, d / DV);
-          st.dx.forEach((x, q) => { const y = lead - (q % 2) * 60; if (y > -dh && y < H + dh) divers.push([x, y]); this.bolt(z, x, -60, Math.min(H + 60, y - dh * .35), t + q * 17); });
-          if (lead >= EY) this.zapLetter(z, this.WORD[i], st.tx, EY, LE, t, Math.max(0, 1 - (t - (DIVE0 + i * DSTEP + DV * (EY - DTOP) / (DBOT - DTOP))) / 220)); });
+        stars.forEach(st => { const i = st.i, d = t - (DIVE0 + i * DSTEP); if (d < 0) return; const lead = DTOP + (DBOT - DTOP) * Math.min(1, d / DV), cnt = st.dx.length;
+          for (let q = 0; q < cnt; q++) { const x = this.EX[i] + (q - (cnt - 1) / 2) * 48, y = lead - (q % 2) * 50; if (y > -dh && y < H + dh) divers.push([x, y]); this.bolt(z, x, -60, Math.min(H + 60, y - dh * .35), t + q * 37); }
+          if (lead >= EY) this.zapLetter(z, this.WORD[i], this.EX[i], EY, LE, t, Math.max(0, 1 - (t - (DIVE0 + i * DSTEP + DV * (EY - DTOP) / (DBOT - DTOP))) / 260)); });
         // (the trails go from the top down: everything above the line "cut" is gone, with a soft edge)
         if (t >= ZHOLD) { z.globalCompositeOperation = "destination-out"; const gr = z.createLinearGradient(0, cut - 160, 0, cut); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
           z.fillStyle = "#000"; if (cut - 160 > 0) z.fillRect(0, 0, W, cut - 160); z.fillStyle = gr; z.fillRect(0, Math.max(0, cut - 160), W, 160); }
@@ -6401,21 +6405,19 @@ const Yume = {
       if (t < END || smoke.length) requestAnimationFrame(frame); else { g.clearRect(0, 0, W, H); this.busy = false; } };
     requestAnimationFrame(frame); },
   // a bolt of purple electricity from (x, y0) down to (x, y1): a jagged main line that flickers, with little side forks
-  bolt(z, x, y0, y1, t) { if (y1 - y0 < 10) return; const seed = Math.floor(t / 45), R = n => { const v = Math.sin(seed * 12.9898 + n * 78.233 + x) * 43758.5453; return v - Math.floor(v); };
-    const pts = [[x, y0]]; let n = 0; for (let y = y0 + 34; y < y1; y += 34) pts.push([x + (R(n++) - .5) * 44, y]); pts.push([x, y1]);
-    const forks = []; pts.forEach((p, j) => { if (j && R(n++) < .16) { const s = R(n++) < .5 ? -1 : 1, f = [[p[0], p[1]]]; let fx = p[0], fy = p[1]; for (let m = 0; m < 3; m++) { fx += s * (16 + R(n++) * 26); fy += 14 + R(n++) * 22; f.push([fx, fy]); } forks.push(f); } });
-    for (const [w, c] of [[26, "rgba(120,40,255,.25)"], [11, "rgba(145,70,255,.7)"], [4, "rgba(170,110,255,.95)"], [1.6, "rgba(205,170,255,1)"]]) { z.lineWidth = w; z.strokeStyle = c;
-      z.beginPath(); pts.forEach((p, j) => j ? z.lineTo(p[0], p[1]) : z.moveTo(p[0], p[1])); z.stroke();
-      z.lineWidth = w * .5; z.beginPath(); forks.forEach(f => f.forEach((p, j) => j ? z.lineTo(p[0], p[1]) : z.moveTo(p[0], p[1]))); z.stroke(); } },
-  // a letter of his name written in crackling purple electricity (flash: 1 when it has just lit, a white burst)
-  zapLetter(z, ch, x, y, h, t, flash) { z.save(); z.font = "900 " + Math.round(h) + "px 'Segoe UI', sans-serif"; z.textAlign = "center"; z.textBaseline = "middle";
-    const fl = .8 + .2 * Math.sin(t / 23 + x);
-    for (const [w, c, j] of [[30, "rgba(120,40,255,.28)", 5], [14, "rgba(145,70,255,.75)", 3], [5, "rgba(175,120,255,.95)", 2], [2, "rgba(210,180,255,1)", 1]]) { z.lineWidth = w; z.strokeStyle = c; z.globalAlpha = fl;
-      z.strokeText(ch, x + rand(-j, j), y + rand(-j, j)); }
-    // a few small arcs jumping off the letter
-    z.lineWidth = 2; z.strokeStyle = "rgba(175,120,255,.95)"; for (let i = 0; i < 3; i++) { if (Math.random() < .5) continue; let ax = x + rand(-h * .35, h * .35), ay = y + rand(-h * .45, h * .45); z.beginPath(); z.moveTo(ax, ay);
-      for (let m = 0; m < 3; m++) { ax += rand(-26, 26); ay += rand(-26, 26); z.lineTo(ax, ay); } z.stroke(); }
-    if (flash > 0) { z.globalAlpha = flash; const gr = z.createRadialGradient(x, y, 0, x, y, h * .9); gr.addColorStop(0, "rgba(190,140,255,.85)"); gr.addColorStop(.4, "rgba(145,70,255,.5)"); gr.addColorStop(1, "rgba(145,70,255,0)"); z.fillStyle = gr; z.fillRect(x - h, y - h, h * 2, h * 2); }
+  bolt(z, x, y0, y1, t) { if (y1 - y0 < 10) return; const seed = Math.floor(t / 90), R = n => { const v = Math.sin(seed * 12.9898 + n * 78.233 + x) * 43758.5453; return v - Math.floor(v); };
+    // a soft, gently wavering line (no sharp zig-zags or forks), drawn as smooth curves with a wide soft glow
+    const pts = [[x, y0]]; let n = 0; for (let y = y0 + 60; y < y1; y += 60) pts.push([x + (R(n++) - .5) * 22, y]); pts.push([x, y1]);
+    const path = () => { z.beginPath(); z.moveTo(pts[0][0], pts[0][1]); for (let j = 1; j < pts.length - 1; j++) { const mx = (pts[j][0] + pts[j + 1][0]) / 2, my = (pts[j][1] + pts[j + 1][1]) / 2; z.quadraticCurveTo(pts[j][0], pts[j][1], mx, my); } const L = pts[pts.length - 1]; z.lineTo(L[0], L[1]); z.stroke(); };
+    for (const [w, c] of [[44, "rgba(130,60,255,.07)"], [24, "rgba(140,70,255,.14)"], [11, "rgba(150,90,255,.35)"], [4, "rgba(190,150,255,.75)"]]) { z.lineWidth = w; z.strokeStyle = c; path(); } },
+  ZFONT: h => "700 " + Math.round(h) + "px Bahnschrift, 'Segoe UI', Arial, sans-serif",
+  // a letter of his name glowing in soft purple electricity: a clean solid letter with a soft glow that gently flickers
+  // (flash: 1 when it has just lit, a soft burst)
+  zapLetter(z, ch, x, y, h, t, flash) { z.save(); z.font = this.ZFONT(h); z.textAlign = "center"; z.textBaseline = "middle";
+    const fl = .88 + .12 * Math.sin(t / 60 + x) * Math.sin(t / 37 + x * .3);
+    z.globalCompositeOperation = "source-over"; z.globalAlpha = fl; z.shadowColor = "rgba(145,70,255,1)"; z.shadowBlur = h * .18; z.fillStyle = "rgba(145,70,255,.9)"; z.fillText(ch, x, y);
+    z.shadowBlur = h * .05; z.fillStyle = "rgba(185,145,255,1)"; z.fillText(ch, x, y); z.shadowBlur = 0;
+    if (flash > 0) { z.globalAlpha = flash; const gr = z.createRadialGradient(x, y, 0, x, y, h * .9); gr.addColorStop(0, "rgba(190,140,255,.7)"); gr.addColorStop(.4, "rgba(145,70,255,.35)"); gr.addColorStop(1, "rgba(145,70,255,0)"); z.fillStyle = gr; z.fillRect(x - h, y - h, h * 2, h * 2); }
     z.restore(); },
   // the part of one frame of an animation that isn't see-through (worked out once per frame, on a small copy)
   frameInk(sp, f) { const key = "_fi" + f; if (sp[key] && sp[key + "s"] === sp.img.src) return sp[key]; const im = sp.img, n = sp.frames || 1, iw = im.naturalWidth / n, ih = im.naturalHeight, k = Math.min(1, 160 / Math.max(iw, ih));
@@ -10136,7 +10138,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "699a0bc", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b2a10fa", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
