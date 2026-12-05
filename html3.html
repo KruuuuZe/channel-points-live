@@ -6277,13 +6277,14 @@ const ScrapHaul = {
    random spread: each flies at the glass (small and far, then big and tumbling as it arrives) and sticks in it at an
    angle, cracking the glass round it. He vanishes in a puff of purple smoke. Then ninjas leap in from where you are
    (seen from behind, big at first, as if they came past the camera): each grabs a shuriken out of the glass and
-   backflips to the middle, where they twist their bodies into the letters of "YumeBytes" (m and B take two ninjas:
-   the extra one flips in from above). They hold it 3 seconds, then every ninja backflips off to the nearest edge.
+   backflips to the middle, where the ninjas make the letters of "YumeBytes" with their bodies (two or three to a
+   letter: the rest flip in from above to join him). They hold it 3 seconds, then every ninja backflips off to the nearest edge.
    No sound. Art: 🎨 Art › YUMEBYTES ART: yb_ninja, yb_ninja_run, yb_ninja_throw, yb_shuriken (flying),
    yb_shuriken_stuck (stuck at an angle), yb_ninja_reach (from behind, reaching), yb_ninja_flip (a backflip) and yb_P_*
    (the ninjas making each letter). Drawn stand-ins until they're made. */
 const Yume = {
-  busy: false, WORD: "YumeBytes", KEYS: ["Y", "u", "m", "e1", "B", "y", "t", "e2", "s"], TWO: { m: 1, B: 1 },
+  busy: false, WORD: "YumeBytes", KEYS: ["Y", "u", "m", "e1", "B", "y", "t", "e2", "s"],
+  NIN: { Y: 2, u: 2, m: 3, e1: 3, B: 3, y: 2, t: 2, e2: 3, s: 3 },          // (how many ninjas make each letter: the one with its shuriken, and the rest flip in to join him)
   ART: ["yb_ninja", "yb_ninja_run", "yb_ninja_throw", "yb_shuriken", "yb_shuriken_stuck", "yb_ninja_reach", "yb_ninja_flip"],
   run() { if (this.busy) return; this.busy = true; const go = () => { try { this.go(); } catch (e) { console.error(e); this.busy = false; } };
     ChefArt.ready(this.ART.concat(this.KEYS.map(k => "yb_P_" + k)), 3000).then(go, go); },
@@ -6300,7 +6301,7 @@ const Yume = {
       if (x > NX - 260 && y > NY - NH - 60) continue; if (spots.every(q => Math.hypot(q.x - x, q.y - y) > 300)) spots.push({ x, y }); }
     while (spots.length < N) spots.push({ x: rand(240, 2320), y: rand(150, 1000) });
     // ---- the name's line: each letter as wide as its picture, a clear gap between (smaller if it wouldn't fit)
-    const LH = 360, LY = 560, SPACE = 70, wid = this.KEYS.map(k => { const sp = ok("yb_P_" + k); if (!sp) return LH * (this.TWO[k] ? .9 : .62); const ink = ScrapHaul.ink(sp); return LH * ink.w / ink.h; });
+    const LH = 360, LY = 560, SPACE = 70, wid = this.KEYS.map(k => { const sp = ok("yb_P_" + k); if (!sp) return LH * (this.NIN[k] > 2 ? .9 : .62); const ink = ScrapHaul.ink(sp); return LH * ink.w / ink.h; });
     const tot = wid.reduce((a, b) => a + b, 0) + SPACE * (N - 1), FK = Math.min(1, (W - 160) / tot), LHF = LH * FK; let cx0 = (W - tot * FK) / 2;
     const TX = wid.map(w => { const c = cx0 + w * FK / 2; cx0 += w * FK + SPACE * FK; return c; });
     const order = this.KEYS.map((k, i) => i).sort(() => Math.random() - .5);          // (which shuriken goes to which letter: random)
@@ -6308,7 +6309,7 @@ const Yume = {
       // the nearest edge for the exit (left, right or the top)
       const dl = tx, dr = W - tx, dt = LY, edge = dt < Math.min(dl, dr) ? "top" : dl < dr ? "left" : "right";
       return { x: sp.x, y: sp.y, at: THROW0 + j * GAPT, rot: rand(0, 6.28), spin: rand(18, 26) * (Math.random() < .5 ? -1 : 1), tilt: rand(-.7, .7), k, i, hit: false, tx, ty: LY,
-        nin: IN + j * INGAP, crack: this.crack(), edge, two: !!this.TWO[k], ex: [rand(-1, 1), rand(-1, 1)] }; });
+        nin: IN + j * INGAP, crack: this.crack(), edge, more: Array.from({ length: (this.NIN[k] || 1) - 1 }, () => ({ ox: tx + (Math.random() < .5 ? -1 : 1) * rand(600, 1100), oy: rand(-450, -250), off: rand(0, .3) })), ex: [rand(-1, 1), rand(-1, 1)] }; });
     const smoke = []; let poofed = false;
     const puff = (x, y, n, R) => { for (let i = 0; i < n; i++) smoke.push({ x: x + rand(-R, R) * .5, y: y + rand(-R, R) * .5, vx: rand(-140, 140), vy: rand(-180, 40), r: rand(R * .35, R * .7), at: performance.now(), life: rand(700, 1200) }); };
     // a flipping ninja (art, or the still ninja turning, or a drawn one), flipping round t (0..1), facing dir
@@ -6343,13 +6344,14 @@ const Yume = {
         const fl = n - LEAP - GRAB;
         if (fl >= 0 && fl < FLIP) { const u = fl / FLIP, e = ease(u), x = st.x + (st.tx - st.x) * e, y = st.y + 150 + (st.ty - st.y - 150) * e - Math.sin(u * Math.PI) * 340, h = 380 + (LHF - 380) * e;
           flipper(x, y, h, u, st.tx > st.x ? 1 : -1, t, 1);
-          if (st.two) { const ox = st.tx + (st.ex[0] > 0 ? 1 : -1) * 900, oy = -300, x2 = ox + (st.tx - ox) * e, y2 = oy + (st.ty - oy) * e - Math.sin(u * Math.PI) * 200; flipper(x2, y2, h, u, st.tx > ox ? 1 : -1, t, 1); } }
+          // the rest of this letter's ninjas flip in from above to join him
+          st.more.forEach(m => { const x2 = m.ox + (st.tx - m.ox) * e, y2 = m.oy + (st.ty - m.oy) * e - Math.sin(u * Math.PI) * 200; flipper(x2, y2, h, (u + m.off) % 1, st.tx > m.ox ? 1 : -1, t, 1); }); }
         // the letter, made by the ninjas, held (gently breathing); then they all backflip off to the nearest edge
         if (t >= LAND - 1 && t < HOLD) { if (!st.landed) { st.landed = 1; puff(st.tx, st.ty + LHF * .4, 5, 140); }
           const br = 1 + Math.sin((t - LAND) / 300 + st.i) * .012; this.pose(g, ok("yb_P_" + st.k), st.k, st.tx, st.ty, LHF * br); }
         if (t >= HOLD && t < HOLD + OFF) { const u = (t - HOLD) / OFF, e = u * u, ox = st.edge === "left" ? -400 : st.edge === "right" ? W + 400 : st.tx + st.ex[0] * 300, oy = st.edge === "top" ? -500 : st.ty - 200;
           const x = st.tx + (ox - st.tx) * e, y = st.ty + (oy - st.ty) * e - Math.sin(u * Math.PI) * 260, d = ox > st.tx ? 1 : -1;
-          flipper(x, y, LHF, u, d, t, 1); if (st.two) flipper(x + 140 * d * -1, y + 60, LHF, (u + .25) % 1, d, t, 1); }
+          flipper(x, y, LHF, u, d, t, 1); st.more.forEach((m, q) => flipper(x - (q + 1) * 150 * d, y + 50 * (q + 1), LHF, (u + .25 * (q + 1)) % 1, d, t, 1)); }
       });
       // ---- smoke
       const now = performance.now();
@@ -10070,7 +10072,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6111660", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "fba4eff", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
