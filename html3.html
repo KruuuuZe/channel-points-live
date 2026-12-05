@@ -6279,7 +6279,7 @@ const ScrapHaul = {
    of "YumeBytes" (which letter goes where is random too), and all the letters fly into place together, in one line,
    while the cracks fade. They hold, flash, and vanish in purple smoke.
    Art: 🎨 Art › YUMEBYTES ART: yb_ninja, yb_ninja_run, yb_ninja_throw, yb_shuriken, yb_L_* (the letters) and yb_T_*
-   (each shuriken turning into its letter). Drawn stand-ins until they're made. Its only sound: a short tick as each shuriken hits. */
+   (each shuriken turning into its letter). Drawn stand-ins until they're made. No sound. */
 const Yume = {
   busy: false, WORD: "YumeBytes", KEYS: ["Y", "u", "m", "e1", "B", "y", "t", "e2", "s"],
   run() { if (this.busy) return; this.busy = true; const go = () => { try { this.go(); } catch (e) { console.error(e); this.busy = false; } };
@@ -6287,8 +6287,7 @@ const Yume = {
   go() { this.busy = true; const cv = $("#yumecv"), g = cv.getContext("2d"), W = 2560, H = 1440, S = ChefArt.sprites, t0 = performance.now(), N = this.KEYS.length;
     const ok = k => { const a = S[k]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
     const cl = v => Math.max(0, Math.min(1, v)), sm = v => { v = cl(v); return v * v * (3 - 2 * v); }, ease = v => { v = cl(v); return v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; };
-    // (no sounds but a light tap as each shuriken hits the glass)
-    Sound.init(); const tap = () => { const c = Sound.ctx; if (!c) return; const t = c.currentTime; Sound.tone(t, .022, .05, 3400, 3000, "square"); Sound.burst(t, .012, .035, "highpass", 6000, 8000); };          // (a short, dry "tick", like a clock)
+    // (no sound at all)
     // the ninja: runs in from the right to here, then throws
     const NH = 560, NX = 1900, NY = H - 30, RUN = 1100, THROW0 = 1300, GAPT = 230, FLY = 430;
     // where the shurikens land: spread over the screen, not too close together, away from the ninja
@@ -6319,7 +6318,7 @@ const Yume = {
       stars.forEach(st => { const a = t - st.at; if (a < 0) return;
         if (a < FLY) { const u = a / FLY, e = u * u, hx = NX - 40, hy = NY - NH * .62, x = hx + (st.x - hx) * e, y = hy + (st.y - hy) * e - Math.sin(u * Math.PI) * 60, s = SZ * (.12 + .88 * Math.pow(u, 2.2));
           this.star(g, sh, x, y, s, st.rot + a / 1000 * st.spin, 1); return; }
-        if (!st.hit) { st.hit = true; st.hitAt = t; tap(); kick(); }
+        if (!st.hit) { st.hit = true; st.hitAt = t; kick(); }
         const tr = t - st.tf, Tsp = ok("yb_T_" + st.k), Lsp = ok("yb_L_" + st.k), wob = Math.sin((t - st.hitAt) / 40) * Math.exp(-(t - st.hitAt) / 220) * .25;
         // where it is: stuck on its spot, then flying into its place in the name
         const mv = ease((t - MOVE) / MOVED), x = st.x + (st.tx - st.x) * mv, y = st.y + (st.ty - st.y) * mv;
@@ -10044,7 +10043,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "7ff439a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "3a961a5", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
