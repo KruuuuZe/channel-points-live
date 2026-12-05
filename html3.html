@@ -2776,15 +2776,18 @@ const Scrap = {
     w.innerHTML = SOLDIER_SVG;
     // wearing Uniform 1: its art (swinging the hammer in step with the usual swing) in place of the drawn soldier
     const ua = job.uni ? this.uniArt(job.team) : null;
-    if (ua) { const sp = ua.swing || ua.still, fw = sp.img.naturalWidth / (sp.frames || 1), fh = sp.img.naturalHeight, H2 = 200, W2 = H2 * fw / fh, d = el("div", "uni");
-      d.style.cssText = "position:absolute;bottom:0;left:" + (60 - W2 / 2) + "px;width:" + W2 + "px;height:" + H2 + "px;background:url(\"" + sp.img.src + "\") 0 0/" + ((sp.frames || 1) * 100) + "% 100% no-repeat";
-      w.querySelector("svg").style.display = "none"; w.append(d); w._uni = { d, sp, H2 }; }
+    if (ua) { const sp = ua.swing || ua.still, H2 = 200, d = el("div", "uni");
+      // show a picture: the standing one before and after the swings, the swing sheet while swinging
+      const put = q => { const fw = q.img.naturalWidth / (q.frames || 1), W2 = H2 * fw / q.img.naturalHeight;
+        d.style.cssText = "position:absolute;bottom:0;left:" + (60 - W2 / 2) + "px;width:" + W2 + "px;height:" + H2 + "px;background:url(\"" + q.img.src + "\") 0 0/" + ((q.frames || 1) * 100) + "% 100% no-repeat"; };
+      put(ua.still || sp); w.querySelector("svg").style.display = "none"; w.append(d); w._uni = { d, sp, H2, put, still: ua.still }; }
     { const tg = el("div", "tag", job.name); if (w._uni) tg.style.bottom = (w._uni.H2 + 8) + "px"; tg.style.color = job.twitch || job.color; w.append(tg); } box.append(w);       // (the name over his head: in their Twitch name color, whatever their team)
     requestAnimationFrame(() => w.classList.add("on"));
     const arm = w.querySelector(".arm"), SW = 760, HITS = job.hits;
-    if (w._uni && w._uni.sp.frames > 1) { const n = w._uni.sp.frames;             // (each swing plays its frames once: the hammer lands on the same beat as the drawn one)
-      w._uni.d.animate([{ backgroundPosition: "0% 0" }, { backgroundPosition: "100% 0" }], { duration: SW, iterations: HITS, delay: 500, easing: "steps(" + n + ", jump-none)", fill: "both" })
-        .onfinish = () => { w._uni.d.style.backgroundPosition = "0% 0"; }; }
+    if (w._uni && w._uni.sp.frames > 1) { const U = w._uni, n = U.sp.frames;             // (each swing plays its frames once: the hammer lands on the same beat as the drawn one)
+      // standing until the swings start, then swinging, then back to standing once the pile is cleared
+      setTimeout(() => { U.put(U.sp); U.d.animate([{ backgroundPosition: "0% 0" }, { backgroundPosition: "100% 0" }], { duration: SW, iterations: HITS, easing: "steps(" + n + ", jump-none)", fill: "forwards" })
+        .onfinish = () => { if (U.still) U.put(U.still); else U.d.style.backgroundPosition = "0% 0"; }; }, 500); }
     // raised behind the helmet (-60deg), then down onto the pile (100deg: handle level, head face-down on the scrap)
     arm.animate([{ transform: "rotate(-60deg)", offset: 0, easing: "ease-in-out" }, { transform: "rotate(-60deg)", offset: .42, easing: "cubic-bezier(.55,0,.9,.6)" },
       { transform: "rotate(100deg)", offset: .6, easing: "ease-out" }, { transform: "rotate(94deg)", offset: .72 }, { transform: "rotate(-60deg)", offset: 1 }],
@@ -10180,7 +10183,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "98f7afe", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "eca8e65", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
