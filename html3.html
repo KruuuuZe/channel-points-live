@@ -6331,7 +6331,9 @@ const Yume = {
       // ---- the thrower
       if (t < POOF) { let nx, sp, fr = 0;
         if (t < RUN) { nx = W + 200 - (W + 200 - NX) * sm(t / RUN); sp = ok("yb_ninja_run"); fr = frameOf(sp, t); }
-        else { nx = NX; sp = ok("yb_ninja_throw") || ok("yb_ninja"); fr = frameOf(sp, t - RUN); }
+        else { nx = NX; sp = ok("yb_ninja_throw") || ok("yb_ninja");
+          // one whole throw for every star, timed so his arm whips forward (about 60% of the way through) just as it leaves
+          const cyc = (t - (THROW0 - .6 * GAPT)) / GAPT; fr = sp && sp.frames > 1 && cyc >= 0 && cyc < N ? Math.floor((cyc % 1) * sp.frames) : 0; }
         if (sp) { const [iw, ih, dw, dh] = fit(sp, NH); g.drawImage(sp.img, fr * iw, 0, iw, ih, nx - dw / 2, NY - dh, dw, dh); }
         else this.ninjaStandIn(g, nx, NY, NH, t, t < RUN); }
       if (t >= POOF && !poofed) { poofed = true; puff(NX, NY - NH / 2, 26, 260); }
@@ -10172,7 +10174,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "e114ccc", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "693400b", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
