@@ -6295,9 +6295,13 @@ const Yume = {
       if (x > NX - 260 && y > NY - NH - 60) continue; if (spots.every(q => Math.hypot(q.x - x, q.y - y) > 300)) spots.push({ x, y }); }
     while (spots.length < N) spots.push({ x: rand(240, 2320), y: rand(150, 1050) });
     const order = this.KEYS.map((k, i) => i).sort(() => Math.random() - .5);          // (which shuriken becomes which letter: random)
-    const SZ = 170, LH = 300, GAP = Math.min(250, (W - 200) / N), LX0 = (W - GAP * (N - 1)) / 2, LY = 560;
+    // the name's line: each letter as wide as its own picture, with a clear gap between letters (smaller all round if
+    // it wouldn't fit across the screen)
+    const SZ = 170, LH = 300, LY = 560, SPACE = 70, wid = this.KEYS.map(k => { const sp = ok("yb_L_" + k); if (!sp) return LH * .62; const ink = ScrapHaul.ink(sp); return LH * ink.w / ink.h; });
+    const tot = wid.reduce((a, b) => a + b, 0) + SPACE * (N - 1), FK = Math.min(1, (W - 160) / tot), LHF = LH * FK; let cx0 = (W - tot * FK) / 2;
+    const TX = wid.map(w => { const c = cx0 + w * FK / 2; cx0 += w * FK + SPACE * FK; return c; });
     const stars = spots.map((sp, j) => { const i = order[j]; return { x: sp.x, y: sp.y, at: THROW0 + j * GAPT, rot: rand(0, 6.28), spin: rand(18, 26) * (Math.random() < .5 ? -1 : 1), k: this.KEYS[i], i, hit: false,
-      tx: LX0 + i * GAP, ty: LY, tf: 0, crack: this.crack(), tr: 0 }; });
+      tx: TX[i], ty: LY, tf: 0, crack: this.crack(), tr: 0 }; });
     const LAST = THROW0 + (N - 1) * GAPT + FLY, POOF = LAST + 500, TRANS = POOF + 450, MOVE = TRANS + 1100, MOVED = 950, HOLD = MOVE + MOVED + 2300, OUT = 650, END = HOLD + OUT + 200;
     stars.forEach(st => { st.tf = TRANS + rand(0, 300); });
     const smoke = []; let poofed = false, outP = false;
@@ -6330,7 +6334,7 @@ const Yume = {
         else if (!Tsp && tr < 380) { const u = tr / 380; this.star(g, sh, x, y, SZ * (1 - u * .6), st.rot + u * 14, 1 - u); this.letter(g, Lsp, st.k, x, y, LH * (.4 + .6 * u), u); g.fillStyle = "rgba(200,160,255," + (1 - u) * .6 + ")"; g.beginPath(); g.arc(x, y, 120 * u + 30, 0, 7); g.fill(); }
         else { const glow = t > MOVE + MOVED && t < HOLD ? .5 + .5 * Math.sin((t - MOVE) / 260 + st.i) : 0, fl = outK > 0 ? 1 - outK : 0;
           if (glow || fl) { g.shadowColor = "#a855f7"; g.shadowBlur = 18 + 22 * Math.max(glow, fl); }
-          this.letter(g, Lsp, st.k, x, y, LH, 1); }
+          this.letter(g, Lsp, st.k, x, y, LH + (LHF - LH) * mv, 1); }
         g.restore(); });
       // ---- smoke
       const now = performance.now();
@@ -10043,7 +10047,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "db87c0b", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "ab72ee6", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
