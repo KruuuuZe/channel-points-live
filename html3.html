@@ -8291,7 +8291,7 @@ const Flak = {
     if (!MIRROR && !c.fired && t >= T.fire) { c.fired = true; const G = this.geo(c, c.aim, 1);
       if (P && now > P.safeUntil) { const hit = Math.random() < .3, d0 = Math.hypot(P.x - G.mx, P.y - G.my), fl = d0 / this.V, px = P.x + P.vx * fl, py = P.y + P.vy * fl;
         let tx = px, ty = py; if (!hit) { const ang = Math.atan2(py - G.my, px - G.mx), side = Math.random() < .5 ? 1 : -1, off = rand(260, 420); tx += -Math.sin(ang) * off * side; ty += Math.cos(ang) * off * side; }
-        c.hit = hit; this.shoot(tx, ty, hit ? 1 : 0, 0, 0); Mirror.fwd("flak.shot", [Math.round(tx), Math.round(ty), hit ? 1 : 0, 0, 0]); }
+        c.hit = hit; if (!hit) this.tally(c.by, false); this.shoot(tx, ty, hit ? 1 : 0, 0, 0); Mirror.fwd("flak.shot", [Math.round(tx), Math.round(ty), hit ? 1 : 0, 0, 0]); }
       else { const sky = c.sky; this.shoot(sky[0], sky[1], 0, 0, 1); Mirror.fwd("flak.shot", [Math.round(sky[0]), Math.round(sky[1]), 0, 0, 1]); } }
     // the shell
     const s = c.shot; if (s && s.live && s.home && !P) { s.home = false; s.x0 = s.x; s.y0 = s.y; s.at = now; s.d = 1e9; }       // (the plane's gone: it flies straight on)
@@ -8299,12 +8299,12 @@ const Flak = {
       const dt = Math.min(.05, (now - (s.lt || s.at)) / 1000); s.lt = now; const dx = P.x - s.x, dy = P.y - s.y, dd = Math.hypot(dx, dy) || 1;
       s.ux += (dx / dd - s.ux) * Math.min(1, dt * 14); s.uy += (dy / dd - s.uy) * Math.min(1, dt * 14); const n = Math.hypot(s.ux, s.uy) || 1; s.ux /= n; s.uy /= n;
       s.x += s.ux * this.V * dt; s.y += s.uy * this.V * dt; s.tx = P.x; s.ty = P.y;
-      if (dd < 70 || now - s.at > 2500) { s.reached = true; s.live = false; if (!MIRROR) { c.hitDone = true; this.burst(c, P.x, P.y, now); if (P.boom(now)) this.loot(c.by, P.x, P.y); } else this.burst(c, P.x, P.y, now); }
+      if (dd < 70 || now - s.at > 2500) { s.reached = true; s.live = false; if (!MIRROR) { c.hitDone = true; this.burst(c, P.x, P.y, now); if (P.boom(now)) { this.tally(c.by, true); this.loot(c.by, P.x, P.y); } } else this.burst(c, P.x, P.y, now); }
       return; }
     if (s && s.live) { const k = (now - s.at) / 1000; s.x = s.x0 + s.ux * this.V * k; s.y = s.y0 + s.uy * this.V * k;
       if (k * this.V >= s.d && !s.reached) { s.reached = true;
         if (s.air) { s.live = false; this.burst(c, s.tx, s.ty, now); }
-        else if (c.hit && !c.hitDone && !MIRROR) { c.hitDone = true; const P2 = this.target(); if (P2 && Math.hypot(P2.x - s.tx, P2.y - s.ty) < 600) { s.live = false; this.burst(c, P2.x, P2.y, now); if (P2.boom(now)) this.loot(c.by, P2.x, P2.y); } } }
+        else if (c.hit && !c.hitDone && !MIRROR) { c.hitDone = true; const P2 = this.target(); if (P2 && Math.hypot(P2.x - s.tx, P2.y - s.ty) < 600) { s.live = false; this.burst(c, P2.x, P2.y, now); if (P2.boom(now)) { this.tally(c.by, true); this.loot(c.by, P2.x, P2.y); } } } }
       if (s.x < -300 || s.x > 2860 || s.y < -300 || s.y > 1740) s.live = false; } },
   // the shot leaves the barrel toward (tx, ty) and keeps going (air: it bursts there, up in the sky)
   shoot(tx, ty, ex, ey, air) { const c = this.cur; if (!c) return; c.fired = true; const now = performance.now(), t = now - c.at, G = this.geo(c, c.aim, 1);
@@ -8315,6 +8315,20 @@ const Flak = {
   // battle, wins loot: the same kinds and odds as a scroop pile but three times the amount, added to their scrap totals.
   // It shows where the plane was (or over the winning tank): their name (in their Twitch color) and what they got
   TIMES: 3,
+  // ---- 🎯 the !flakleaderboard (All Time): each viewer's takedowns of the plane with !flak, and their longest miss
+  // streak (shots at the plane in a row that missed; it counts up as they miss, and a hit starts a new run)
+  stats: (() => { try { return JSON.parse(localStorage.getItem("flakStats")) || {}; } catch (e) { return {}; } })(),
+  tally(by, hit) { if (MIRROR || !by || !by.login || by.login === "test") return; const k = by.login, u = this.stats[k] || (this.stats[k] = { name: by.name, color: by.color, kills: 0, run: 0, best: 0 });
+    if (by.name) u.name = by.name; if (by.color) u.color = by.color;
+    if (hit) { u.kills++; u.run = 0; } else { u.run++; u.best = Math.max(u.best, u.run); }
+    try { localStorage.setItem("flakStats", JSON.stringify(this.stats)); } catch (e) {} },
+  board() { const b = el("div", "tb"), all = Object.values(this.stats), cols = el("div", "cols");
+    b.append(el("h4", null, "💥 FLAK LEADERBOARD · TOP 10"));
+    const col = (title, list, val) => { const c = el("div"); c.append(el("h5", null, title)); if (!list.length) c.append(el("div", "none", "Nobody yet…"));
+      list.forEach((u, i) => { const row = el("div", "r"); row.style.setProperty("--uc", css(bright(u.color || "#ffffff"))); row.append(el("b", null, (i + 1) + ". " + u.name), el("span", null, val(u))); c.append(row); }); return c; };
+    cols.append(col("✈️ MOST TAKEDOWNS", all.filter(u => u.kills > 0).sort((a, c) => c.kills - a.kills || a.best - c.best).slice(0, 10), u => fmt(u.kills)),
+      col("💨 HIGHEST MISS STREAK", all.filter(u => u.best > 0).sort((a, c) => c.best - a.best || c.kills - a.kills).slice(0, 10), u => fmt(u.best) + " in a row"));
+    b.append(cols); Scrap.showBoard(b.outerHTML); },
   // (a golden find is always just the one: it isn't tripled)
   loot(by, x, y) { if (!by) return; if (by.login === "test") by = { login: "", name: by.name, color: by.color };          // (the test bar's: shown, not added to anyone)
     const r = Scrap.roll(); if (!r.l.gold) r.n *= this.TIMES; const i = SCRAP_LOOT.indexOf(r.l), color = by.color || TWITCH_DEFAULTS[(by.name || "").length % TWITCH_DEFAULTS.length];
@@ -9402,6 +9416,7 @@ const Chat = {
       else if (/^!tank\b/i.test(msg)) Tanks.cmdAny(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);      // !tank: whichever side is open
       else if (/^!repair\b/i.test(msg) || msg.includes("kruuuuWrench1")) Tanks.repairCmd(login);          // (the wrench emote counts as !repair)
       else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
+      else if (/^!fla(c)?kleaderboard\b/i.test(msg)) { if (Scrap.boardOk("flak")) Flak.board(); }
       else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
       else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
       else if (/^!uniform\s*[01]\b/i.test(msg)) Scrap.uniformCmd(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], +/[01]/.exec(msg.slice(8))[0]);
@@ -10029,7 +10044,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "cfefdcb", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2122c00", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
