@@ -6273,7 +6273,7 @@ const ScrapHaul = {
    Art: 🎨 Art › ODDBALL ART: ob_L_O, ob_L_d1, ob_L_d2, ob_L_b, ob_L_a, ob_L_l1, ob_L_l2 (the letters, each a different
    odd ball) and ob_note1..3 (the notes). Until it's sent: drawn balls with the letters on them, and drawn notes. */
 /* ================= YumeBytes's first chat of the day =================
-   A light purple ninja sprints on from the right, turns to face you and throws shurikens at the screen, one after another, in
+   A bright purple ninja (Twitch's purple) sprints on from the right, turns to face you and throws shurikens at the screen, one after another, in
    a random spread: each one flies at the glass (small and far at first, big and spinning as it arrives), sticks with a
    thunk and cracks the glass round it. He vanishes in a puff of purple smoke; then every shuriken turns into one letter
    of "YumeBytes" (which letter goes where is random too), and all the letters fly into place together, in one line,
@@ -6363,7 +6363,7 @@ const Yume = {
       g.lineWidth = 14; g.strokeStyle = "#1e0b33"; g.strokeText(ch, x, y); const gr = g.createLinearGradient(x, y - h / 2, x, y + h / 2); gr.addColorStop(0, "#f8fafc"); gr.addColorStop(.5, "#cbd5e1"); gr.addColorStop(1, "#c4b5fd"); g.fillStyle = gr; g.fillText(ch, x, y); }
     g.restore(); },
   // a drawn ninja (until the art is made): a purple figure, running or throwing
-  ninjaStandIn(g, x, by, h, t, running) { g.save(); g.translate(x, by); const s = h / 560, c = "#c4b5fd", d = "#a78bfa"; g.scale(running ? -s : s, s);
+  ninjaStandIn(g, x, by, h, t, running) { g.save(); g.translate(x, by); const s = h / 560, c = "#9146ff", d = "#6d28d9"; g.scale(running ? -s : s, s);
     const sw = running ? Math.sin(t / 60) : Math.sin(t / 110), arm = running ? sw * .9 : -1.2 + Math.max(0, Math.sin(t / 120)) * 2.4;
     g.lineCap = "round"; g.strokeStyle = d; g.lineWidth = 46;
     g.beginPath(); g.moveTo(0, -250); g.lineTo(-40 + sw * 60, -20); g.moveTo(0, -250); g.lineTo(40 - sw * 60, -20); g.stroke();
@@ -10044,7 +10044,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c690b93", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8c3d945", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
