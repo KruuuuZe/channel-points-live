@@ -6287,7 +6287,7 @@ const ScrapHaul = {
    (the ninjas making each letter). Drawn stand-ins until they're made. */
 const Yume = {
   busy: false, WORD: "YumeBytes", KEYS: ["Y", "u", "m", "e1", "B", "y", "t", "e2", "s"],
-  NIN: { Y: 2, u: 2, m: 3, e1: 3, B: 3, y: 2, t: 2, e2: 3, s: 3 },          // (how many ninjas make each letter: the one with its shuriken, and the rest flip in to join him)
+  NIN: { Y: 3, u: 2, m: 3, e1: 3, B: 3, y: 2, t: 2, e2: 3, s: 3 },          // (how many ninjas make each letter: the one with its shuriken, and the rest flip in to join him)
   ART: ["yb_ninja", "yb_ninja_run", "yb_ninja_throw", "yb_shuriken", "yb_shuriken_stuck", "yb_ninja_reach", "yb_ninja_flip", "yb_ninja_dive"],          // (and yb_P_* / yb_F_* for each letter)
   run() { if (this.busy) return; this.busy = true; const go = () => { try { this.go(); } catch (e) { console.error(e); this.busy = false; } };
     ChefArt.ready(this.ART.concat(this.KEYS.map(k => "yb_P_" + k), this.KEYS.map(k => "yb_F_" + k)), 3000).then(go, go); },
@@ -10172,7 +10172,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c69969e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e114ccc", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
