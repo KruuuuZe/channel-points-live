@@ -8540,10 +8540,10 @@ const Plane = {
     else { const since = now - this.goAt; if (since > 3 && since < 260) this.gap += (since - this.gap) * .3; }
     this.goAt = now; this.tx = nx; this.ty = ny; this.gs = Math.hypot(nx - this.gx, ny - this.gy) / Math.max(.012, this.gap / 1000);      // the speed that gets the glide there just as the next place is due
     this.start(); },
-  // ⏰ at 10 and 40 minutes past every hour (the PC's clock), the plane switches itself on and appears somewhere along
-  // the top of the screen, facing toward the middle, blinking for its first two seconds; then it's yours to fly as usual
+  // ⏰ at 10 and 40 minutes past every hour (the PC's clock), the plane switches itself on and appears in the top left
+  // corner (facing right) or the top right corner (facing left), picked at random, blinking for its first two seconds; then it's yours to fly as usual
   autoTick() { if (MIRROR) return; const d = new Date(), m = d.getMinutes(), key = d.toDateString() + " " + d.getHours() + ":" + m;
-    if ((m === 10 || m === 40) && this.autoKey !== key) { this.autoKey = key; if (!(this.on && this.shown && !this.leaving)) this.appear(Math.round(rand(300, 2260)), Math.round(rand(170, 360))); } },
+    if ((m === 10 || m === 40) && this.autoKey !== key) { this.autoKey = key; if (!(this.on && this.shown && !this.leaving)) this.appear(Math.random() < .5 ? 260 : 2300, 190); } },
   appear(x, y) { const now = performance.now(); if (!this.on) { this.on = true; this.prep(); }
     this.shown = true; this.leaving = false; this.dead = 0; this.down = this.again = false; this.fire = false;
     this.D = x < 1280 ? 1 : -1; this.x = this.gx = this.tx = x; this.y = this.gy = this.ty = y; this.vx = this.vy = 0;
@@ -10174,7 +10174,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c34322c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a098f69", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
