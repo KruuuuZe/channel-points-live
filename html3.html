@@ -6352,10 +6352,13 @@ const Yume = {
           st.more.forEach((m, q) => { const [px, py] = spot(q + 1), x2 = m.ox + (px - m.ox) * e, y2 = m.oy + (py - m.oy) * e - Math.sin(u * Math.PI) * 200; flipper(x2, y2, h, (u + m.off) % 1, px > m.ox ? 1 : -1, t, a); }); }
         const fa = t - (myLand - XF);
         if (fa >= 0 && t < HOLD + 220) { if (!st.landed && t >= myLand) { st.landed = 1; puff(st.tx, st.ty + LHF * .4, 5, 140); }
-          const inA = cl(fa / (2 * XF)), outA = t > HOLD ? 1 - cl((t - HOLD) / 220) : 1, br = 1 + Math.sin((t - myLand) / 300 + st.i) * .012;
+          const inA = cl(fa / (2 * XF)), outA = t > HOLD ? 1 - cl((t - HOLD) / 220) : 1, br = 1 + Math.sin(Math.max(0, t - myLand - FORM) / 300) * .012;      // (breathing only once it's formed, starting from its true size)
           g.save(); g.globalAlpha = inA * outA;
-          if (Fsp && fa < (Fsp.frames || 8) * (Fsp.ms || 95)) { const f = Math.min((Fsp.frames || 8) - 1, Math.floor(fa / (Fsp.ms || 95))), ink = ScrapHaul.ink(Psp || Fsp), [iw, ih] = fit(Fsp, 1);
-            const k = LHF / (Psp ? ink.h : ih * .8), dw = iw * k, dh = ih * k; g.drawImage(Fsp.img, f * iw, 0, iw, ih, st.tx - dw / 2, st.ty - dh / 2, dw, dh); }
+          if (Fsp && fa < (Fsp.frames || 8) * (Fsp.ms || 95)) { const nf = Fsp.frames || 8, f = Math.min(nf - 1, Math.floor(fa / (Fsp.ms || 95))), [iw, ih] = fit(Fsp, 1);
+            // (sized and placed so its LAST frame, the finished letter, sits exactly where and as big as the held letter:
+            // no jump or growth when it hands over)
+            const L = this.frameInk(Fsp, nf - 1), k = LHF / L.h, ox = st.tx - (L.x + L.w / 2) * k, oy = st.ty - (L.y + L.h / 2) * k;
+            g.drawImage(Fsp.img, f * iw, 0, iw, ih, ox, oy, iw * k, ih * k); }
           else { const grow = Fsp ? 1 : .82 + .18 * sm(fa / FORM); this.pose(g, Psp, st.k, st.tx, st.ty, LHF * br * grow); }
           g.restore(); }
         // then they all jump out of the letter, backflipping off to the nearest edge
@@ -6369,6 +6372,13 @@ const Yume = {
         gr.addColorStop(0, "rgba(140,80,230," + (1 - k) * .5 + ")"); gr.addColorStop(1, "rgba(80,40,140,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
       if (t < END || smoke.length) requestAnimationFrame(frame); else { g.clearRect(0, 0, W, H); this.busy = false; } };
     requestAnimationFrame(frame); },
+  // the part of one frame of an animation that isn't see-through (worked out once per frame, on a small copy)
+  frameInk(sp, f) { const key = "_fi" + f; if (sp[key] && sp[key + "s"] === sp.img.src) return sp[key]; const im = sp.img, n = sp.frames || 1, iw = im.naturalWidth / n, ih = im.naturalHeight, k = Math.min(1, 160 / Math.max(iw, ih));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k)); const x = c.getContext("2d"); let box = { x: 0, y: 0, w: iw, h: ih };
+    try { x.drawImage(im, f * iw, 0, iw, ih, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height).data; let a = c.width, b = c.height, e = -1, h = -1;
+      for (let y = 0; y < c.height; y++) for (let X = 0; X < c.width; X++) if (d[(y * c.width + X) * 4 + 3] > 40) { if (X < a) a = X; if (X > e) e = X; if (y < b) b = y; if (y > h) h = y; }
+      if (e >= 0) box = { x: a / k, y: b / k, w: (e - a + 1) / k, h: (h - b + 1) / k }; } catch (er) {}
+    sp[key + "s"] = im.src; return sp[key] = box; },
   // a crack in the glass: jagged lines out from the middle, a couple of broken rings
   crack() { const n = 9 + Math.floor(Math.random() * 5), lines = [];
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rand(-.2, .2), len = rand(90, 230), pts = [[0, 0]]; let d = 0, ang = a; while (d < len) { d += rand(18, 38); ang += rand(-.35, .35); pts.push([Math.cos(ang) * d, Math.sin(ang) * d]); } lines.push(pts); }
@@ -10081,7 +10091,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f3bf83f", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "48b04f0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
