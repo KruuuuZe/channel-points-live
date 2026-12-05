@@ -6301,7 +6301,7 @@ const Yume = {
     const IN = POOF + 300, INGAP = 140, LEAP = 700, GRAB = 120, FLIP = 950, LAND = IN + (N - 1) * INGAP + LEAP + GRAB + FLIP, FORM = 760, HOLD = LAND + FORM + 3000, OFF = 1000;
     // the dive: straight down, super fast, one letter after another (left to right), then the electric trails crackle a
     // moment and die away slowly from the top down
-    const DIVE0 = HOLD + OFF + 250, DSTEP = 60, DV = 560, DTOP = -350, DBOT = H + 600, TRAIL = 340, ZLIT = 1500, ZOUT = 500, END = DIVE0 + (N - 1) * DSTEP + DV + ZLIT + ZOUT + 300;
+    const DIVE0 = HOLD + OFF + 250, DSTEP = 60, DV = 560, DTOP = -350, DBOT = H + 600, TRAIL = 420, ZLIT = 1500, ZOUT = 500, END = DIVE0 + (N - 1) * DSTEP + DV + ZLIT + ZOUT + 300;
     // where the shurikens land: spread over the screen, not too close together, away from the thrower
     const spots = []; for (let tries = 0; spots.length < N && tries < 4000; tries++) { const x = rand(240, 2320), y = rand(150, 1000);
       if (x > NX - 260 && y > NY - NH - 60) continue; if (spots.every(q => Math.hypot(q.x - x, q.y - y) > 300)) spots.push({ x, y }); }
@@ -6383,10 +6383,10 @@ const Yume = {
         const divers = []; g.save(); g.globalCompositeOperation = "lighter"; g.lineJoin = g.lineCap = "round";
         stars.forEach(st => { const i = st.i, d0 = DIVE0 + i * DSTEP; if (t < d0) return; const cnt = st.dx.length, litAt = d0 + DV * (EY - DTOP) / (DBOT - DTOP);
           // the letter (under the bolts)
-          if (t >= litAt) { const a = t - litAt < ZLIT ? 1 : 1 - cl((t - litAt - ZLIT) / ZOUT), fl = Math.max(0, 1 - (t - litAt) / 260); if (a > 0) this.zapLetter(g, this.WORD[i], this.EX[i], EY, LE, a, fl); }
-          for (let q = 0; q < cnt; q++) { const x = this.EX[i] + (q - (cnt - 1) / 2) * 48, off = (q % 2) * 50, head = yAt(d0, t) - off, tail = Math.max(-60, yAt(d0, t - TRAIL) - off);
-            if (head > -dh && head < H + dh) divers.push([x, head]);
-            const hy = Math.min(H + 60, head - dh * .35); if (hy - tail > 8) this.bolt(g, x, tail, hy, st.zz || (st.zz = []), q); } });
+          if (t >= litAt) { const a = t - litAt < ZLIT ? 1 : 1 - cl((t - litAt - ZLIT) / ZOUT), fl = Math.max(0, 1 - (t - litAt) / 260); if (a > 0) this.zapLetter(g, this.WORD[i], this.EX[i], EY, LE, a, fl, t - litAt); }
+          for (let q = 0; q < cnt; q++) { const x = this.EX[i] + (q - (cnt - 1) / 2) * 48, head = yAt(d0, t) - (q % 2) * 50; if (head > -dh && head < H + dh) divers.push([x, head]); }
+          // one storm lightning bolt for the letter, down through its ninjas
+          const head = Math.min(H + 60, yAt(d0, t) - dh * .35), tail = Math.max(-60, yAt(d0, t - TRAIL)); if (head - tail > 8) this.bolt(g, st.bolt || (st.bolt = this.mkBolt(this.EX[i], H)), tail, head, t); });
         g.restore();
         // the diving ninjas, over their bolts
         const dsp = ok("yb_ninja_dive"), still = ok("yb_ninja");
@@ -6402,25 +6402,57 @@ const Yume = {
       if (t < END || smoke.length) requestAnimationFrame(frame); else { g.clearRect(0, 0, W, H); this.busy = false; } };
     requestAnimationFrame(frame); },
   // a bolt of purple electricity from (x, y0) down to (x, y1): a jagged main line that flickers, with little side forks
-  // one ninja's lightning bolt, from y0 (its fading tail) down to y1 (right behind him): a classic zig-zag bolt shape
-  // (made once per ninja, so it doesn't jitter), bright purple near him and fading to nothing at the tail
-  bolt(g, x, y0, y1, zz, q) { const zig = zz[q] || (zz[q] = Array.from({ length: 60 }, (v, j) => (j % 2 ? 1 : -1) * rand(14, 30)));
-    const STEP = 70, j0 = Math.floor((y0 + 400) / STEP), pts = [[x + zig[j0 % 60], y0]];
-    for (let j = j0 + 1; (j * STEP - 400) < y1; j++) pts.push([x + zig[j % 60], j * STEP - 400]); pts.push([x, y1]);
-    for (const [w, c] of [[18, "145,70,255,.28"], [7, "160,100,255,.75"], [2.5, "205,180,255,1"]]) { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "rgba(" + c.replace(/,[^,]*$/, ",0)")); gr.addColorStop(1, "rgba(" + c + ")");
-      g.lineWidth = w; g.strokeStyle = gr; g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); } },
+  // a thunderstorm lightning bolt from the top of the screen down past the bottom: a jagged, crooked main channel
+  // (made by splitting each stretch and nudging its middle sideways, again and again) with thinner forks branching off
+  // downward
+  mkBolt(x, H) { const jag = (x0, y0, x1, y1, depth, amt) => { let P = [[x0, y0], [x1, y1]];
+      for (let d = 0; d < depth; d++) { const Q = [P[0]]; for (let j = 1; j < P.length; j++) { const [ax, ay] = P[j - 1], [bx, by] = P[j], L = Math.hypot(bx - ax, by - ay); Q.push([(ax + bx) / 2 + rand(-1, 1) * L * amt, (ay + by) / 2 + rand(-.15, .15) * L * amt], P[j]); } P = Q; amt *= .9; }
+      return P; };
+    const main = jag(x + rand(-30, 30), -80, x + rand(-30, 30), H + 700, 7, .2), br = [];
+    for (let n = 0; n < 7; n++) { const j = Math.floor(rand(6, main.length - 20)), [sx, sy] = main[j], ang = Math.PI / 2 + (Math.random() < .5 ? -1 : 1) * rand(.35, .9), len = rand(110, 340);
+      br.push({ w: rand(.35, .6), pts: jag(sx, sy, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len, 4, .35) }); }
+    return { main, br }; },
+  // draw the part of a bolt between y0 (its fading tail) and y1 (right behind the ninjas): a white-violet core inside a
+  // purple glow, brightest at the front and fading to nothing at the tail, with a flicker like real lightning
+  bolt(g, B, y0, y1, t) { g.save(); g.beginPath(); g.rect(-200, y0, 3200, y1 - y0); g.clip();
+    const fl = .75 + .25 * Math.abs(Math.sin(t / 31) * Math.sin(t / 53)), line = P => { g.beginPath(); P.forEach((p, j) => j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
+    for (const [w, c] of [[30, "130,60,255,.16"], [12, "145,70,255,.45"], [5, "175,125,255,.9"], [2, "240,230,255,1"]]) { const gr = g.createLinearGradient(0, y0, 0, y1), k = c.split(","), al = +k[3] * fl;
+      gr.addColorStop(0, "rgba(" + k[0] + "," + k[1] + "," + k[2] + ",0)"); gr.addColorStop(.35, "rgba(" + k[0] + "," + k[1] + "," + k[2] + "," + al * .6 + ")"); gr.addColorStop(1, "rgba(" + k[0] + "," + k[1] + "," + k[2] + "," + al + ")"); g.strokeStyle = gr;
+      g.lineWidth = w; line(B.main); B.br.forEach(b => { g.lineWidth = w * b.w; line(b.pts); }); }
+    g.restore(); },
   ZFONT: h => "700 " + Math.round(h) + "px Bahnschrift, 'Segoe UI', Arial, sans-serif",
   // a letter of his name glowing in soft purple electricity: a clean solid letter with a soft glow that gently flickers
   // (flash: 1 when it has just lit, a soft burst)
-  // (the glowing letter is drawn once into its own little picture, then just stamped each frame: blurs are slow)
-  zapLetter(g, ch, x, y, h, a, flash) { const key = ch + h, L = this.ZL || (this.ZL = {});
-    if (!L[key]) { const c = document.createElement("canvas"), pad = Math.ceil(h * .35); c.width = Math.ceil(h * .9) + pad * 2; c.height = Math.ceil(h * 1.2) + pad * 2; const z = c.getContext("2d");
-      z.font = this.ZFONT(h); z.textAlign = "center"; z.textBaseline = "middle"; c.width = Math.ceil(z.measureText(ch).width) + pad * 2; z.font = this.ZFONT(h); z.textAlign = "center"; z.textBaseline = "middle";
+  // (the glowing letter is drawn once into its own little picture, then just stamped each frame: blurs are slow).
+  // While it shows, little sparks of electricity race round its outline (one on each outline: the outside and any holes)
+  zapLetter(g, ch, x, y, h, a, flash, ms) { const key = ch + h, L = this.ZL || (this.ZL = {});
+    if (!L[key]) { const pad = Math.ceil(h * .35), c = document.createElement("canvas"); let z = c.getContext("2d"); z.font = this.ZFONT(h);
+      c.width = Math.ceil(z.measureText(ch).width) + pad * 2; c.height = Math.ceil(h * 1.2) + pad * 2; z = c.getContext("2d"); z.font = this.ZFONT(h); z.textAlign = "center"; z.textBaseline = "middle";
       z.shadowColor = "rgba(145,70,255,1)"; z.shadowBlur = h * .18; z.fillStyle = "rgba(145,70,255,.9)"; z.fillText(ch, c.width / 2, c.height / 2);
-      z.shadowBlur = h * .05; z.fillStyle = "rgba(185,145,255,1)"; z.fillText(ch, c.width / 2, c.height / 2); L[key] = c; }
+      z.shadowBlur = h * .05; z.fillStyle = "rgba(185,145,255,1)"; z.fillText(ch, c.width / 2, c.height / 2); L[key] = c; L[key + "o"] = this.outline(ch, h, c.width, c.height); }
     const c = L[key]; g.save(); g.globalCompositeOperation = "source-over"; g.globalAlpha = a; g.drawImage(c, x - c.width / 2, y - c.height / 2);
     if (flash > 0) { g.globalCompositeOperation = "lighter"; g.globalAlpha = flash * .7; g.drawImage(c, x - c.width / 2, y - c.height / 2); }
+    // the racing sparks: a short jagged tail of electricity behind a bright head, going round and round
+    g.globalCompositeOperation = "lighter"; g.lineJoin = g.lineCap = "round";
+    L[key + "o"].forEach((P, ci) => { const n = P.length, per = P.per, head = ((ms / 1000 * 2400 / per + ci * .37) % 1) * n, tl = Math.max(6, Math.floor(n * .28));
+      for (let s = 0; s < 4; s++) { const fa = a * (1 - s / 4); g.beginPath();
+        for (let j = 0; j <= Math.ceil(tl / 4); j++) { const k = Math.floor(head - s * tl / 4 - j + n * 4) % n, p = P[k]; const X = x + p[0] + rand(-4, 4), Y = y + p[1] + rand(-4, 4); j ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+        g.strokeStyle = "rgba(150,90,255," + .5 * fa + ")"; g.lineWidth = 9; g.stroke(); g.strokeStyle = "rgba(235,220,255," + fa + ")"; g.lineWidth = 2.2; g.stroke(); }
+      const p = P[Math.floor(head) % n], gr = g.createRadialGradient(x + p[0], y + p[1], 0, x + p[0], y + p[1], 22); gr.addColorStop(0, "rgba(255,250,255," + a + ")"); gr.addColorStop(1, "rgba(145,70,255,0)"); g.fillStyle = gr; g.fillRect(x + p[0] - 22, y + p[1] - 22, 44, 44); });
     g.restore(); },
+  // a letter's outlines (the outside, and the edge of any hole), as rings of points round its middle: found from a small
+  // copy of the letter by taking its edge pixels and chaining each to its nearest neighbour
+  outline(ch, h, cw, chh) { const k = .25, w = Math.ceil(cw * k), hh = Math.ceil(chh * k), c = document.createElement("canvas"); c.width = w; c.height = hh; const z = c.getContext("2d");
+    z.font = this.ZFONT(h * k); z.textAlign = "center"; z.textBaseline = "middle"; z.fillStyle = "#fff"; z.fillText(ch, w / 2, hh / 2);
+    let d; try { d = z.getImageData(0, 0, w, hh).data; } catch (e) { return []; }
+    const on = (X, Y) => X >= 0 && Y >= 0 && X < w && Y < hh && d[(Y * w + X) * 4 + 3] > 128, E = [];
+    for (let Y = 0; Y < hh; Y++) for (let X = 0; X < w; X++) if (on(X, Y) && (!on(X - 1, Y) || !on(X + 1, Y) || !on(X, Y - 1) || !on(X, Y + 1))) E.push([X, Y]);
+    const used = new Uint8Array(E.length), rings = [];
+    for (let s0 = 0; s0 < E.length; s0++) { if (used[s0]) continue; const R = [E[s0]]; used[s0] = 1; let cur = E[s0];
+      for (;;) { let bi = -1, bd = 7; for (let j = 0; j < E.length; j++) { if (used[j]) continue; const dd = (E[j][0] - cur[0]) ** 2 + (E[j][1] - cur[1]) ** 2; if (dd < bd) { bd = dd; bi = j; if (dd <= 1) break; } }
+        if (bi < 0) break; used[bi] = 1; cur = E[bi]; R.push(cur); }
+      if (R.length > 12) { const P = R.map(([X, Y]) => [(X + .5) / k - cw / 2, (Y + .5) / k - chh / 2]); let per = 0; for (let j = 1; j < P.length; j++) per += Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]); P.per = Math.max(100, per); rings.push(P); } }
+    return rings; },
   // the part of one frame of an animation that isn't see-through (worked out once per frame, on a small copy)
   frameInk(sp, f) { const key = "_fi" + f; if (sp[key] && sp[key + "s"] === sp.img.src) return sp[key]; const im = sp.img, n = sp.frames || 1, iw = im.naturalWidth / n, ih = im.naturalHeight, k = Math.min(1, 160 / Math.max(iw, ih));
     const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k)); const x = c.getContext("2d"); let box = { x: 0, y: 0, w: iw, h: ih };
@@ -10140,7 +10172,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6b12cc3", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "c69969e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
