@@ -8213,13 +8213,13 @@ const Tanks = {
     // (silent: no sound for the barrel)
     const t = this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
     if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
-    const B = this.sp("oil_barrel_boom"), D = B ? ((B.frames || 1) - 1) * (B.ms || 90) * 1.15 + 300 : 1400;
+    const B = this.sp("oil_barrel_boom"), D = B ? ((B.frames || 1) - 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 300 : 1400;
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
     // the explosion: half the size it was, and smooth: each frame of the art fades into the next as it plays, so it
     // moves at the screen's own rate (60 a second) instead of jumping frame to frame. (Its first frame, the whole
     // barrel, is skipped: the barrel's already there)
-    if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const n = B.frames || 1, ms = (B.ms || 90) * 1.15, p = Math.min(n - 1, (n > 1 ? 1 : 0) + (now - b.boomAt) / ms), f0 = Math.floor(p), f1 = Math.min(n - 1, f0 + 1), u = p - f0;
+    if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const n = B.frames || 1, ms = (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1), p = Math.min(n - 1, (n > 1 ? 1 : 0) + (now - b.boomAt) / ms), f0 = Math.floor(p), f1 = Math.min(n - 1, f0 + 1), u = p - f0;
       const iw = B.img.naturalWidth / n, ih = B.img.naturalHeight, h = BH * 3, w = h * iw / ih, X = x - w / 2, Y = GY + 15 - h;
       g.save(); g.globalAlpha = 1; g.drawImage(B.img, f0 * iw, 0, iw, ih, X, Y, w, h); if (u > 0 && f1 !== f0) { g.globalAlpha = u; g.drawImage(B.img, f1 * iw, 0, iw, ih, X, Y, w, h); } g.restore(); return; }
     const a = Math.min(1, (now - b.at) / 500);                                                       // (it fades in)
@@ -10344,7 +10344,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "e54b6df", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "26a2f59", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
