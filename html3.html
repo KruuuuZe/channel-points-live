@@ -8189,12 +8189,13 @@ const Tanks = {
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) + 200 : 1400;
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY;
-    if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const f = Math.min((B.frames || 1) - 1, Math.floor((now - b.boomAt) / (B.ms || 90))), iw = B.img.naturalWidth / (B.frames || 1), ih = B.img.naturalHeight, h = 640, w = h * iw / ih;
+    if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const f = Math.min((B.frames || 1) - 1, Math.floor((now - b.boomAt) / (B.ms || 90))), iw = B.img.naturalWidth / (B.frames || 1), ih = B.img.naturalHeight, h = BH * 6, w = h * iw / ih;          // (the barrel is a sixth of the frame tall: the same size as it was standing)
       g.drawImage(B.img, f * iw, 0, iw, ih, x - w / 2, GY + 30 - h, w, h); return; }
     const a = Math.min(1, (now - b.at) / 500);                                                       // (it fades in)
     g.save(); g.globalAlpha = a;
     const A = this.sp("oil_barrel_burn") || this.sp("oil_barrel");
-    if (A) { const n = A.frames || 1, f = Math.floor(now / (A.ms || 90)) % n, iw = A.img.naturalWidth / n, ih = A.img.naturalHeight, h = BH * 1.9, w = h * iw / ih;
+    // (the burning loop plays forward then back, 1-2-…-6-5-…-2, so it never jumps from its last frame to its first)
+    if (A) { const n = A.frames || 1, c = Math.floor(now / (A.ms || 90)) % Math.max(1, 2 * n - 2), f = n < 3 ? c % n : c < n ? c : 2 * n - 2 - c, iw = A.img.naturalWidth / n, ih = A.img.naturalHeight, h = BH * 1.9, w = h * iw / ih;
       g.drawImage(A.img, f * iw, 0, iw, ih, x - w / 2, GY + 4 - h, w, h);
       if (A === this.sp("oil_barrel") && !this.sp("oil_barrel_burn")) this.flames(g, x, GY - BH * .95, now); }       // (just the still: drawn flames on top)
     else { // a drawn stand-in: a rusty red oil drum with ribs, black oil bubbling at the top, flames
@@ -10303,7 +10304,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "fc7ba78", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "62d0fbb", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
