@@ -217,7 +217,7 @@ function tween(node, to, ms = 700) {
     node.textContent = fmt(from + (to - from) * e); if (k < 1) node._raf = requestAnimationFrame(step); };
   node._raf = requestAnimationFrame(step);
 }
-let toastT;
+let toastT; window.kzLoadedAt = window.kzLoadedAt || Date.now();          // (when this page loaded)
 // notes (connected, errors…) aren't shown on stream any more: they go to the app, which lists them in its
 // OVERLAYS IN OBS box (kept until the app hears from this page, if it isn't linked yet)
 function toast(msg, err = false) { if (/[?&]mirror\b/.test(location.search)) return;
@@ -574,7 +574,7 @@ const Live = {
       this.cid = v.client_id; this.uid = v.user_id; this.login = v.login;
       const missing = Object.keys(NEED).filter(s => !(v.scopes || []).includes(s));
       if (missing.length) toast("Token can't read " + missing.map(s => NEED[s]).join(", ") + ". Get a new token in the Connect tab of overlay.html.", true, 600000);
-      TwShare.start(this, this.TYPES);
+      TwShare.start(this, this.TYPES); this.closeOnLeave();
       Chat.connect(this.login);
       setInterval(() => this.revalidate(), 3600 * 1000);
     } catch (e) { toast("Can't reach Twitch. Retrying in 15s…", true, 14000); setTimeout(() => this.init(), 15000); }
@@ -612,6 +612,8 @@ const Live = {
     };
     if (!isReconnect && !this.ws) this.ws = ws;
   },
+  closeOnLeave() { if (this.leaveOn) return; this.leaveOn = true; const bye = () => { const w = this.ws; if (w) { this.closing.add(w); try { w.close(); } catch (e) {} } };
+    addEventListener("pagehide", bye); addEventListener("beforeunload", bye); },
   kick() { clearTimeout(this.watchdog); this.watchdog = setTimeout(() => { if (this.ws) this.ws.close(); }, (this.keepalive + 10) * 1000); },
   /* Twitch lets the same event (type + channel) be listened to only a few times per token. Old connections from
      reloads can linger and use up those slots, so: clear out our dead ones first, subscribe, and if Twitch still
@@ -653,11 +655,14 @@ const Live = {
     if (sessionId !== this.sid) return;                                  // a newer connection took over
     if (full.length) {
       if (!retry) await this.cleanStale();
-      this.retryT = setTimeout(() => this.subscribe(sessionId, full), 30000);
-      if (!this.fullShown) { this.fullShown = true;
+      // (just after a reload, the old copy's connection is often still counted by Twitch for a few seconds: retry
+      // quickly, and only say so if it's still refused a minute and a half after loading)
+      const early = Date.now() - window.kzLoadedAt < 90000; this.tries = (this.tries || 0) + 1;
+      this.retryT = setTimeout(() => this.subscribe(sessionId, full), early ? Math.min(20000, 4000 * this.tries) : 30000);
+      if (!early && !this.fullShown) { this.fullShown = true;
         toast("Twitch says too many copies are listening for: " + full.map(x => x[0].replace("channel.", "")).join(", ") +
           ". Each overlay should be in OBS only once (the same source can be shared between scenes), and close it anywhere else it's open. Retrying every 30 s…", true, 30000); }
-    } else if (retry && !failed.length) { this.fullShown = false; toast("⚡ Event wall connected to Twitch", false, 4000); }
+    } else if (retry && !failed.length) { this.fullShown = false; this.tries = 0; toast("⚡ Event wall connected to Twitch", false, 4000); }
     if (failed.length) toast("Couldn't listen for: " + failed.join(", ") + (why ? " (Twitch says: " + why + ")" : "") +
       ". Your token is missing permissions. Open overlay.html, go to the Connect tab, log in again and approve every permission, then put the new token in this browser source's link.", true, 600000);
     else if (!retry && !full.length) toast("⚡ Event wall connected to Twitch", false, 4000);
@@ -873,7 +878,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html2", VERSION = "4105eb6", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html2", VERSION = "8a34abc", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };

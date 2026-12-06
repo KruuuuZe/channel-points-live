@@ -369,7 +369,7 @@ function fitTitle(node) {
   while (node.scrollHeight > fs * 1.15 * 2 + 4 && fs > 13) { fs -= 1; node.style.fontSize = fs + "px"; }
 }
 addEventListener("resize", () => document.querySelectorAll(".title").forEach(fitTitle));
-let toastT;
+let toastT; window.kzLoadedAt = window.kzLoadedAt || Date.now();          // (when this page loaded)
 // notes (connected, errors…) aren't shown on stream any more: they go to the app, which lists them in its
 // OVERLAYS IN OBS box (kept until the app hears from this page, if it isn't linked yet)
 function toast(msg, err = false) { if (/[?&]mirror\b/.test(location.search)) return;
@@ -779,7 +779,7 @@ const Live = {
       this.cid = v.client_id; this.uid = v.user_id;
       if (v.login !== EXPECTED_LOGIN) toast(`Connected as ${v.login} (not KruuuuZe).`, true, 15000);
       await this.restore();
-      TwShare.start(this, this.TYPES);
+      TwShare.start(this, this.TYPES); this.closeOnLeave();
       setInterval(() => this.revalidate(), 3600 * 1000);  // Twitch asks apps to re-check tokens hourly
     } catch (e) {
       toast("Can't reach Twitch. Retrying in 15s…", true, 14000);
@@ -839,11 +839,14 @@ const Live = {
     };
     if (!isReconnect && !this.ws) this.ws = ws;
   },
+  closeOnLeave() { if (this.leaveOn) return; this.leaveOn = true; const bye = () => { const w = this.ws; if (w) { this.closing.add(w); try { w.close(); } catch (e) {} } };
+    addEventListener("pagehide", bye); addEventListener("beforeunload", bye); },
   kick() {  // if Twitch goes silent past the keepalive window, reconnect
     clearTimeout(this.watchdog);
     this.watchdog = setTimeout(() => { if (this.ws) this.ws.close(); }, (this.keepalive + 10) * 1000);
   },
   async subscribe(sessionId) {
+    if (sessionId !== this.psid) { this.psid = sessionId; this.ptries = 0; clearTimeout(this.pretryT); }
     const types = ["channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end"];
     let ok = 0, err = "";
     for (const type of types) {
@@ -854,8 +857,13 @@ const Live = {
         if (r.ok || r.status === 409) ok++; else err = (await r.json().catch(() => ({}))).message || r.status;
       } catch (e) { err = e.message; }
     }
-    if (ok === types.length) toast("⚡ Prediction overlay connected to Twitch", false, 4000);
-    else toast("Couldn't subscribe to predictions: " + err, true, 600000);
+    if (sessionId !== this.psid) return;                                 // a newer connection took over
+    if (ok === types.length) { this.ptries = 0; toast("⚡ Prediction overlay connected to Twitch", false, 4000); return; }
+    // refused as "too many" (often the old copy's connection, still counted for a few seconds after a reload): try
+    // again, quickly at first; only say so if it's still refused a minute and a half after loading
+    this.ptries = (this.ptries || 0) + 1; const early = Date.now() - window.kzLoadedAt < 90000, busy = /transport|too many|maximum/i.test(String(err));
+    if (busy || early) this.pretryT = setTimeout(() => this.subscribe(sessionId), early ? Math.min(20000, 4000 * this.ptries) : 30000);
+    if (!early) toast("Couldn't subscribe to predictions: " + err + (busy ? ". Retrying every 30 s…" : ""), true, 600000);
   },
   handle(type, ev) {
     const base = { id: ev.id, title: ev.title, outcomes: this.outcomes(ev.outcomes) };
@@ -1058,7 +1066,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "4105eb6", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "8a34abc", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
