@@ -282,26 +282,28 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 /* ⏳ War countdown box (colours from the KruuuuZe logo: starry black, lime-to-green K, purple lightning, green ring) */
 #warcd{position:absolute;left:0;top:0;width:1000px;height:360px;transform-origin:0 0;z-index:7;pointer-events:none;opacity:0;transition:opacity .5s}
 #warcd.on{opacity:1}
-#warcd .bx{position:absolute;inset:0;border-radius:40px;border:9px solid #1fd15e;box-shadow:0 0 34px #1fd15e99,0 14px 40px #000c,inset 0 0 70px #7c3aed55;overflow:hidden;
+.warcd .bx{position:absolute;inset:0;border-radius:40px;border:9px solid #1fd15e;box-shadow:0 0 34px #1fd15e99,0 14px 40px #000c,inset 0 0 70px #7c3aed55;overflow:hidden;
   background:radial-gradient(circle,#fff9 1.2px,transparent 2px) 0 0/34px 34px,radial-gradient(circle,#c4b5fd88 1px,transparent 1.8px) 17px 11px/46px 46px,radial-gradient(ellipse at 30% 20%,#1d0f3a,#05030c 72%)}
-#warcd .tt{position:absolute;left:0;right:0;top:38px;display:flex;align-items:center;justify-content:center;gap:16px;font:900 50px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
-#warcd .tt b{background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
-#warcd .tt svg{width:42px;height:56px;filter:drop-shadow(0 0 10px #a855f7)}
-#warcd .row{position:absolute;left:0;right:0;top:122px;display:flex;justify-content:center;align-items:flex-start;gap:14px}
-#warcd .grp{display:flex;flex-direction:column;align-items:center;gap:12px}
-#warcd .grp .cs{display:flex;gap:8px}
-#warcd .lb{font:800 26px/1 "Segoe UI",Arial,sans-serif;letter-spacing:.22em;color:#c084fc;text-shadow:0 0 10px #7c3aed}
-#warcd .sep{font:900 84px/130px "Segoe UI",Arial,sans-serif;color:#a6e22e;text-shadow:0 0 12px #65a30d;width:26px;text-align:center}
-#warcd .fc{position:relative;width:92px;height:130px;perspective:420px;font:900 104px/130px "Segoe UI",Arial,sans-serif;color:#b6f23c;text-align:center}
-#warcd .fc>div{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden}
-#warcd .fc .u,#warcd .fc .fu{top:0;border-radius:12px 12px 0 0;background:linear-gradient(#45198a,#2c1060)}
-#warcd .fc .l,#warcd .fc .fl{top:50%;border-radius:0 0 12px 12px;background:linear-gradient(#24104f,#170a36)}
-#warcd .fc .fu{transform-origin:50% 100%;z-index:2} #warcd .fc .fl{transform-origin:50% 0;z-index:2;transform:rotateX(90deg)}
-#warcd .fc span{position:absolute;left:0;width:100%;height:130px;text-shadow:0 0 14px #84cc1680}
-#warcd .fc .l span,#warcd .fc .fl span{top:-65px}
-#warcd .fc::after{content:"";position:absolute;left:0;right:0;top:63px;height:4px;background:#05030c;z-index:3;box-shadow:0 1px 0 #ffffff14}
-#warcd .fc::before{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:0 6px 14px #000a,inset 0 0 0 2px #7c3aed55;z-index:4;pointer-events:none}
-#warcd.done .tt b{animation:wcDone 1s infinite} @keyframes wcDone{50%{filter:drop-shadow(0 0 18px #c6f432) brightness(1.4)}}
+.warcd .tt{position:absolute;left:0;right:0;top:38px;display:flex;align-items:center;justify-content:center;gap:16px;font:900 50px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.warcd .tt b{background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+.warcd .tt svg{width:42px;height:56px;filter:drop-shadow(0 0 10px #a855f7)}
+.warcd .row{position:absolute;left:0;right:0;top:122px;display:flex;justify-content:center;align-items:flex-start;gap:14px}
+.warcd .grp{display:flex;flex-direction:column;align-items:center;gap:12px}
+.warcd .grp .cs{display:flex;gap:8px}
+.warcd .lb{font:800 26px/1 "Segoe UI",Arial,sans-serif;letter-spacing:.22em;color:#c084fc;text-shadow:0 0 10px #7c3aed}
+.warcd .sep{font:900 84px/130px "Segoe UI",Arial,sans-serif;color:#a6e22e;text-shadow:0 0 12px #65a30d;width:26px;text-align:center}
+.warcd .fc{position:relative;width:92px;height:130px;perspective:420px;font:900 104px/130px "Segoe UI",Arial,sans-serif;color:#b6f23c;text-align:center}
+.warcd .fc>div{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden}
+.warcd .fc .u,.warcd .fc .fu{top:0;border-radius:12px 12px 0 0;background:linear-gradient(#45198a,#2c1060)}
+.warcd .fc .l,.warcd .fc .fl{top:50%;border-radius:0 0 12px 12px;background:linear-gradient(#24104f,#170a36)}
+.warcd .fc .fu{transform-origin:50% 100%;z-index:2} .warcd .fc .fl{transform-origin:50% 0;z-index:2;transform:rotateX(90deg)}
+.warcd .fc span{position:absolute;left:0;width:100%;height:130px;text-shadow:0 0 14px #84cc1680}
+.warcd .fc .l span,.warcd .fc .fl span{top:-65px}
+.warcd .fc::after{content:"";position:absolute;left:0;right:0;top:63px;height:4px;background:#05030c;z-index:3;box-shadow:0 1px 0 #ffffff14}
+.warcd .fc::before{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:0 6px 14px #000a,inset 0 0 0 2px #7c3aed55;z-index:4;pointer-events:none}
+.warcd.done .tt b{animation:wcDone 1s infinite} @keyframes wcDone{50%{filter:drop-shadow(0 0 18px #c6f432) brightness(1.4)}}
+.warcd-sh{position:absolute;left:0;top:0;width:1000px;height:360px;pointer-events:none;will-change:transform,opacity}
+#warcd .crk{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:9;pointer-events:none}
 #scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
 #scrap .heap{position:absolute;bottom:0;width:190px;height:118px;transform-origin:50% 100%;transform:translateY(160px) scaleY(.4);opacity:0;
   transition:transform .9s cubic-bezier(.3,1.4,.4,1),opacity .5s}
@@ -551,7 +553,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 <div id="stage">
   <div id="chatbox" class="off"><div class="lines"></div><div class="bar">⠿ drag to move</div><div class="x" title="Hide the chat">×</div><div class="grip" title="Drag to resize"></div></div>
   <div id="scrap"><div id="scrapboard"></div></div>
-  <div id="warcd"></div>
+  <div id="warcd" class="warcd"></div>
   <div id="wanted"></div>
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
@@ -1553,11 +1555,44 @@ const War = {
     this.el.innerHTML = '<div class="bx"></div><div class="tt"><b></b></div><div class="row">' + grp("DAYS") + '<div class="sep">:</div>' + grp("HOURS") + '<div class="sep">:</div>' + grp("MINS") + '<div class="sep">:</div>' + grp("SECS") + '</div>';
     this.cards = [...this.el.querySelectorAll(".fc")].map(c => ({ c, v: null, u: c.querySelector(".u span"), l: c.querySelector(".l span"), fu: c.querySelector(".fu"), fl: c.querySelector(".fl") }));
     this.apply(); setInterval(() => this.tick(), 250); },
+  // ---- hiding it: cracks spread across it like glass from a point, then it breaks apart piece by piece and the
+  // pieces fall away (no sound). The pieces are copies of the box, each cut to its own shard's shape
+  shatter() { this.unshatter(); const W = this.W, H = this.H, R = (a, b) => a + Math.random() * (b - a), px = R(W * .3, W * .7), py = R(H * .3, H * .7);
+    const n = 11, ang = Array.from({ length: n }, (v, i) => (i + R(-.3, .3)) / n * Math.PI * 2).sort((a, b) => a - b), rings = [R(60, 90), R(170, 230), R(330, 420), 1400];
+    const pt = (a, r, j) => r > 1000 ? [px + Math.cos(a) * r, py + Math.sin(a) * r] : [px + Math.cos(a) * r * (1 + j), py + Math.sin(a) * r * (1 + j)];
+    const jit = ang.map(() => rings.map(() => R(-.12, .12)));          // (each crack line a little crooked)
+    const P = (i, k) => k < 0 ? [px, py] : pt(ang[i % n], rings[k], jit[i % n][k]);
+    // the cracks: rays out from the point, and the rings joining them
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "crk"); svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    const line = (pts, d) => { const p = document.createElementNS(NS, "polyline"); p.setAttribute("points", pts.map(q => q.join(",")).join(" ")); p.setAttribute("fill", "none");
+      p.setAttribute("stroke", "#f4f4ff"); p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-linejoin", "round"); p.style.filter = "drop-shadow(0 0 2px #000) drop-shadow(0 0 6px #ffffffaa)";
+      svg.append(p); const L = pts.reduce((t, q, i) => i ? t + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0, 0); p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+      p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 260, delay: d, easing: "ease-out", fill: "forwards" }); };
+    for (let i = 0; i < n; i++) line([P(i, -1), P(i, 0), P(i, 1), P(i, 2), P(i, 3)], R(0, 80));
+    for (let k = 0; k < 3; k++) line(Array.from({ length: n + 1 }, (v, i) => P(i, k)), 140 + k * 90);
+    this.el.append(svg); this.crk = svg;
+    // then it breaks: the box is swapped for its shards, which drop away one after another (nearest the point first)
+    this.shT = setTimeout(() => { if (this.st.on) return; const S = this.st, sc = S.w / W, box = this.el.parentNode, html = [...this.el.children].filter(c => c !== svg).map(c => c.outerHTML).join("");
+      this.el.style.transition = "none"; this.el.classList.remove("on"); svg.remove(); void this.el.offsetWidth; this.el.style.transition = "";
+      const wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;transform-origin:0 0;z-index:7;pointer-events:none;transform:translate(" + S.x + "px," + S.y + "px) scale(" + sc + ")"; box.append(wrap); this.shards = wrap;
+      const fall = (1440 - S.y) / sc + H;
+      for (let k = -1; k < 3; k++) for (let i = 0; i < n; i++) { const poly = k < 0 ? [P(i, -1), P(i, 0), P(i + 1, 0)] : [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)];
+        const cx = poly.reduce((t, q) => t + q[0], 0) / poly.length, cy = poly.reduce((t, q) => t + q[1], 0) / poly.length;
+        if (cx < -150 || cx > W + 150 || cy < -150 || cy > H + 150) continue;          // (wholly outside the box: nothing to show)
+        const d = document.createElement("div"); d.className = "warcd warcd-sh on"; d.innerHTML = html; d.style.clipPath = "polygon(" + poly.map(q => q[0].toFixed(1) + "px " + q[1].toFixed(1) + "px").join(",") + ")";
+        d.style.transformOrigin = cx + "px " + cy + "px"; wrap.append(d);
+        const delay = Math.hypot(cx - px, cy - py) * 1.6 + R(0, 260), dx = (cx - px) * R(.15, .4) + R(-60, 60), rot = R(-70, 70);
+        d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
+          { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1800), delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); }
+      this.shT = setTimeout(() => this.unshatter(), 3800); }, 560); },
+  unshatter() { clearTimeout(this.shT); if (this.crk) { this.crk.remove(); this.crk = null; } if (this.shards) { this.shards.remove(); this.shards = null; } },
   card() { return '<div class="fc"><div class="u"><span></span></div><div class="l"><span></span></div><div class="fu"><span></span></div><div class="fl"><span></span></div></div>'; },
   // a new state from the app (save: keep it, so it comes back if OBS reloads)
   set(st, save) { if (!st) return; Object.assign(this.st, st); if (!MIRROR && save !== false) try { localStorage.setItem(this.KEY, JSON.stringify(this.st)); } catch (e) {} this.apply(); },
   rect() { const S = this.st; return { l: S.x, t: S.y, w: S.w, h: S.w * this.H / this.W }; },
-  apply() { if (!this.el) return; const S = this.st; this.el.classList.toggle("on", !!S.on);
+  apply() { if (!this.el) return; const S = this.st;
+    if (this.wasOn && !S.on && this.el.classList.contains("on")) { this.wasOn = false; this.shatter(); return; }          // hidden: it cracks like glass and falls apart
+    if (S.on) this.unshatter(); this.wasOn = !!S.on; this.el.classList.toggle("on", !!S.on);
     this.el.style.transform = "translate(" + S.x + "px," + S.y + "px) scale(" + S.w / this.W + ")"; this.tick(true); },
   tick(now) { const S = this.st; if (!this.el || (!S.on && !now)) return;
     const left = Math.max(0, Math.ceil((S.t - Date.now()) / 1000)), d = Math.min(99, Math.floor(left / 86400)), h = Math.floor(left / 3600) % 24, m = Math.floor(left / 60) % 60, sec = left % 60;
@@ -10304,7 +10339,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "62d0fbb", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a52e56c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
