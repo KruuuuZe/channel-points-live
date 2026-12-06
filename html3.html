@@ -6087,7 +6087,9 @@ const ScrapHaul = {
     return [...text].map((ch, j) => { const x0 = left + c.measureText(text.slice(0, j)).width, x1 = left + c.measureText(text.slice(0, j + 1)).width, m = c.measureText(ch);
       const top = cy - (m.actualBoundingBoxAscent || fs * .36), bot = cy + (m.actualBoundingBoxDescent || fs * .36);
       return { j, ch, x0, x1, cx: (x0 + x1) / 2, cy: (top + bot) / 2, w: x1 - x0, h: bot - top, n: 0, got: 0, at: 0, end: 0,
-        sp: () => { const a = ChefArt.sprites["sh_L_" + ch]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; } }; }); },
+        // (the art letters are switched off: the name is spelled by the kicked-up dust alone. To bring them back, return the
+        // art here: const a = ChefArt.sprites["sh_L_" + ch]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null;)
+        sp: () => null }; }); },
   // the part of a picture that isn't see-through (worked out once, on a small copy)
   ink(sp) { if (sp._ink && sp._inkOf === sp.img.src) return sp._ink; const im = sp.img, iw = im.naturalWidth / (sp.frames || 1), ih = im.naturalHeight, k = Math.min(1, 160 / Math.max(iw, ih));
     const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k)); const x = c.getContext("2d"); let box = { x: 0, y: 0, w: iw, h: ih };
@@ -10183,7 +10185,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "eca8e65", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f4ff44b", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
