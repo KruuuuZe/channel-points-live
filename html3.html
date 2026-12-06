@@ -3830,8 +3830,8 @@ const Tank = {
     const tankX = t => X0 + SPEED * Math.min(t, BOOM);
     const GAP = TANK_W / 2 + 190;
     // after his throw he keeps running, on to the right and off the screen
-    // (at an easy jog, slower than before: he stays behind the blast, and the effect lasts until he's all the way off)
-    const RUNOFF = THROW + ((S.soldier_throw && S.soldier_throw.frames) || 6) * ((S.soldier_throw && S.soldier_throw.ms) || 100) + 250, BACK = .38;
+    // (a steady run: he stays behind the blast, and the effect lasts until he's all the way off)
+    const RUNOFF = THROW + ((S.soldier_throw && S.soldier_throw.frames) || 6) * ((S.soldier_throw && S.soldier_throw.ms) || 100) + 250, BACK = .57;
     const solX = t => tankX(Math.min(t, THROW)) - GAP + (t > RUNOFF ? (t - RUNOFF) * BACK : 0);
     const END = Math.max(BOOM + 3000, RUNOFF + (W + 300 - solX(RUNOFF)) / BACK);
     const debris = [], smoke = [];
@@ -3897,7 +3897,7 @@ const Tank = {
       if (t >= BOOM) {
         once("boom", () => {
           shake = 34;
-          if (Sound.ctx) { const c = Sound.ctx.currentTime; Sound.burst(c, 2.2, .5, "lowpass", 1400, 60); Sound.tone(c, 1.4, .4, 90, 28); Sound.burst(c + .05, .5, .2, "bandpass", 2200, 400); setTimeout(() => Sound.crumble(), 500); }
+          if (Sound.ctx) { const c = Sound.ctx.currentTime; Sound.burst(c, 2.2, .35, "lowpass", 1400, 60); Sound.tone(c, 1.4, .28, 90, 28); Sound.burst(c + .05, .5, .14, "bandpass", 2200, 400); setTimeout(() => Sound.crumble(), 500); }      // (the boom 30% quieter than it was)
           if (engine) { engine.gn.gain.cancelScheduledValues(Sound.ctx.currentTime); engine.gn.gain.setValueAtTime(0, Sound.ctx.currentTime); engine.o.stop(Sound.ctx.currentTime + .05); engine = null; }
           for (let i = 0; i < 46; i++) debris.push({ x: EXPX + rand(-200, 200), y: GROUND - rand(60, 260), vx: rand(-1.6, 1.6), vy: rand(-2.4, -.6), r: rand(6, 20), born: t, rot: rand(0, 6), vr: rand(-.02, .02) });
           for (let i = 0; i < 18; i++) smoke.push({ x: EXPX + rand(-260, 260), y: GROUND - rand(40, 320), vx: rand(-.12, .12), vy: rand(-.25, -.08), r: rand(70, 150), born: t + rand(0, 500) });
@@ -6180,7 +6180,7 @@ const ScrapHaul = {
       if (t < T.pop + (T.popEnd - T.pop) * .45 && !S.scrap_guy_pop) { drawGuy(); drawPile(); } else { drawPile(); drawGuy(); }
       // his shout: the gold-lettered picture pops up over his head (springs in, bobs, fades as he runs)
       if (show && t > T.popEnd - 200 && t < T.run + 600) { const a = t - T.popEnd + 200, im = this.img();
-        if (!saidIt) { saidIt = true; const au = MySounds.play("scrap"); if (au) au.volume = .6; }      // (60%: 40% quieter)                    // his sound (🔊+ / YouTube sounds) plays as he pops out and the word appears
+        if (!saidIt) { saidIt = true; const au = MySounds.play("scrap"); if (au) au.volume = .42; }      // (42%: 40% quieter, then 30% quieter again)                    // his sound (🔊+ / YouTube sounds) plays as he pops out and the word appears
         if (im && im.complete && im.naturalWidth) { const k = a < 260 ? (a / 260) * 1.15 : a < 420 ? 1.15 - (a - 260) / 160 * .15 : 1, w = 300 * k, h = w * im.naturalHeight / im.naturalWidth;
           g.save(); g.globalAlpha = Math.min(1, a / 150) * (t > T.run ? Math.max(0, 1 - (t - T.run) / 600) : 1); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 14;
           g.drawImage(im, gx - w / 2, gy - GUYH - 70 - h / 2 + Math.sin(a / 260) * 4, w, h); g.restore(); }
@@ -10185,7 +10185,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f4ff44b", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2aa076e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
