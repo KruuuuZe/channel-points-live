@@ -8208,16 +8208,20 @@ const Tanks = {
     for (let i = 0; i < 6; i++) this.fx.push({ k: "smoke", x: m[0], y: m[1], vx: dir * rand(30, 120), vy: rand(-60, -10), r: rand(20, 40), at: now, life: rand(700, 1200) }); },
   // it blows up: a fireball (its explosion art if made), burning oil flying, and the loot (double a scrap pile's) for the tank that shot it
   barrelBoom(s, now) { const b = this.barrel; if (!b || b.boomAt) return; b.boomAt = now; const x = b.x, y = this.GY + this.BDY - this.BH * .5;
-    this.boom(x, y, this.sp("oil_barrel_boom") ? .9 : 2.6, now);
-    for (let i = 0; i < 22; i++) this.fx.push({ k: "flame", x: x + rand(-40, 40), y: y + rand(-30, 30), vx: rand(-420, 420), vy: rand(-620, -160), r: rand(26, 54), at: now, life: rand(700, 1300) });
+    this.boom(x, y, this.sp("oil_barrel_boom") ? .5 : 1.3, now);
+    for (let i = 0; i < 14; i++) this.fx.push({ k: "flame", x: x + rand(-25, 25), y: y + rand(-20, 20), vx: rand(-210, 210), vy: rand(-320, -90), r: rand(14, 28), at: now, life: rand(600, 1100) });          // (half size)
     // (silent: no sound for the barrel)
     const t = this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
     if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
-    const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) + 200 : 1400;
+    const B = this.sp("oil_barrel_boom"), D = B ? ((B.frames || 1) - 1) * (B.ms || 90) * 1.15 + 300 : 1400;
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
-    if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const f = Math.min((B.frames || 1) - 1, Math.floor((now - b.boomAt) / (B.ms || 90))), iw = B.img.naturalWidth / (B.frames || 1), ih = B.img.naturalHeight, h = BH * 6, w = h * iw / ih;          // (the barrel is a sixth of the frame tall: the same size as it was standing)
-      g.drawImage(B.img, f * iw, 0, iw, ih, x - w / 2, GY + 30 - h, w, h); return; }
+    // the explosion: half the size it was, and smooth: each frame of the art fades into the next as it plays, so it
+    // moves at the screen's own rate (60 a second) instead of jumping frame to frame. (Its first frame, the whole
+    // barrel, is skipped: the barrel's already there)
+    if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const n = B.frames || 1, ms = (B.ms || 90) * 1.15, p = Math.min(n - 1, (n > 1 ? 1 : 0) + (now - b.boomAt) / ms), f0 = Math.floor(p), f1 = Math.min(n - 1, f0 + 1), u = p - f0;
+      const iw = B.img.naturalWidth / n, ih = B.img.naturalHeight, h = BH * 3, w = h * iw / ih, X = x - w / 2, Y = GY + 15 - h;
+      g.save(); g.globalAlpha = 1; g.drawImage(B.img, f0 * iw, 0, iw, ih, X, Y, w, h); if (u > 0 && f1 !== f0) { g.globalAlpha = u; g.drawImage(B.img, f1 * iw, 0, iw, ih, X, Y, w, h); } g.restore(); return; }
     const a = Math.min(1, (now - b.at) / 500);                                                       // (it fades in)
     g.save(); g.globalAlpha = a;
     const A = this.sp("oil_barrel_burn") || this.sp("oil_barrel");
@@ -10340,7 +10344,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "5554bea", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e54b6df", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
