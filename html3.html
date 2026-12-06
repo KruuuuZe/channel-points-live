@@ -1568,9 +1568,7 @@ const War = {
       p.setAttribute("stroke", "#f4f4ff"); p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-linejoin", "round"); p.style.filter = "drop-shadow(0 0 2px #000) drop-shadow(0 0 6px #ffffffaa)";
       svg.append(p); const L = pts.reduce((t, q, i) => i ? t + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0, 0); p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
       p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 260, delay: d, easing: "ease-out", fill: "forwards" }); };
-    for (let i = 0; i < n; i++) line([P(i, -1), P(i, 0), P(i, 1), P(i, 2), P(i, 3)], R(0, 80));
-    for (let k = 0; k < 3; k++) line(Array.from({ length: n + 1 }, (v, i) => P(i, k)), 140 + k * 90);
-    this.el.append(svg); this.crk = svg;
+    // (no crack lines are drawn: it just breaks into its pieces)
     // then it breaks: the box is swapped for its shards, which drop away one after another (nearest the point first)
     this.shT = setTimeout(() => { if (this.st.on) return; const S = this.st, sc = S.w / W, box = this.el.parentNode, html = [...this.el.children].filter(c => c !== svg).map(c => c.outerHTML).join("");
       this.el.style.transition = "none"; this.el.classList.remove("on"); svg.remove(); void this.el.offsetWidth; this.el.style.transition = "";
@@ -1581,10 +1579,11 @@ const War = {
         if (cx < -150 || cx > W + 150 || cy < -150 || cy > H + 150) continue;          // (wholly outside the box: nothing to show)
         const d = document.createElement("div"); d.className = "warcd warcd-sh on"; d.innerHTML = html; d.style.clipPath = "polygon(" + poly.map(q => q[0].toFixed(1) + "px " + q[1].toFixed(1) + "px").join(",") + ")";
         d.style.transformOrigin = cx + "px " + cy + "px"; wrap.append(d);
-        const delay = Math.hypot(cx - px, cy - py) * 1.6 + R(0, 260), dx = (cx - px) * R(.15, .4) + R(-60, 60), rot = R(-70, 70);
+        const delay = Math.max(0, W - cx) * 1.4 + R(0, 160),          // (they go from the right to the left)
+          dx = (cx - px) * R(.15, .4) + R(-60, 60), rot = R(-70, 70);
         d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
           { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1800), delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); }
-      this.shT = setTimeout(() => this.unshatter(), 3800); }, 560); },
+      this.shT = setTimeout(() => this.unshatter(), 3800); }, 0); },
   unshatter() { clearTimeout(this.shT); if (this.crk) { this.crk.remove(); this.crk = null; } if (this.shards) { this.shards.remove(); this.shards = null; } },
   card() { return '<div class="fc"><div class="u"><span></span></div><div class="l"><span></span></div><div class="fu"><span></span></div><div class="fl"><span></span></div></div>'; },
   // a new state from the app (save: keep it, so it comes back if OBS reloads)
@@ -10344,7 +10343,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "8a34abc", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "06b7fda", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
