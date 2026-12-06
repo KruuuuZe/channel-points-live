@@ -8213,7 +8213,7 @@ const Tanks = {
     // (silent: no sound for the barrel)
     const t = this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
     if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
-    const B = this.sp("oil_barrel_boom"), D = B ? ((B.frames || 1) - 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 300 : 1400;
+    const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 450 : 1400;          // (it plays, then its last frame fades out)
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
     // the explosion: half the size it was, and smooth: each frame of the art fades into the next as it plays, so it
@@ -8221,13 +8221,13 @@ const Tanks = {
     // barrel, is skipped: the barrel's already there)
     if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const n = B.frames || 1, ms = (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1), p = Math.min(n - 1, (n > 1 ? 1 : 0) + (now - b.boomAt) / ms), f0 = Math.floor(p), f1 = Math.min(n - 1, f0 + 1), u = p - f0;
       const iw = B.img.naturalWidth / n, ih = B.img.naturalHeight, h = BH * 3, w = h * iw / ih, X = x - w / 2, Y = GY + 15 - h;
-      g.save(); g.globalAlpha = 1; g.drawImage(B.img, f0 * iw, 0, iw, ih, X, Y, w, h); if (u > 0 && f1 !== f0) { g.globalAlpha = u; g.drawImage(B.img, f1 * iw, 0, iw, ih, X, Y, w, h); } g.restore(); return; }
+      g.save(); const fo = Math.max(0, Math.min(1, 1 - ((now - b.boomAt) / ms - (n - 1)) * ms / 400)); g.globalAlpha = fo; g.drawImage(B.img, f0 * iw, 0, iw, ih, X, Y, w, h); if (u > 0 && f1 !== f0) { g.globalAlpha = u * fo; g.drawImage(B.img, f1 * iw, 0, iw, ih, X, Y, w, h); } g.restore(); return; }
     const a = Math.min(1, (now - b.at) / 500);                                                       // (it fades in)
     g.save(); g.globalAlpha = a;
     const A = this.sp("oil_barrel_burn") || this.sp("oil_barrel");
-    // (the burning loop plays forward then back, 1-2-…-6-5-…-2, so it never jumps from its last frame to its first)
-    if (A) { const n = A.frames || 1, c = Math.floor(now / (A.ms || 90)) % Math.max(1, 2 * n - 2), f = n < 3 ? c % n : c < n ? c : 2 * n - 2 - c, iw = A.img.naturalWidth / n, ih = A.img.naturalHeight, h = BH * 1.9, w = h * iw / ih;
-      g.drawImage(A.img, f * iw, 0, iw, ih, x - w / 2, GY + 4 - h, w, h);
+    // (the burning loop plays round and round, each frame fading into the next, the last into the first: smooth)
+    if (A) { const n = A.frames || 1, p = (now / (A.ms || 90)) % n, f = Math.floor(p), f2 = (f + 1) % n, u = p - f, iw = A.img.naturalWidth / n, ih = A.img.naturalHeight, h = BH * 1.9, w = h * iw / ih;
+      g.drawImage(A.img, f * iw, 0, iw, ih, x - w / 2, GY + 4 - h, w, h); if (n > 1 && u > 0) { const a0 = g.globalAlpha; g.globalAlpha = a0 * u; g.drawImage(A.img, f2 * iw, 0, iw, ih, x - w / 2, GY + 4 - h, w, h); g.globalAlpha = a0; }
       if (A === this.sp("oil_barrel") && !this.sp("oil_barrel_burn")) this.flames(g, x, GY - BH * .95, now); }       // (just the still: drawn flames on top)
     else { // a drawn stand-in: a rusty red oil drum with ribs, black oil bubbling at the top, flames
       const w = BH * .66, l = x - w / 2, top = GY - BH; g.fillStyle = "#7f1d1d"; g.fillRect(l, top, w, BH); g.fillStyle = "#991b1b"; g.fillRect(l + w * .12, top, w * .22, BH);
@@ -10344,7 +10344,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "26a2f59", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "7391969", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
