@@ -8200,7 +8200,7 @@ const Tanks = {
   // ---- 🛢 the oil barrel: now and then, while there's no tank battle, a burning oil barrel turns up on the ground
   // somewhere between the two tanks' places. The first tank out (or the one already out) shoots it: it explodes, and
   // that tank's viewer gets double the loot of a scrap pile
-  barrel: null, BH: 150, barrelNext: 0,
+  barrel: null, BH: 150, BDY: 30, barrelNext: 0,          // (BDY: the barrel sits 30 px lower than the tanks' ground line)
   battle() { const a = this.slots[0], b = this.slots[1], up = t => t && !t.dead && !t.leaving; return up(a) && up(b); },
   barrelTick() { if (MIRROR) return; const now = performance.now();
     // (one turns up 1 to 10 minutes after there's none: after the last one's blown up, or after a tank battle ends; never during a battle)
@@ -8210,20 +8210,20 @@ const Tanks = {
   spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : Math.round(rand(700, 1860)); this.barrel = { x, at: performance.now(), shot: -1, boomAt: 0 };
     if (!MIRROR) Mirror.fwd("tank.barrel", [x]); this.start(); },
   // a tank shoots the barrel (a straight round, as in battle)
-  fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x, ty = this.GY - this.BH * .5;
+  fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x, ty = this.GY + this.BDY - this.BH * .5;
     t.recoil = now; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
     this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / 4.5, hit: true, kind: "hit", straight: 1, barrel: 1 });
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });
     for (let i = 0; i < 6; i++) this.fx.push({ k: "smoke", x: m[0], y: m[1], vx: dir * rand(30, 120), vy: rand(-60, -10), r: rand(20, 40), at: now, life: rand(700, 1200) }); },
   // it blows up: a fireball (its explosion art if made), burning oil flying, and the loot (double a scrap pile's) for the tank that shot it
-  barrelBoom(s, now) { const b = this.barrel; if (!b || b.boomAt) return; b.boomAt = now; const x = b.x, y = this.GY - this.BH * .5;
+  barrelBoom(s, now) { const b = this.barrel; if (!b || b.boomAt) return; b.boomAt = now; const x = b.x, y = this.GY + this.BDY - this.BH * .5;
     this.boom(x, y, this.sp("oil_barrel_boom") ? .9 : 2.6, now);
     for (let i = 0; i < 22; i++) this.fx.push({ k: "flame", x: x + rand(-40, 40), y: y + rand(-30, 30), vx: rand(-420, 420), vy: rand(-620, -160), r: rand(26, 54), at: now, life: rand(700, 1300) });
     try { const ctx = Sound.init(), c = ctx && ctx.currentTime; if (c != null) { Sound.burst(c, 1.6, .3, "lowpass", 1600, 70); Sound.tone(c, 1.1, .22, 110, 34); } } catch (e) {}
     const t = this.slots[s]; if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) + 200 : 1400;
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
-  drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY;
+  drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
     if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const f = Math.min((B.frames || 1) - 1, Math.floor((now - b.boomAt) / (B.ms || 90))), iw = B.img.naturalWidth / (B.frames || 1), ih = B.img.naturalHeight, h = BH * 6, w = h * iw / ih;          // (the barrel is a sixth of the frame tall: the same size as it was standing)
       g.drawImage(B.img, f * iw, 0, iw, ih, x - w / 2, GY + 30 - h, w, h); return; }
     const a = Math.min(1, (now - b.at) / 500);                                                       // (it fades in)
@@ -10339,7 +10339,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a52e56c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "68609f3", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
