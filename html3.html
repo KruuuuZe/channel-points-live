@@ -1555,35 +1555,24 @@ const War = {
     this.el.innerHTML = '<div class="bx"></div><div class="tt"><b></b></div><div class="row">' + grp("DAYS") + '<div class="sep">:</div>' + grp("HOURS") + '<div class="sep">:</div>' + grp("MINS") + '<div class="sep">:</div>' + grp("SECS") + '</div>';
     this.cards = [...this.el.querySelectorAll(".fc")].map(c => ({ c, v: null, u: c.querySelector(".u span"), l: c.querySelector(".l span"), fu: c.querySelector(".fu"), fl: c.querySelector(".fl") }));
     this.apply(); setInterval(() => this.tick(), 250); },
-  // ---- hiding it: cracks spread across it like glass from a point, then it breaks apart piece by piece and the
-  // pieces fall away (no sound). The pieces are copies of the box, each cut to its own shard's shape
-  shatter() { this.unshatter(); const W = this.W, H = this.H, R = (a, b) => a + Math.random() * (b - a), px = R(W * .3, W * .7), py = R(H * .3, H * .7);
-    const n = 11, ang = Array.from({ length: n }, (v, i) => (i + R(-.3, .3)) / n * Math.PI * 2).sort((a, b) => a - b), rings = [R(60, 90), R(170, 230), R(330, 420), 1400];
-    const pt = (a, r, j) => r > 1000 ? [px + Math.cos(a) * r, py + Math.sin(a) * r] : [px + Math.cos(a) * r * (1 + j), py + Math.sin(a) * r * (1 + j)];
-    const jit = ang.map(() => rings.map(() => R(-.12, .12)));          // (each crack line a little crooked)
-    const P = (i, k) => k < 0 ? [px, py] : pt(ang[i % n], rings[k], jit[i % n][k]);
-    // the cracks: rays out from the point, and the rings joining them
-    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "crk"); svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    const line = (pts, d) => { const p = document.createElementNS(NS, "polyline"); p.setAttribute("points", pts.map(q => q.join(",")).join(" ")); p.setAttribute("fill", "none");
-      p.setAttribute("stroke", "#f4f4ff"); p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-linejoin", "round"); p.style.filter = "drop-shadow(0 0 2px #000) drop-shadow(0 0 6px #ffffffaa)";
-      svg.append(p); const L = pts.reduce((t, q, i) => i ? t + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0, 0); p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
-      p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 260, delay: d, easing: "ease-out", fill: "forwards" }); };
-    // (no crack lines are drawn: it just breaks into its pieces)
-    // then it breaks: the box is swapped for its shards, which drop away one after another (nearest the point first)
-    this.shT = setTimeout(() => { if (this.st.on) return; const S = this.st, sc = S.w / W, box = this.el.parentNode, html = [...this.el.children].filter(c => c !== svg).map(c => c.outerHTML).join("");
-      this.el.style.transition = "none"; this.el.classList.remove("on"); svg.remove(); void this.el.offsetWidth; this.el.style.transition = "";
-      const wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;transform-origin:0 0;z-index:7;pointer-events:none;transform:translate(" + S.x + "px," + S.y + "px) scale(" + sc + ")"; box.append(wrap); this.shards = wrap;
-      const fall = (1440 - S.y) / sc + H;
-      for (let k = -1; k < 3; k++) for (let i = 0; i < n; i++) { const poly = k < 0 ? [P(i, -1), P(i, 0), P(i + 1, 0)] : [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)];
-        const cx = poly.reduce((t, q) => t + q[0], 0) / poly.length, cy = poly.reduce((t, q) => t + q[1], 0) / poly.length;
-        if (cx < -150 || cx > W + 150 || cy < -150 || cy > H + 150) continue;          // (wholly outside the box: nothing to show)
-        const d = document.createElement("div"); d.className = "warcd warcd-sh on"; d.innerHTML = html; d.style.clipPath = "polygon(" + poly.map(q => q[0].toFixed(1) + "px " + q[1].toFixed(1) + "px").join(",") + ")";
-        d.style.transformOrigin = cx + "px " + cy + "px"; wrap.append(d);
-        const delay = Math.max(0, W - cx) * 1.4 + R(0, 160),          // (they go from the right to the left)
-          dx = (cx - px) * R(.15, .4) + R(-60, 60), rot = R(-70, 70);
-        d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
-          { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1800), delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); }
-      this.shT = setTimeout(() => this.unshatter(), 3800); }, 0); },
+  // ---- hiding it: it breaks into glass-like pieces (no sound), all about the same size, which drop away one after
+  // another from the right side to the left. The pieces are copies of the box, each cut to its own shard's shape
+  shatter() { this.unshatter(); const W = this.W, H = this.H, R = (a, b) => a + Math.random() * (b - a), C = 9, Rw = 3, cw = W / C, rh = H / Rw;
+    // a grid of points (the inner ones nudged about), each cell cut corner to corner into two triangles
+    const G = []; for (let r = 0; r <= Rw; r++) { G[r] = []; for (let c = 0; c <= C; c++) G[r][c] = [c * cw + (c > 0 && c < C ? R(-.32, .32) * cw : 0), r * rh + (r > 0 && r < Rw ? R(-.3, .3) * rh : 0)]; }
+    const polys = []; for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) { const a = G[r][c], b = G[r][c + 1], d = G[r + 1][c + 1], e = G[r + 1][c];
+      if (Math.random() < .5) polys.push([a, b, d], [a, d, e]); else polys.push([a, b, e], [b, d, e]); }
+    const S = this.st, sc = S.w / W, box = this.el.parentNode, html = [...this.el.children].map(c => c.outerHTML).join("");
+    this.el.style.transition = "none"; this.el.classList.remove("on"); void this.el.offsetWidth; this.el.style.transition = "";
+    const wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;transform-origin:0 0;z-index:7;pointer-events:none;transform:translate(" + S.x + "px," + S.y + "px) scale(" + sc + ")"; box.append(wrap); this.shards = wrap;
+    const fall = (1440 - S.y) / sc + H;
+    polys.forEach(poly => { const cx = poly.reduce((t, q) => t + q[0], 0) / 3, cy = poly.reduce((t, q) => t + q[1], 0) / 3;
+      const d = document.createElement("div"); d.className = "warcd warcd-sh on"; d.innerHTML = html; d.style.clipPath = "polygon(" + poly.map(q => q[0].toFixed(1) + "px " + q[1].toFixed(1) + "px").join(",") + ")";
+      d.style.transformOrigin = cx + "px " + cy + "px"; wrap.append(d);
+      const delay = (W - cx) * 1.5 + R(0, 140), dx = R(-80, 80), rot = R(-70, 70);          // (the right side goes first, then on across to the left)
+      d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
+        { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1700), delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
+    this.shT = setTimeout(() => this.unshatter(), W * 1.5 + 2200); },
   unshatter() { clearTimeout(this.shT); if (this.crk) { this.crk.remove(); this.crk = null; } if (this.shards) { this.shards.remove(); this.shards = null; } },
   card() { return '<div class="fc"><div class="u"><span></span></div><div class="l"><span></span></div><div class="fu"><span></span></div><div class="fl"><span></span></div></div>'; },
   // a new state from the app (save: keep it, so it comes back if OBS reloads)
@@ -10343,7 +10332,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "06b7fda", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "6c87eab", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
