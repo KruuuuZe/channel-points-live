@@ -1573,7 +1573,7 @@ const War = {
     const grp = lb => '<div class="grp"><div class="cs">' + this.card() + this.card() + '</div><div class="lb">' + lb + '</div></div>';
     this.el.innerHTML = '<div class="bx"></div><div class="tt"><b></b></div><div class="row">' + grp("DAYS") + '<div class="sep">:</div>' + grp("HOURS") + '<div class="sep">:</div>' + grp("MINS") + '<div class="sep">:</div>' + grp("SECS") + '</div>';
     this.cards = [...this.el.querySelectorAll(".fc")].map(c => ({ c, v: null, u: c.querySelector(".u span"), l: c.querySelector(".l span"), fu: c.querySelector(".fu"), fl: c.querySelector(".fl") }));
-    this.apply(); setInterval(() => this.tick(), 250); },
+    this.apply(); setInterval(() => this.tick(), 250); setInterval(() => { try { this.autoTick(); } catch (e) {} }, 5000); },
   // ---- hiding it: it breaks into glass-like pieces (no sound), all about the same size, which drop away one after
   // another from the right side to the left. The pieces are copies of the box, each cut to its own shard's shape
   shatter() { this.unshatter(); const W = this.W, H = this.H, R = (a, b) => a + Math.random() * (b - a), C = 9, Rw = 3, cw = W / C, rh = H / Rw;
@@ -1597,6 +1597,11 @@ const War = {
   // a new state from the app (save: keep it, so it comes back if OBS reloads)
   set(st, save) { if (!st) return; Object.assign(this.st, st); if (!MIRROR && save !== false) try { localStorage.setItem(this.KEY, JSON.stringify(this.st)); } catch (e) {} this.apply(); },
   rect() { const S = this.st; return { l: S.x, t: S.y, w: S.w, h: S.w * this.H / this.W }; },
+  // ⏰ Auto show (st.auto, set in the app): at 15 and 45 minutes past every hour (the PC's clock) it shows by itself for
+  // 30 seconds, then breaks away as usual. Not while it's already showing; not kept as switched on
+  autoTick() { if (MIRROR || !this.st.auto) return; const d = new Date(), m = d.getMinutes(), key = d.toDateString() + " " + d.getHours() + ":" + m;
+    if ((m === 15 || m === 45) && this.autoKey !== key) { this.autoKey = key; if (this.st.on) return; this.autoShow(); Mirror.fwd("war.auto", []); } },
+  autoShow() { this.set({ on: true }, false); clearTimeout(this.autoT); this.autoT = setTimeout(() => { if (this.st.on) this.set({ on: false }, false); }, 30000); },
   apply() { if (!this.el) return; const S = this.st;
     if (this.wasOn && !S.on && this.el.classList.contains("on")) { this.wasOn = false; this.shatter(); return; }          // hidden: it cracks like glass and falls apart
     if (S.on) this.unshatter(); this.wasOn = !!S.on; this.el.classList.toggle("on", !!S.on);
@@ -10338,7 +10343,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y) => Flak.show(name, color, i, n, x, y), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -10522,7 +10527,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a927529", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "433d272", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
