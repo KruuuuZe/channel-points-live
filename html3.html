@@ -8195,8 +8195,10 @@ const Tanks = {
     if (this.battle()) { if (!this.barrel) this.barrelNext = 0; return; }
     if (this.barrel) return; if (!this.barrelNext) this.barrelNext = now + rand(60000, 600000);
     if (now >= this.barrelNext) this.spawnBarrel(); },
-  spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : Math.round(rand(700, 1860)); this.barrel = { x, at: performance.now(), shot: -1, boomAt: 0 };
+  spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : Math.round(rand(700, 1860)); this.barrel = { x, at: performance.now(), wait: performance.now() + rand(3000, 10000), shot: -1, boomAt: 0 };          // (wait: a tank already out goes for it 3 to 10 s after it appears)
     if (!MIRROR) Mirror.fwd("tank.barrel", [x]); this.start(); },
+  // a parked tank drives out to its fighting place to shoot the barrel (and parks again after)
+  unpark(s) { const t = this.slots[s]; if (!t) return; t.park = false; t.parkAt = 0; t.barrelOut = true; },
   // a tank shoots the barrel (a straight round, as in battle)
   fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x, ty = this.GY + this.BDY - this.BH * .5;
     t.recoil = now; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
@@ -8208,7 +8210,8 @@ const Tanks = {
     this.boom(x, y, this.sp("oil_barrel_boom") ? .9 : 2.6, now);
     for (let i = 0; i < 22; i++) this.fx.push({ k: "flame", x: x + rand(-40, 40), y: y + rand(-30, 30), vx: rand(-420, 420), vy: rand(-620, -160), r: rand(26, 54), at: now, life: rand(700, 1300) });
     // (silent: no sound for the barrel)
-    const t = this.slots[s]; if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
+    const t = this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
+    if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) + 200 : 1400;
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
@@ -8434,12 +8437,16 @@ const Tanks = {
     // OBS: a side that's free goes to the next one waiting for it
     if (!MIRROR) [0, 1].forEach(s => { if (!this.slots[s] && this.q[s].length) { const n = this.q[s].shift(); this.cmd(s + 1, n.login, n.name, n.color); } });
     // OBS: 🛢 a barrel out and not yet shot: the first tank out and in place shoots it (once it's been there a moment)
-    if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now - this.barrel.at > 1500) { const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
-      const t = this.slots.filter(x => x && !x.dead && !x.leaving && !x.arrive && inPlace(x) && now - x.born > 1500 && !this.shells.some(sh => sh.s === x.s)).sort((a, b) => a.born - b.born)[0];
-      if (t) { this.fireBarrel(t.s); Mirror.fwd("tank.fireb", [t.s]); t.nextShot = Math.max(t.nextShot, now + 2400); } }
+    //   (the tank that's been out longest; a parked one drives out to its fighting place first, shoots, then parks again.
+    //   A tank that joins meanwhile waits: the battle only starts once the barrel's been dealt with)
+    if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now >= this.barrel.wait) { const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
+      const t = this.slots.filter(x => x && !x.dead && !x.leaving && !x.arrive).sort((a, b) => a.born - b.born)[0];
+      if (t && t.park) { this.unpark(t.s); Mirror.fwd("tank.unpark", [t.s]); }
+      else if (t && inPlace(t) && !this.shells.some(sh => sh.s === t.s)) { this.fireBarrel(t.s); Mirror.fwd("tank.fireb", [t.s]); t.nextShot = Math.max(t.nextShot, now + 2400); } }
     // OBS: they take turns firing while both are out and in place
     if (!MIRROR) this.slots.forEach(t => { const e = t && this.slots[1 - t.s]; if (!t || !e || t.dead || e.dead || t.leaving || e.leaving) return;
       const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40; if (!inPlace(t) || !inPlace(e)) { t.nextShot = Math.max(t.nextShot, now + 1200); return; }
+      if (this.barrel && !this.barrel.boomAt) { t.nextShot = Math.max(t.nextShot, now + 1500); return; }          // (an oil barrel out: it's shot first)
       if (now >= t.nextShot && !this.shells.some(sh => sh.s === t.s)) { t.nextShot = now + rand(2400, 3600); t.last = e.last = now; const a = this.decide(t, e); this.fire(...a); Mirror.fwd("tank.fire", a); } });
     for (let i = this.shells.length - 1; i >= 0; i--) { const sh = this.shells[i], k = (now - sh.at) / sh.dur;
       if (sh.ric && !MIRROR) {                                 // a bounced shell on its way up: does its path since the last frame pass through the plane?
@@ -10148,7 +10155,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.fireb": s => Tanks.fireBarrel(s), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.fireb": s => Tanks.fireBarrel(s), "tank.unpark": s => Tanks.unpark(s), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y) => Flak.show(name, color, i, n, x, y), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -10332,7 +10339,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f81dc59", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a62fb71", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
