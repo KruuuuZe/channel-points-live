@@ -279,6 +279,29 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 @keyframes edge{0%{opacity:0}12%{opacity:1}35%{opacity:1}100%{opacity:0}}
 
 /* ---------- !scroop: a Foxhole scrap pile appears bottom-left; the first to type !scroop claims it ---------- */
+/* ⏳ War countdown box (colours from the KruuuuZe logo: starry black, lime-to-green K, purple lightning, green ring) */
+#warcd{position:absolute;left:0;top:0;width:1000px;height:360px;transform-origin:0 0;z-index:7;pointer-events:none;opacity:0;transition:opacity .5s}
+#warcd.on{opacity:1}
+#warcd .bx{position:absolute;inset:0;border-radius:40px;border:9px solid #1fd15e;box-shadow:0 0 34px #1fd15e99,0 14px 40px #000c,inset 0 0 70px #7c3aed55;overflow:hidden;
+  background:radial-gradient(circle,#fff9 1.2px,transparent 2px) 0 0/34px 34px,radial-gradient(circle,#c4b5fd88 1px,transparent 1.8px) 17px 11px/46px 46px,radial-gradient(ellipse at 30% 20%,#1d0f3a,#05030c 72%)}
+#warcd .tt{position:absolute;left:0;right:0;top:38px;display:flex;align-items:center;justify-content:center;gap:16px;font:900 50px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+#warcd .tt b{background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+#warcd .tt svg{width:42px;height:56px;filter:drop-shadow(0 0 10px #a855f7)}
+#warcd .row{position:absolute;left:0;right:0;top:122px;display:flex;justify-content:center;align-items:flex-start;gap:14px}
+#warcd .grp{display:flex;flex-direction:column;align-items:center;gap:12px}
+#warcd .grp .cs{display:flex;gap:8px}
+#warcd .lb{font:800 26px/1 "Segoe UI",Arial,sans-serif;letter-spacing:.22em;color:#c084fc;text-shadow:0 0 10px #7c3aed}
+#warcd .sep{font:900 84px/130px "Segoe UI",Arial,sans-serif;color:#a6e22e;text-shadow:0 0 12px #65a30d;width:26px;text-align:center}
+#warcd .fc{position:relative;width:92px;height:130px;perspective:420px;font:900 104px/130px "Segoe UI",Arial,sans-serif;color:#b6f23c;text-align:center}
+#warcd .fc>div{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden}
+#warcd .fc .u,#warcd .fc .fu{top:0;border-radius:12px 12px 0 0;background:linear-gradient(#45198a,#2c1060)}
+#warcd .fc .l,#warcd .fc .fl{top:50%;border-radius:0 0 12px 12px;background:linear-gradient(#24104f,#170a36)}
+#warcd .fc .fu{transform-origin:50% 100%;z-index:2} #warcd .fc .fl{transform-origin:50% 0;z-index:2;transform:rotateX(90deg)}
+#warcd .fc span{position:absolute;left:0;width:100%;height:130px;text-shadow:0 0 14px #84cc1680}
+#warcd .fc .l span,#warcd .fc .fl span{top:-65px}
+#warcd .fc::after{content:"";position:absolute;left:0;right:0;top:63px;height:4px;background:#05030c;z-index:3;box-shadow:0 1px 0 #ffffff14}
+#warcd .fc::before{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:0 6px 14px #000a,inset 0 0 0 2px #7c3aed55;z-index:4;pointer-events:none}
+#warcd.done .tt b{animation:wcDone 1s infinite} @keyframes wcDone{50%{filter:drop-shadow(0 0 18px #c6f432) brightness(1.4)}}
 #scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
 #scrap .heap{position:absolute;bottom:0;width:190px;height:118px;transform-origin:50% 100%;transform:translateY(160px) scaleY(.4);opacity:0;
   transition:transform .9s cubic-bezier(.3,1.4,.4,1),opacity .5s}
@@ -528,6 +551,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 <div id="stage">
   <div id="chatbox" class="off"><div class="lines"></div><div class="bar">⠿ drag to move</div><div class="x" title="Hide the chat">×</div><div class="grip" title="Drag to resize"></div></div>
   <div id="scrap"><div id="scrapboard"></div></div>
+  <div id="warcd"></div>
   <div id="wanted"></div>
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
@@ -1510,6 +1534,45 @@ const Mountain = {
 };
 Mountain.init();
 setInterval(() => { try { Plane.autoTick(); } catch (e) {} }, 10000);          // ⏰ the plane appears by itself at :10 and :40
+/* ================= ⏳ War countdown =================
+   A box counting down to the start of the next Foxhole war ("COUNTDOWN UNTIL WAR 143"), with old-school mechanical
+   flip numbers (days, hours, minutes, seconds), in the KruuuuZe logo's colours. Switched on and off from the app
+   (⏳ War countdown, under the touchpad), and moved (long-press and drag) and resized (drag its bottom-right corner)
+   on the touchpad. Its state: { on, x, y, w (its width: it keeps its shape), n (the war's number), t (the start time) } */
+const War = {
+  KEY: "kzWarCd", W: 1000, H: 360,
+  st: { on: false, x: 780, y: 60, w: 1000, n: 143, t: Date.UTC(2026, 11, 7, 18, 0, 0) },          // (1 p.m. Eastern on 7 December 2026)
+  init() { this.el = $("#warcd"); let s0 = null;
+    if (MIRROR) { try { s0 = window.parent && window.parent.warStGet && window.parent.warStGet(); } catch (e) {} }        // (the touchpad copy: the app's)
+    else { try { s0 = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) {} }
+    if (s0) Object.assign(this.st, s0);
+    const bolt = '<svg viewBox="0 0 30 40"><path d="M19 0 L4 22 L13 22 L8 40 L26 15 L16 15 L22 0 Z" fill="#9333ea" stroke="#c084fc" stroke-width="1.5"/></svg>';
+    const grp = lb => '<div class="grp"><div class="cs">' + this.card() + this.card() + '</div><div class="lb">' + lb + '</div></div>';
+    this.el.innerHTML = '<div class="bx"></div><div class="tt">' + bolt + '<b></b>' + bolt + '</div><div class="row">' + grp("DAYS") + '<div class="sep">:</div>' + grp("HOURS") + '<div class="sep">:</div>' + grp("MINS") + '<div class="sep">:</div>' + grp("SECS") + '</div>';
+    this.cards = [...this.el.querySelectorAll(".fc")].map(c => ({ c, v: null, u: c.querySelector(".u span"), l: c.querySelector(".l span"), fu: c.querySelector(".fu"), fl: c.querySelector(".fl") }));
+    this.apply(); setInterval(() => this.tick(), 250); },
+  card() { return '<div class="fc"><div class="u"><span></span></div><div class="l"><span></span></div><div class="fu"><span></span></div><div class="fl"><span></span></div></div>'; },
+  // a new state from the app (save: keep it, so it comes back if OBS reloads)
+  set(st, save) { if (!st) return; Object.assign(this.st, st); if (!MIRROR && save !== false) try { localStorage.setItem(this.KEY, JSON.stringify(this.st)); } catch (e) {} this.apply(); },
+  rect() { const S = this.st; return { l: S.x, t: S.y, w: S.w, h: S.w * this.H / this.W }; },
+  apply() { if (!this.el) return; const S = this.st; this.el.classList.toggle("on", !!S.on);
+    this.el.style.transform = "translate(" + S.x + "px," + S.y + "px) scale(" + S.w / this.W + ")"; this.tick(true); },
+  tick(now) { const S = this.st; if (!this.el || (!S.on && !now)) return;
+    const left = Math.max(0, Math.ceil((S.t - Date.now()) / 1000)), d = Math.min(99, Math.floor(left / 86400)), h = Math.floor(left / 3600) % 24, m = Math.floor(left / 60) % 60, sec = left % 60;
+    const done = left <= 0; this.el.classList.toggle("done", done);
+    const tt = this.el.querySelector(".tt b"), txt = done ? "WAR " + S.n + " HAS BEGUN!" : "COUNTDOWN UNTIL WAR " + S.n; if (tt.textContent !== txt) tt.textContent = txt;
+    const digits = [d, h, m, sec].map(v => String(v).padStart(2, "0")).join("");
+    this.cards.forEach((k, i) => this.flip(k, digits[i], now || !S.on)); },
+  // one card turning over to its new number: the top half of the old number folds down over the new one
+  flip(k, v, instant) { if (k.v === v) return; const old = k.v == null ? v : k.v; k.v = v;
+    if (instant || old === v) { k.u.textContent = k.l.textContent = v; k.fu.style.display = k.fl.style.display = "none"; return; }
+    k.u.textContent = v; k.l.textContent = old; k.fu.firstChild.textContent = old; k.fl.firstChild.textContent = v; k.fu.style.display = k.fl.style.display = "";
+    k.fu.getAnimations().forEach(a => a.cancel()); k.fl.getAnimations().forEach(a => a.cancel());
+    k.fu.animate([{ transform: "rotateX(0deg)", filter: "brightness(1)" }, { transform: "rotateX(-90deg)", filter: "brightness(.55)" }], { duration: 230, easing: "ease-in", fill: "forwards" });
+    k.fl.animate([{ transform: "rotateX(90deg)", filter: "brightness(1.5)" }, { transform: "rotateX(0deg)", filter: "brightness(1)" }], { duration: 230, delay: 230, easing: "ease-out", fill: "forwards" })
+      .onfinish = () => { if (k.v === v) { k.l.textContent = v; k.fu.style.display = k.fl.style.display = "none"; } }; }
+};
+War.init(); window.War = War;
 /* ================= 👀 our own watch streaks =================
    Counted for everyone with chat open while you're live (Twitch tells the overlay who comes and goes, read
    anonymously), and anyone who chats: one watched stream each, once per stream. Missing streams is fine: a streak is
@@ -7391,6 +7454,7 @@ window.onRemote = c => {
   else if (c.cmd === "draw") Draw.msg(c);
   else if (c.cmd === "zoom") Zoom.msg(c);                                       // 🔲 Zoom Square, from the touchpad                                       // ✏️ drawing on the stream with your finger, from the touchpad
   else if (c.cmd === "lli") LiveLook.set(c.st);
+  else if (c.cmd === "warcd") War.set(c.st, !c.moving);          // ⏳ the war countdown: on/off, where, how big, which war and when
   else if (c.cmd === "svidVol") SharedVid.setVol(c.vol);
   else if (c.cmd === "svid") SharedVid.set(c.st);                              // 🔗 a shared link's video, from the app                                // 📺 live look-in, from the app                  // from the Camera page (or a tap on the bag on the touchpad)
   else if (c.cmd === "effect" && c.name === "plane") toast(Plane.toggle() ? "✈️ Plane is on: touch the touchpad" : "✈️ Plane is away", false, 2500);
@@ -10185,7 +10249,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2aa076e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "17c8217", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
