@@ -8212,7 +8212,7 @@ const Tanks = {
     for (let i = 0; i < 14; i++) this.fx.push({ k: "flame", x: x + rand(-25, 25), y: y + rand(-20, 20), vx: rand(-210, 210), vy: rand(-320, -90), r: rand(14, 28), at: now, life: rand(600, 1100) });          // (half size)
     // (silent: no sound for the barrel)
     const t = this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
-    if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
+    if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, this.cx(t), this.GY - this.H - 250, 2);          // (the loot shows over the tank, above its name)
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 450 : 1400;          // (it plays, then its last frame fades out)
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
@@ -10344,7 +10344,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "7391969", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "36eadf6", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
