@@ -370,10 +370,12 @@ function fitTitle(node) {
 }
 addEventListener("resize", () => document.querySelectorAll(".title").forEach(fitTitle));
 let toastT;
-function toast(msg, err = false, ms = 5000) {
-  const t = $("#toast"); t.textContent = msg; t.classList.toggle("err", err); t.classList.add("show");
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), ms);
-}
+// notes (connected, errors…) aren't shown on stream any more: they go to the app, which lists them in its
+// OVERLAYS IN OBS box (kept until the app hears from this page, if it isn't linked yet)
+function toast(msg, err = false) { if (/[?&]mirror\b/.test(location.search)) return;
+  (window.kzNoteQ = window.kzNoteQ || []).push({ cmd: "obsNote", msg: String(msg), err: !!err, at: Date.now() }); if (window.kzNoteQ.length > 30) window.kzNoteQ.shift(); noteFlush(); }
+function noteFlush() { const q = window.kzNoteQ || []; if (!q.length) return; if (!window.remoteSend) { clearTimeout(toastT); toastT = setTimeout(noteFlush, 2000); return; }
+  while (q.length) { try { window.remoteSend(q.shift()); } catch (e) { break; } } }
 const show = s => $(s).classList.add("show");
 const hide = s => $(s).classList.remove("show");
 
@@ -1056,7 +1058,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "139c83c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "fc7ba78", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
