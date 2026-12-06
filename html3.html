@@ -304,6 +304,22 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .warcd.done .tt b{animation:wcDone 1s infinite} @keyframes wcDone{50%{filter:drop-shadow(0 0 18px #c6f432) brightness(1.4)}}
 .warcd-sh{position:absolute;left:0;top:0;width:1000px;height:360px;pointer-events:none;will-change:transform,opacity}
 #warcd .crk{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;clip-path:inset(0 round 40px);z-index:9;pointer-events:none}          /* (the cracks stay inside the box) */
+/* 🛒 the salvage store (!store): a banner along the very top that scrolls through everything once, in the
+   countdown box's look (starry black, glowing green edges, lime and purple) */
+#storebox{position:absolute;left:0;top:0;width:2560px;height:120px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-130px);transition:opacity .4s,transform .45s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+#storebox.on{opacity:1;transform:none}
+#storebox.on ~ #salvbar,body.storeon #salvbar{top:140px}          /* (bubbles along the top move down under the store banner while it shows) */
+#storebox .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
+#storebox .tk{position:absolute;left:0;top:0;height:112px;display:flex;align-items:center;gap:60px;white-space:nowrap;will-change:transform}
+#storebox .it{display:flex;align-items:center;gap:18px}
+#storebox .no{font:900 54px/1 "Segoe UI",Arial,sans-serif;color:#b6f23c;text-shadow:0 0 12px #65a30d}
+#storebox .ic{width:84px;height:84px;display:flex;align-items:center;justify-content:center;font-size:62px;filter:drop-shadow(0 0 10px #a855f7aa)} #storebox .ic img{width:100%;height:100%;object-fit:contain}
+#storebox .nm{font:900 50px/1 "Segoe UI",Arial,sans-serif;color:#eef7d8;text-shadow:0 3px 0 #000}
+#storebox .co{font:900 46px/1 "Segoe UI",Arial,sans-serif;color:#c084fc;text-shadow:0 0 10px #7c3aed}
+#storebox .hd{font:900 54px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+#storebox .how{font:800 46px/1 "Segoe UI",Arial,sans-serif;color:#c084fc} #storebox .how b{color:#b6f23c}
+#storebox .dot{width:14px;height:14px;border-radius:50%;background:#1fd15e;box-shadow:0 0 12px #1fd15e}
+.sfx-hit{position:absolute;pointer-events:none;transform:translate(-50%,-70%);z-index:9}
 #scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
 #scrap .heap{position:absolute;bottom:0;width:190px;height:118px;transform-origin:50% 100%;transform:translateY(160px) scaleY(.4);opacity:0;
   transition:transform .9s cubic-bezier(.3,1.4,.4,1),opacity .5s}
@@ -458,7 +474,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 #salvboard{position:absolute;left:40px;top:40px;padding:12px 20px 14px;border-radius:16px;background:#0d0b17d9;border:2px solid #8b6b3d;font-size:25px;font-weight:800;color:#f5f2ff;min-width:380px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:11;columns:1}
 #salvboard.on{opacity:1} #salvboard h4{margin:0 0 8px;font-size:22px;letter-spacing:.14em;color:#e2b26b}
 #salvboard .r{display:flex;justify-content:space-between;gap:22px;line-height:1.3} #salvboard .r b{color:var(--uc);text-shadow:0 0 10px var(--uc);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #salvboard .r span{color:#e2b26b} #salvboard .none{color:#7d7699}
-#salvbar{position:absolute;left:0;right:0;top:24px;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:0 60px;pointer-events:none;z-index:11}
+#salvbar{position:absolute;left:0;right:0;top:24px;transition:top .4s;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:0 60px;pointer-events:none;z-index:11}
 #salvbar .sb{display:flex;align-items:center;gap:12px;padding:10px 22px;border-radius:999px;background:#0d0b17e6;border:3px solid var(--uc);box-shadow:0 0 18px var(--uc);font:900 30px/1 "Segoe UI",sans-serif;color:#f5f2ff;white-space:nowrap}
 #salvbar .sb b{color:var(--uc);text-shadow:0 0 10px var(--uc)} #salvbar .sb svg{width:40px;height:40px} #salvbar .sb small{font-size:22px;color:#cfc59a;font-weight:800}
 #flakloot{position:absolute;inset:0;pointer-events:none;z-index:10} #flakloot .loot .who{margin-right:6px}
@@ -554,6 +570,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
   <div id="chatbox" class="off"><div class="lines"></div><div class="bar">⠿ drag to move</div><div class="x" title="Hide the chat">×</div><div class="grip" title="Drag to resize"></div></div>
   <div id="scrap"><div id="scrapboard"></div></div>
   <div id="warcd" class="warcd"></div>
+  <div id="storebox" class="warcd"></div>
   <div id="wanted"></div>
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
@@ -692,6 +709,8 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
   <button class="b-lurk" data-t="lurk">!lurk</button><button class="snd" data-snd="lurk" title="Add a sound for this alert">🔊+</button>
   <select id="tStars" aria-label="Wanted level"><option value="">Wanted stars…</option><option value="0">!staroff</option><option value="1">!star1</option><option value="2">!star2</option><option value="3">!star3</option><option value="4">!star4</option><option value="5">!star5</option><option value="6">!star6</option></select>
   <select id="tTeam" aria-label="Stream Avatars team"><option value="green">Green team</option><option value="blue">Blue team</option><option value="">No team</option></select>
+  <select id="tKfx" aria-label="Kill effect for the test tanks"><option value="">Kill: normal</option><option value="banana">Kill: 🍌 Banana</option><option value="mango">Kill: 🥭 Mango</option><option value="zap">Kill: ⚡ Lightning</option><option value="slime">Kill: 🟢 Slime</option></select>
+  <select id="tSfx" aria-label="Scroop hit effect for the test"><option value="">Scroop: normal</option><option value="fire">Scroop: 🔥 Fire</option><option value="zap">Scroop: ⚡ Lightning</option></select><button class="b-scrap" data-t="store">🛒 !store</button>
   <select id="tUni" aria-label="Uniform for the !scroop test"><option value="0">Uniform 0 (standard)</option><option value="1">Uniform 1</option></select>
   <select id="tSide" aria-label="Which pile for the !scroop test"><option value="right">Right pile</option><option value="left">Left pile</option></select>
   <button class="b-scrap" data-t="scroop">!scroop</button><button class="snd" data-snd="scroop" title="Add a sound for this alert">🔊+</button>
@@ -2811,6 +2830,7 @@ const Scrap = {
     const go = () => { const team = this.picked[k] || this.teams[k] || "";
       const job = { name, k, team, color: this.TEAMCOL[team] || color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length], twitch: color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length] };
       if (test && opts) job.uni = opts.uni === 1 && (team === "green" || team === "blue") && this.uniArt(team) ? 1 : 0;      // (a test never unlocks a uniform)
+      if (test && opts) job.sfx = opts.sfx || "";          // (the test bar's 🔥/⚡ scroop pick)
       this.run(p, job); };
     if (test) return go();
     // Stream Avatars reports this viewer's nametag when they type !scroop; give it up to 3 s to arrive
@@ -2855,6 +2875,7 @@ const Scrap = {
     if (job.uni == null && !MIRROR) { const k = String(job.k || "").toLowerCase(), U = this.uniforms(), me = U[k] || {}, team = job.team === "green" || job.team === "blue" ? job.team : "";
       if (team && !me.u1 && Math.random() < this.UNI_CHANCE) { job.award = 1; U[k] = Object.assign(me, { u1: 1, eq: 1 }); this.saveUni(U); }
       job.uni = team && me.eq === 1 && !job.award && this.uniArt(team) ? 1 : 0; }
+    if (job.sfx == null && !MIRROR) job.sfx = Store.scroopFx(job.k);          // 🛒 Fire / Lightning Scroop, if they bought it
     Mirror.began2("Scrap.run", [this.piles.indexOf(p), p.x, job], () => p.state === "claimed");
     Sound.init(); MySounds.play("scroop");
     // the soldier stands just left of the pile, facing it (toward the right edge). A pile on the left side of the
@@ -2891,6 +2912,7 @@ const Scrap = {
       for (let j = 0; j < (last ? 10 : 16); j++) P.push({ type: "spark", x: hitX, y: hitY, vx: rand(-4, 6), vy: rand(-9, -2), life: 0, max: rand(250, 520),
         c: [[255, 214, 120], [255, 170, 80], [255, 245, 220]][j % 3], s: rand(1.8, 3), drag: .965, g: .3, trail: true });
       if (M) P.slice(-(last ? 10 : 16)).forEach(q => { q.vx = -q.vx; });          // (mirrored: the sparks fly the other way)
+      if (job.sfx) Store.hit(job.sfx, hitX, hitY);
       if (last) this.breakApart(p, job);
       kick();
     }, 500 + i * SW + SW * .6);
@@ -2935,6 +2957,63 @@ const Scrap = {
 };
 const SCRAP_LOOT = [...LOOT, GOLD_BANANA, GOLD_MANGO];
 Scrap.start();
+
+/* ================= 🛒 the salvage store =================
+   !store shows what's for sale (numbered, with an icon and a price) for 15 seconds; !buy 1 (etc.) buys it with salvage
+   (the same salvage !repair spends: All Time). Things bought are kept for good. Buying something you already own
+   switches it back on (free). Tank kill effects: one is used at a time (the last bought or picked); scroop hits the same.
+   - kill effects: when your tank lands the shot that destroys the other tank, that tank goes out your way
+   - scroop upgrades: each hammer hit on a scrap pile flashes fire or lightning */
+const Store = {
+  KEY: "kzStore", SHOW: 15000,
+  ITEMS: [
+    { id: "banana", kind: "kill", name: "Banana Burst", what: "your kill turns their tank into exploding bananas", cost: 3000, icon: "icon_banana", emo: "🍌" },
+    { id: "mango", kind: "kill", name: "Mango Blast", what: "your kill bursts their tank into flying mangoes", cost: 3000, icon: "icon_mango", emo: "🥭" },
+    { id: "zap", kind: "kill", name: "Lightning Strike", what: "your kill shot is lightning: their tank fries to dust", cost: 3000, icon: "icon_zap", emo: "⚡" },
+    { id: "slime", kind: "kill", name: "Slime Melt", what: "your kill shot is green slime: their tank melts", cost: 3000, icon: "icon_slime", emo: "🟢" },
+    { id: "firescroop", kind: "scroop", name: "Fire Scroop", what: "every hammer hit on a scrap pile bursts into flame", cost: 2000, icon: "icon_firescroop", emo: "🔥" },
+    { id: "zapscroop", kind: "scroop", name: "Lightning Scroop", what: "every hammer hit on a scrap pile crackles with lightning", cost: 2000, icon: "icon_zapscroop", emo: "🌩️" }
+  ],
+  data() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
+  save(D) { try { localStorage.setItem(this.KEY, JSON.stringify(D)); } catch (e) {} },
+  // the effect a viewer has on (the test bar's pick for its test tanks and test scroop)
+  killFx(k) { k = String(k || "").toLowerCase(); if (/^test\d$/.test(k)) { const v = $("#tKfx") && $("#tKfx").value; return v || ""; } const me = this.data()[k]; return me && me.kill || ""; },
+  scroopFx(k) { k = String(k || "").toLowerCase(); const me = this.data()[k], v = me && me.scroop; return v === "firescroop" ? "fire" : v === "zapscroop" ? "zap" : ""; },
+  buy(login, name, color, n) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; const it = this.ITEMS[(+n || 0) - 1];
+    if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
+    const D = this.data(), me = D[k] || (D[k] = { own: [] });
+    if (me.own.includes(it.id)) { me[it.kind] = it.id; this.save(D); return Scrap.note(name, color, it.emo + " " + it.name + " is on"); }
+    Scrap.build(); const u = Scrap.all && Scrap.all.users[k], have = u ? u.pts || 0 : 0;
+    if (have < it.cost) return Scrap.note(name, color, "🛒 " + it.name + " costs " + fmt(it.cost) + " salvage (has " + fmt(have) + ")");
+    u.pts -= it.cost; const d = Scrap.data && Scrap.data.users[k]; if (d) d.pts = Math.max(0, (d.pts || 0) - it.cost); Scrap.save();
+    me.own.push(it.id); me[it.kind] = it.id; this.save(D);
+    Scrap.note(name, color, "🛒 bought " + it.emo + " " + it.name + "! −" + fmt(it.cost) + " salvage"); },
+  // !store: a banner drops in along the very top of the screen and everything for sale scrolls across it once (with how
+  // to buy), then it goes away
+  SPEED: 300,                                                                                      // (pixels a second)
+  show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []);
+    const box = $("#storebox"); if (!box) return; const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
+    const how = '<span class="how">Type <b>!buy</b> and the number to buy · e.g. <b>!buy 1</b></span>';
+    let h = '<div class="bx"></div><div class="tk"><span class="hd">🛒 SALVAGE STORE</span>' + how;
+    this.ITEMS.forEach((it, i) => { const a = ok(it.icon); h += '<span class="dot"></span><span class="it"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + " salvage</span></span>"; });
+    h += '<span class="dot"></span>' + how + "</div>"; box.innerHTML = h;
+    const tk = box.querySelector(".tk"); clearTimeout(this.t); box.classList.add("on"); document.body.classList.add("storeon");
+    const W = tk.scrollWidth, ms = (2560 + W) / this.SPEED * 1000;
+    tk.animate([{ transform: "translateX(2560px)" }, { transform: "translateX(" + -W + "px)" }], { duration: ms, delay: 400, easing: "linear", fill: "both" });
+    this.t = setTimeout(() => { box.classList.remove("on"); document.body.classList.remove("storeon"); }, ms + 500); },
+  // ---- a Fire / Lightning Scroop hit: a burst of flame or a crackle of lightning where the hammer lands (its art if made)
+  hit(kind, x, y) { const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; }, A = ok(kind === "fire" ? "scroop_fire_hit" : "scroop_zap_hit");
+    if (A) { const n = A.frames || 1, S = 260, d = document.createElement("div"); d.className = "sfx-hit"; d.style.cssText += ";left:" + x + "px;top:" + y + "px;width:" + S + "px;height:" + S * A.img.naturalHeight / (A.img.naturalWidth / n) + "px;background:url(\"" + A.img.src + "\") 0 0/" + n * 100 + "% 100% no-repeat";
+      layer.append(d); d.animate([{ backgroundPosition: "0% 0" }, { backgroundPosition: "100% 0" }], { duration: n * (A.ms || 60), easing: "steps(" + n + ", jump-none)", fill: "forwards" }).onfinish = () => d.remove(); return; }
+    if (kind === "fire") { for (let j = 0; j < 22; j++) P.push({ type: "spark", x: x + rand(-14, 14), y, vx: rand(-3, 3), vy: rand(-11, -4), life: 0, max: rand(300, 650), c: [[255, 120, 20], [255, 190, 40], [255, 240, 150]][j % 3], s: rand(3, 6), drag: .95, g: -.05, trail: true }); }
+    else { const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"); sv.setAttribute("class", "sfx-hit"); sv.setAttribute("width", "320"); sv.setAttribute("height", "320"); sv.setAttribute("viewBox", "-160 -220 320 320"); sv.style.left = x + "px"; sv.style.top = y + "px"; sv.style.transform = "translate(-50%,-68.75%)"; sv.style.overflow = "visible";
+      for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + rand(-1.3, 1.3), L = rand(90, 190); let px = 0, py = 0, pts = "0,0"; for (let m = 1; m <= 6; m++) { px = Math.cos(a) * L * m / 6 + rand(-14, 14); py = Math.sin(a) * L * m / 6 + rand(-14, 14); pts += " " + px.toFixed(0) + "," + py.toFixed(0); }
+        const pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", pts); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", i % 2 ? "#c4b5fd" : "#93c5fd"); pl.setAttribute("stroke-width", "4"); pl.setAttribute("stroke-linejoin", "round"); pl.style.filter = "drop-shadow(0 0 6px #8b5cf6) drop-shadow(0 0 12px #60a5fa)"; sv.append(pl); }
+      layer.append(sv); sv.animate([{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).onfinish = () => sv.remove();
+      for (let j = 0; j < 14; j++) P.push({ type: "spark", x, y, vx: rand(-6, 6), vy: rand(-9, -2), life: 0, max: rand(200, 420), c: [[196, 181, 253], [147, 197, 253], [255, 255, 255]][j % 3], s: rand(2, 3.5), drag: .94, g: .2, trail: true }); }
+    kick(); }
+};
+window.Store = Store;
 
 /* ================= wanted level (GTA-style stars) =================
    The streamer types !star1 ... !star6 to show that many stars in the top-right, or !staroff to hide them.
@@ -3654,7 +3733,7 @@ const ChefArt = {
       const fns = [...this.quiet.values()]; this.quiet.clear(); clearInterval(this.quietT); this.quietT = 0; fns.forEach(f => { try { f(); } catch (e) {} }); }, 1000); },
   // everything saved has been asked for, and nothing is still loading or being cleaned
   settled() { return this.listed && !this.pend && !this.working() && !Object.keys(this.loading).length; },
-  NAMES: ["lli_frame", "lli_backdrop", "plane_fly", "plane_turn", "plane_roll", "plane_twist", "plane_boom", "yb_ninja", "yb_ninja_run", "yb_ninja_throw", "yb_shuriken", "yb_shuriken_stuck", "yb_ninja_reach", "yb_ninja_flip", "yb_P_Y", "yb_P_u", "yb_P_m", "yb_P_e1", "yb_P_B", "yb_P_y", "yb_P_t", "yb_P_e2", "yb_P_s", "yb_F_Y", "yb_F_u", "yb_F_m", "yb_F_e1", "yb_F_B", "yb_F_y", "yb_F_t", "yb_F_e2", "yb_F_s", "uni1_green", "uni1_green_swing", "uni1_blue", "uni1_blue_swing", "fish_santa_hat", "sh_L_J", "sh_L_a", "sh_L_w", "sh_L_9", "sh_L_2", "ob_L_P1", "ob_L_r1", "ob_L_e1", "ob_L_f", "ob_L_e2", "ob_L_c", "ob_L_t", "ob_L_u", "ob_L_s", "ob_L_us1", "ob_L_P2", "ob_L_r2", "ob_L_i", "ob_L_m", "ob_L_e3", "ob_L_us2", "ob_L_O", "ob_L_d1", "ob_L_d2", "ob_L_b", "ob_L_a", "ob_L_l1", "ob_L_l2", "ob_note1", "ob_note2", "ob_note3", "ob_S_P1", "ob_S_r1", "ob_S_e1", "ob_S_f", "ob_S_e2", "ob_S_c", "ob_S_t", "ob_S_u", "ob_S_s", "ob_S_us1", "ob_S_P2", "ob_S_r2", "ob_S_i", "ob_S_m", "ob_S_e3", "ob_S_us2", "ob_S_O", "ob_S_d1", "ob_S_d2", "ob_S_b", "ob_S_a", "ob_S_l1", "ob_S_l2", "flak_cannon", "flak_fire", "tank_green", "tank_green_drive", "tank_green_fire", "tank_green_turretfire", "tank_green_tracked", "tank_green_hit", "tank_green_heavyhit", "tank_green_bounce", "tank_green_destroyed", "tank_wrench", "tank_blue", "tank_blue_drive", "tank_blue_fire", "tank_blue_turretfire", "tank_blue_tracked", "tank_blue_hit", "tank_blue_heavyhit", "tank_blue_bounce", "tank_blue_destroyed", "oil_barrel", "oil_barrel_burn", "oil_barrel_boom", "vin_anim", "yo_flag", "yo_F_UM", "yo_F_ly", "yo_F_UF", "yo_F_lr", "yo_F_li", "yo_F_le", "yo_F_ln", "yo_F_ld", "yo_F_lo", "yo_F_bang", "yo_F_UY", "yo_F_UL", "yo_F_UG", "yo_F_la", "yo_F_lm", "yo_F_under", "yo_F_UW", "yo_F_UP", "ufo_ship", "ufo_beam", "med_soldier_run", "med_soldier_down", "med_soldier_limp", "med_medic_run", "med_medic_reach", "med_medic_throw", "med_meat", "med_L_N", "med_L_E", "med_L_D", "med_L_Y", "med_L_O", "med_L_U", "med_L_M", "med_L_R", "train_engine", "train_car", "train_caboose", "train_wall", "train_L_M", "train_L_Y", "train_L_S", "train_L_T", "train_L_O", "train_L_R", "train_L_2", "train_L_D", "pb_bag", "pirate_ship", "pirate_wave", "pirate_fall", "pirate_slide", "pirate_waving", "scrap_truck", "scrap_truck_empty", "scrap_truck_dump", "scrap_pile", "scrap_guy", "scrap_guy_pop", "scrap_guy_cheer", "scrap_guy_run", "scrap_harvester", "scrap_harvester_go", "vt_L_v", "vt_L_UT", "vt_L_e", "vt_L_r", "vt_L_i", "vt_L_b", "vt_L_l", "vt_boma", "vt_soldier", "vt_soldier_cheer", "vt_soldier_throw", "vt_soldier_salute", "vt_soldier_flip", "gem_base", "gem_sparkle", "gem_pulse", "gem_fire", "gem_glint", "gem_turn", "gem_power", "gem_topspin", "gem_dizzy", "gem_bounce", "gem_twirl", "gem_sway", "gem_shiver", "gem_heart", "gem_bubbles", "gem_orbit", "gem_snow", "gem_galaxy", "gem_jelly", "dice_1", "dice_2", "dice_3", "dice_4", "dice_5", "dice_6", "dice_tumble", "dice_shake", "cs__base", "cs_tank", "cs_tank_form", "cs_tank_idle", "cs_tank_act", "cs_tank_turn", "cs_dog", "cs_dog_form", "cs_dog_idle", "cs_dog_act", "cs_dog_turn", "cs_cat", "cs_cat_form", "cs_cat_idle", "cs_cat_act", "cs_cat_turn", "cs_fish", "cs_fish_form", "cs_fish_idle", "cs_fish_act", "cs_fish_turn", "cs_whale", "cs_whale_form", "cs_whale_idle", "cs_whale_act", "cs_whale_turn", "cs_bunny", "cs_bunny_form", "cs_bunny_idle", "cs_bunny_act", "cs_bunny_turn", "cs_turtle", "cs_turtle_form", "cs_turtle_idle", "cs_turtle_act", "cs_turtle_turn", "cs_duck", "cs_duck_form", "cs_duck_idle", "cs_duck_act", "cs_duck_turn", "cs_elephant", "cs_elephant_form", "cs_elephant_idle", "cs_elephant_act", "cs_elephant_turn", "cs_dino", "cs_dino_form", "cs_dino_idle", "cs_dino_act", "cs_dino_turn", "cs_dragon", "cs_dragon_form", "cs_dragon_idle", "cs_dragon_act", "cs_dragon_turn", "cs_butterfly", "cs_butterfly_form", "cs_butterfly_idle", "cs_butterfly_act", "cs_bird", "cs_bird_form", "cs_bird_idle", "cs_bird_act", "cs_bird_turn", "cs_snail", "cs_snail_form", "cs_snail_idle", "cs_snail_turn", "cs_octopus", "cs_octopus_form", "cs_octopus_idle", "cs_octopus_act", "cs_crab", "cs_crab_form", "cs_crab_idle", "cs_crab_act", "cs_plane", "cs_plane_form", "cs_plane_idle", "cs_plane_act", "cs_plane_turn", "cs_rocket", "cs_rocket_form", "cs_rocket_idle", "cs_rocket_act", "cs_car", "cs_car_form", "cs_car_idle", "cs_car_act", "cs_car_turn", "cs_train", "cs_train_form", "cs_train_idle", "cs_train_act", "cs_train_turn", "cs_boat", "cs_boat_form", "cs_boat_idle", "cs_heli", "cs_heli_form", "cs_heli_idle", "cs_heli_turn", "cs_ufo", "cs_ufo_form", "cs_ufo_idle", "cs_ufo_act", "cs_ufo_turn", "cs_heart", "cs_heart_form", "cs_heart_idle", "cs_heart_act", "cs_star", "cs_star_form", "cs_star_idle", "cs_star_act", "cs_moon", "cs_moon_form", "cs_moon_idle", "cs_mushroom", "cs_mushroom_form", "cs_mushroom_idle", "cs_tree", "cs_tree_form", "cs_tree_idle", "cs_castle", "cs_castle_form", "cs_castle_idle", "cs_ghost", "cs_ghost_form", "cs_ghost_idle", "cs_ghost_act", "cs_pig", "cs_pig_form", "cs_pig_idle", "cs_pig_act", "cs_pig_turn", "cs_sheep", "cs_sheep_form", "cs_sheep_idle", "cs_sheep_act", "cs_sheep_turn", "cs_lion", "cs_lion_form", "cs_lion_idle", "cs_lion_act", "cs_lion_turn", "cs_giraffe", "cs_giraffe_form", "cs_giraffe_idle", "cs_giraffe_turn", "cs_horse", "cs_horse_form", "cs_horse_idle", "cs_horse_act", "cs_horse_turn", "cs_cow", "cs_cow_form", "cs_cow_idle", "cs_cow_act", "cs_cow_turn", "cs_penguin", "cs_penguin_form", "cs_penguin_idle", "cs_penguin_act", "cs_owl", "cs_owl_form", "cs_owl_idle", "cs_owl_act", "cs_frog", "cs_frog_form", "cs_frog_idle", "cs_frog_act", "cs_frog_turn", "cs_snake", "cs_snake_form", "cs_snake_idle", "cs_snake_act", "cs_snake_turn", "cs_shark", "cs_shark_form", "cs_shark_idle", "cs_shark_act", "cs_shark_turn", "cs_dolphin", "cs_dolphin_form", "cs_dolphin_idle", "cs_dolphin_act", "cs_dolphin_turn", "cs_bee", "cs_bee_form", "cs_bee_idle", "cs_bee_act", "cs_bee_turn", "cs_spider", "cs_spider_form", "cs_spider_idle", "cs_mouse", "cs_mouse_form", "cs_mouse_idle", "cs_mouse_act", "cs_mouse_turn", "cs_fox", "cs_fox_form", "cs_fox_idle", "cs_fox_act", "cs_fox_turn", "cs_bear", "cs_bear_form", "cs_bear_idle", "cs_bear_act", "cs_bear_turn", "cs_kangaroo", "cs_kangaroo_form", "cs_kangaroo_idle", "cs_kangaroo_act", "cs_kangaroo_turn", "cs_flamingo", "cs_flamingo_form", "cs_flamingo_idle", "cs_flamingo_turn", "cs_seahorse", "cs_seahorse_form", "cs_seahorse_idle", "cs_seahorse_turn", "cs_jellyfish", "cs_jellyfish_form", "cs_jellyfish_idle", "cs_jellyfish_act", "cs_unicorn", "cs_unicorn_form", "cs_unicorn_idle", "cs_unicorn_act", "cs_unicorn_turn", "cs_guitar", "cs_guitar_form", "cs_guitar_idle", "cs_guitar_act", "cs_umbrella", "cs_umbrella_form", "cs_umbrella_idle", "cs_umbrella_act", "cs_balloon", "cs_balloon_form", "cs_balloon_idle", "cs_balloon_act", "cs_lighthouse", "cs_lighthouse_form", "cs_lighthouse_idle", "cs_lighthouse_act", "cs_house", "cs_house_form", "cs_house_idle", "cs_house_act", "cs_robot", "cs_robot_form", "cs_robot_idle", "cs_robot_act", "cs_skull", "cs_skull_form", "cs_skull_idle", "cs_skull_act", "cs_crown", "cs_crown_form", "cs_crown_idle", "cs_crown_act", "cs_anchor", "cs_anchor_form", "cs_anchor_idle", "cs_sword", "cs_sword_form", "cs_sword_idle", "cs_sword_act", "cs_trophy", "cs_trophy_form", "cs_trophy_idle", "cs_trophy_act", "cs_cupcake", "cs_cupcake_form", "cs_cupcake_idle", "cs_icecream", "cs_icecream_form", "cs_icecream_idle", "cs_pizza", "cs_pizza_form", "cs_pizza_idle", "cs_pizza_turn", "cs_apple", "cs_apple_form", "cs_apple_idle", "cs_bell", "cs_bell_form", "cs_bell_idle", "cs_bell_act", "cs_kite", "cs_kite_form", "cs_kite_idle", "cs_submarine", "cs_submarine_form", "cs_submarine_idle", "cs_submarine_act", "cs_submarine_turn", "cs_bicycle", "cs_bicycle_form", "cs_bicycle_idle", "cs_bicycle_act", "cs_bicycle_turn", "cs_gamepad", "cs_gamepad_form", "cs_gamepad_idle", "cs_gamepad_act", "cf_e_none", "disco_glint", "cf_x_talk_me", "sm_hat", "sm_face", "sm_nose", "sm_arm", "sm_ball", "sm_ball_melt", "sm_puddle", "cf_ref", "cf_x_talk", "cf_x_wide", "cf_x_look_l", "cf_x_look_r", "cf_x_smile", "cf_x_grin", "cf_x_oo", "cf_x_blink", "cf_v_smile_talk", "cf_v_smile_l", "cf_v_smile_r", "cf_v_grin_talk", "cf_v_grin_l", "cf_v_grin_r", "cf_v_oo_talk", "cf_v_oo_l", "cf_v_oo_r", "cf_v_closed_talk", "cf_e_smirk", "cf_v_smirk_talk", "cf_v_smirk_l", "cf_v_smirk_r", "cf_e_wink", "cf_v_wink_talk", "cf_e_laugh", "cf_v_laugh_talk", "cf_e_shocked", "cf_v_shocked_talk", "cf_v_shocked_l", "cf_v_shocked_r", "cf_e_sleepy", "cf_v_sleepy_talk", "cf_v_sleepy_l", "cf_v_sleepy_r", "cf_e_sideeye", "cf_v_sideeye_talk", "cf_v_sideeye_l", "cf_v_sideeye_r", "cf_e_sad", "cf_v_sad_talk", "cf_v_sad_l", "cf_v_sad_r", "cf_e_tongue", "cf_v_tongue_talk", "cf_v_tongue_l", "cf_v_tongue_r", "cf_e_puffed", "cf_v_puffed_talk", "cf_v_puffed_l", "cf_v_puffed_r", "cf_e_determined", "cf_v_determined_talk", "cf_v_determined_l", "cf_v_determined_r", "cf_e_evil", "cf_v_evil_talk", "cf_v_evil_l", "cf_v_evil_r", "cf_e_smug", "cf_v_smug_talk", "cf_v_smug_l", "cf_v_smug_r", "cf_e_confused", "cf_v_confused_talk", "cf_v_confused_l", "cf_v_confused_r", "cf_e_disgusted", "cf_v_disgusted_talk", "cf_v_disgusted_l", "cf_v_disgusted_r", "cf_e_nervous", "cf_v_nervous_talk", "cf_v_nervous_l", "cf_v_nervous_r", "cf_e_kissy", "cf_v_kissy_talk", "cf_v_kissy_l", "cf_v_kissy_r", "cf_e_bored", "cf_v_bored_talk", "cf_v_bored_l", "cf_v_bored_r", "cf_e_excited", "cf_v_excited_talk", "cf_v_excited_l", "cf_v_excited_r", "cf_e_thinking", "cf_v_thinking_talk", "cf_v_thinking_l", "cf_v_thinking_r", "cf_e_scared", "cf_v_scared_talk", "cf_v_scared_l", "cf_v_scared_r", "jinx_flip", "jinx_spin", "jinx_fire", "jinx_launch", "artillery", "golden_banana", "golden_mango", "tower", "eagle_roll", "tank_drive", "soldier_run", "soldier_throw", "grenade", "explosion", "eagle_glide", "eagle_flap", "plane", "title", "chef_parachute", "chef_chop", "chef_jump", "chef_fly", "chef_truck", "cf_x_look_d", "cf_v_smile_d", "cf_v_grin_d", "cf_v_oo_d", "cf_v_smirk_d", "cf_v_shocked_d", "cf_v_sleepy_d", "cf_v_sideeye_d", "cf_v_sad_d", "cf_v_tongue_d", "cf_v_puffed_d", "cf_v_determined_d", "cf_v_evil_d", "cf_v_smug_d", "cf_v_confused_d", "cf_v_disgusted_d", "cf_v_nervous_d", "cf_v_kissy_d", "cf_v_bored_d", "cf_v_excited_d", "cf_v_thinking_d", "cf_v_scared_d"],
+  NAMES: ["lli_frame", "lli_backdrop", "plane_fly", "plane_turn", "plane_roll", "plane_twist", "plane_boom", "yb_ninja", "yb_ninja_run", "yb_ninja_throw", "yb_shuriken", "yb_shuriken_stuck", "yb_ninja_reach", "yb_ninja_flip", "yb_P_Y", "yb_P_u", "yb_P_m", "yb_P_e1", "yb_P_B", "yb_P_y", "yb_P_t", "yb_P_e2", "yb_P_s", "yb_F_Y", "yb_F_u", "yb_F_m", "yb_F_e1", "yb_F_B", "yb_F_y", "yb_F_t", "yb_F_e2", "yb_F_s", "uni1_green", "uni1_green_swing", "uni1_blue", "uni1_blue_swing", "fish_santa_hat", "sh_L_J", "sh_L_a", "sh_L_w", "sh_L_9", "sh_L_2", "ob_L_P1", "ob_L_r1", "ob_L_e1", "ob_L_f", "ob_L_e2", "ob_L_c", "ob_L_t", "ob_L_u", "ob_L_s", "ob_L_us1", "ob_L_P2", "ob_L_r2", "ob_L_i", "ob_L_m", "ob_L_e3", "ob_L_us2", "ob_L_O", "ob_L_d1", "ob_L_d2", "ob_L_b", "ob_L_a", "ob_L_l1", "ob_L_l2", "ob_note1", "ob_note2", "ob_note3", "ob_S_P1", "ob_S_r1", "ob_S_e1", "ob_S_f", "ob_S_e2", "ob_S_c", "ob_S_t", "ob_S_u", "ob_S_s", "ob_S_us1", "ob_S_P2", "ob_S_r2", "ob_S_i", "ob_S_m", "ob_S_e3", "ob_S_us2", "ob_S_O", "ob_S_d1", "ob_S_d2", "ob_S_b", "ob_S_a", "ob_S_l1", "ob_S_l2", "flak_cannon", "flak_fire", "tank_green", "tank_green_drive", "tank_green_fire", "tank_green_turretfire", "tank_green_tracked", "tank_green_hit", "tank_green_heavyhit", "tank_green_bounce", "tank_green_destroyed", "tank_wrench", "tank_blue", "tank_blue_drive", "tank_blue_fire", "tank_blue_turretfire", "tank_blue_tracked", "tank_blue_hit", "tank_blue_heavyhit", "tank_blue_bounce", "tank_blue_destroyed", "oil_barrel", "oil_barrel_burn", "oil_barrel_boom", "icon_banana", "icon_mango", "icon_zap", "icon_slime", "icon_firescroop", "icon_zapscroop", "kill_banana", "kill_mango", "kill_banana_burst", "kill_mango_burst", "kill_zap", "kill_slime", "scroop_fire_hit", "scroop_zap_hit", "vin_anim", "yo_flag", "yo_F_UM", "yo_F_ly", "yo_F_UF", "yo_F_lr", "yo_F_li", "yo_F_le", "yo_F_ln", "yo_F_ld", "yo_F_lo", "yo_F_bang", "yo_F_UY", "yo_F_UL", "yo_F_UG", "yo_F_la", "yo_F_lm", "yo_F_under", "yo_F_UW", "yo_F_UP", "ufo_ship", "ufo_beam", "med_soldier_run", "med_soldier_down", "med_soldier_limp", "med_medic_run", "med_medic_reach", "med_medic_throw", "med_meat", "med_L_N", "med_L_E", "med_L_D", "med_L_Y", "med_L_O", "med_L_U", "med_L_M", "med_L_R", "train_engine", "train_car", "train_caboose", "train_wall", "train_L_M", "train_L_Y", "train_L_S", "train_L_T", "train_L_O", "train_L_R", "train_L_2", "train_L_D", "pb_bag", "pirate_ship", "pirate_wave", "pirate_fall", "pirate_slide", "pirate_waving", "scrap_truck", "scrap_truck_empty", "scrap_truck_dump", "scrap_pile", "scrap_guy", "scrap_guy_pop", "scrap_guy_cheer", "scrap_guy_run", "scrap_harvester", "scrap_harvester_go", "vt_L_v", "vt_L_UT", "vt_L_e", "vt_L_r", "vt_L_i", "vt_L_b", "vt_L_l", "vt_boma", "vt_soldier", "vt_soldier_cheer", "vt_soldier_throw", "vt_soldier_salute", "vt_soldier_flip", "gem_base", "gem_sparkle", "gem_pulse", "gem_fire", "gem_glint", "gem_turn", "gem_power", "gem_topspin", "gem_dizzy", "gem_bounce", "gem_twirl", "gem_sway", "gem_shiver", "gem_heart", "gem_bubbles", "gem_orbit", "gem_snow", "gem_galaxy", "gem_jelly", "dice_1", "dice_2", "dice_3", "dice_4", "dice_5", "dice_6", "dice_tumble", "dice_shake", "cs__base", "cs_tank", "cs_tank_form", "cs_tank_idle", "cs_tank_act", "cs_tank_turn", "cs_dog", "cs_dog_form", "cs_dog_idle", "cs_dog_act", "cs_dog_turn", "cs_cat", "cs_cat_form", "cs_cat_idle", "cs_cat_act", "cs_cat_turn", "cs_fish", "cs_fish_form", "cs_fish_idle", "cs_fish_act", "cs_fish_turn", "cs_whale", "cs_whale_form", "cs_whale_idle", "cs_whale_act", "cs_whale_turn", "cs_bunny", "cs_bunny_form", "cs_bunny_idle", "cs_bunny_act", "cs_bunny_turn", "cs_turtle", "cs_turtle_form", "cs_turtle_idle", "cs_turtle_act", "cs_turtle_turn", "cs_duck", "cs_duck_form", "cs_duck_idle", "cs_duck_act", "cs_duck_turn", "cs_elephant", "cs_elephant_form", "cs_elephant_idle", "cs_elephant_act", "cs_elephant_turn", "cs_dino", "cs_dino_form", "cs_dino_idle", "cs_dino_act", "cs_dino_turn", "cs_dragon", "cs_dragon_form", "cs_dragon_idle", "cs_dragon_act", "cs_dragon_turn", "cs_butterfly", "cs_butterfly_form", "cs_butterfly_idle", "cs_butterfly_act", "cs_bird", "cs_bird_form", "cs_bird_idle", "cs_bird_act", "cs_bird_turn", "cs_snail", "cs_snail_form", "cs_snail_idle", "cs_snail_turn", "cs_octopus", "cs_octopus_form", "cs_octopus_idle", "cs_octopus_act", "cs_crab", "cs_crab_form", "cs_crab_idle", "cs_crab_act", "cs_plane", "cs_plane_form", "cs_plane_idle", "cs_plane_act", "cs_plane_turn", "cs_rocket", "cs_rocket_form", "cs_rocket_idle", "cs_rocket_act", "cs_car", "cs_car_form", "cs_car_idle", "cs_car_act", "cs_car_turn", "cs_train", "cs_train_form", "cs_train_idle", "cs_train_act", "cs_train_turn", "cs_boat", "cs_boat_form", "cs_boat_idle", "cs_heli", "cs_heli_form", "cs_heli_idle", "cs_heli_turn", "cs_ufo", "cs_ufo_form", "cs_ufo_idle", "cs_ufo_act", "cs_ufo_turn", "cs_heart", "cs_heart_form", "cs_heart_idle", "cs_heart_act", "cs_star", "cs_star_form", "cs_star_idle", "cs_star_act", "cs_moon", "cs_moon_form", "cs_moon_idle", "cs_mushroom", "cs_mushroom_form", "cs_mushroom_idle", "cs_tree", "cs_tree_form", "cs_tree_idle", "cs_castle", "cs_castle_form", "cs_castle_idle", "cs_ghost", "cs_ghost_form", "cs_ghost_idle", "cs_ghost_act", "cs_pig", "cs_pig_form", "cs_pig_idle", "cs_pig_act", "cs_pig_turn", "cs_sheep", "cs_sheep_form", "cs_sheep_idle", "cs_sheep_act", "cs_sheep_turn", "cs_lion", "cs_lion_form", "cs_lion_idle", "cs_lion_act", "cs_lion_turn", "cs_giraffe", "cs_giraffe_form", "cs_giraffe_idle", "cs_giraffe_turn", "cs_horse", "cs_horse_form", "cs_horse_idle", "cs_horse_act", "cs_horse_turn", "cs_cow", "cs_cow_form", "cs_cow_idle", "cs_cow_act", "cs_cow_turn", "cs_penguin", "cs_penguin_form", "cs_penguin_idle", "cs_penguin_act", "cs_owl", "cs_owl_form", "cs_owl_idle", "cs_owl_act", "cs_frog", "cs_frog_form", "cs_frog_idle", "cs_frog_act", "cs_frog_turn", "cs_snake", "cs_snake_form", "cs_snake_idle", "cs_snake_act", "cs_snake_turn", "cs_shark", "cs_shark_form", "cs_shark_idle", "cs_shark_act", "cs_shark_turn", "cs_dolphin", "cs_dolphin_form", "cs_dolphin_idle", "cs_dolphin_act", "cs_dolphin_turn", "cs_bee", "cs_bee_form", "cs_bee_idle", "cs_bee_act", "cs_bee_turn", "cs_spider", "cs_spider_form", "cs_spider_idle", "cs_mouse", "cs_mouse_form", "cs_mouse_idle", "cs_mouse_act", "cs_mouse_turn", "cs_fox", "cs_fox_form", "cs_fox_idle", "cs_fox_act", "cs_fox_turn", "cs_bear", "cs_bear_form", "cs_bear_idle", "cs_bear_act", "cs_bear_turn", "cs_kangaroo", "cs_kangaroo_form", "cs_kangaroo_idle", "cs_kangaroo_act", "cs_kangaroo_turn", "cs_flamingo", "cs_flamingo_form", "cs_flamingo_idle", "cs_flamingo_turn", "cs_seahorse", "cs_seahorse_form", "cs_seahorse_idle", "cs_seahorse_turn", "cs_jellyfish", "cs_jellyfish_form", "cs_jellyfish_idle", "cs_jellyfish_act", "cs_unicorn", "cs_unicorn_form", "cs_unicorn_idle", "cs_unicorn_act", "cs_unicorn_turn", "cs_guitar", "cs_guitar_form", "cs_guitar_idle", "cs_guitar_act", "cs_umbrella", "cs_umbrella_form", "cs_umbrella_idle", "cs_umbrella_act", "cs_balloon", "cs_balloon_form", "cs_balloon_idle", "cs_balloon_act", "cs_lighthouse", "cs_lighthouse_form", "cs_lighthouse_idle", "cs_lighthouse_act", "cs_house", "cs_house_form", "cs_house_idle", "cs_house_act", "cs_robot", "cs_robot_form", "cs_robot_idle", "cs_robot_act", "cs_skull", "cs_skull_form", "cs_skull_idle", "cs_skull_act", "cs_crown", "cs_crown_form", "cs_crown_idle", "cs_crown_act", "cs_anchor", "cs_anchor_form", "cs_anchor_idle", "cs_sword", "cs_sword_form", "cs_sword_idle", "cs_sword_act", "cs_trophy", "cs_trophy_form", "cs_trophy_idle", "cs_trophy_act", "cs_cupcake", "cs_cupcake_form", "cs_cupcake_idle", "cs_icecream", "cs_icecream_form", "cs_icecream_idle", "cs_pizza", "cs_pizza_form", "cs_pizza_idle", "cs_pizza_turn", "cs_apple", "cs_apple_form", "cs_apple_idle", "cs_bell", "cs_bell_form", "cs_bell_idle", "cs_bell_act", "cs_kite", "cs_kite_form", "cs_kite_idle", "cs_submarine", "cs_submarine_form", "cs_submarine_idle", "cs_submarine_act", "cs_submarine_turn", "cs_bicycle", "cs_bicycle_form", "cs_bicycle_idle", "cs_bicycle_act", "cs_bicycle_turn", "cs_gamepad", "cs_gamepad_form", "cs_gamepad_idle", "cs_gamepad_act", "cf_e_none", "disco_glint", "cf_x_talk_me", "sm_hat", "sm_face", "sm_nose", "sm_arm", "sm_ball", "sm_ball_melt", "sm_puddle", "cf_ref", "cf_x_talk", "cf_x_wide", "cf_x_look_l", "cf_x_look_r", "cf_x_smile", "cf_x_grin", "cf_x_oo", "cf_x_blink", "cf_v_smile_talk", "cf_v_smile_l", "cf_v_smile_r", "cf_v_grin_talk", "cf_v_grin_l", "cf_v_grin_r", "cf_v_oo_talk", "cf_v_oo_l", "cf_v_oo_r", "cf_v_closed_talk", "cf_e_smirk", "cf_v_smirk_talk", "cf_v_smirk_l", "cf_v_smirk_r", "cf_e_wink", "cf_v_wink_talk", "cf_e_laugh", "cf_v_laugh_talk", "cf_e_shocked", "cf_v_shocked_talk", "cf_v_shocked_l", "cf_v_shocked_r", "cf_e_sleepy", "cf_v_sleepy_talk", "cf_v_sleepy_l", "cf_v_sleepy_r", "cf_e_sideeye", "cf_v_sideeye_talk", "cf_v_sideeye_l", "cf_v_sideeye_r", "cf_e_sad", "cf_v_sad_talk", "cf_v_sad_l", "cf_v_sad_r", "cf_e_tongue", "cf_v_tongue_talk", "cf_v_tongue_l", "cf_v_tongue_r", "cf_e_puffed", "cf_v_puffed_talk", "cf_v_puffed_l", "cf_v_puffed_r", "cf_e_determined", "cf_v_determined_talk", "cf_v_determined_l", "cf_v_determined_r", "cf_e_evil", "cf_v_evil_talk", "cf_v_evil_l", "cf_v_evil_r", "cf_e_smug", "cf_v_smug_talk", "cf_v_smug_l", "cf_v_smug_r", "cf_e_confused", "cf_v_confused_talk", "cf_v_confused_l", "cf_v_confused_r", "cf_e_disgusted", "cf_v_disgusted_talk", "cf_v_disgusted_l", "cf_v_disgusted_r", "cf_e_nervous", "cf_v_nervous_talk", "cf_v_nervous_l", "cf_v_nervous_r", "cf_e_kissy", "cf_v_kissy_talk", "cf_v_kissy_l", "cf_v_kissy_r", "cf_e_bored", "cf_v_bored_talk", "cf_v_bored_l", "cf_v_bored_r", "cf_e_excited", "cf_v_excited_talk", "cf_v_excited_l", "cf_v_excited_r", "cf_e_thinking", "cf_v_thinking_talk", "cf_v_thinking_l", "cf_v_thinking_r", "cf_e_scared", "cf_v_scared_talk", "cf_v_scared_l", "cf_v_scared_r", "jinx_flip", "jinx_spin", "jinx_fire", "jinx_launch", "artillery", "golden_banana", "golden_mango", "tower", "eagle_roll", "tank_drive", "soldier_run", "soldier_throw", "grenade", "explosion", "eagle_glide", "eagle_flap", "plane", "title", "chef_parachute", "chef_chop", "chef_jump", "chef_fly", "chef_truck", "cf_x_look_d", "cf_v_smile_d", "cf_v_grin_d", "cf_v_oo_d", "cf_v_smirk_d", "cf_v_shocked_d", "cf_v_sleepy_d", "cf_v_sideeye_d", "cf_v_sad_d", "cf_v_tongue_d", "cf_v_puffed_d", "cf_v_determined_d", "cf_v_evil_d", "cf_v_smug_d", "cf_v_confused_d", "cf_v_disgusted_d", "cf_v_nervous_d", "cf_v_kissy_d", "cf_v_bored_d", "cf_v_excited_d", "cf_v_thinking_d", "cf_v_scared_d"],
   async load() {
     try { const db = await this.open(), get = n => { this.pend++; const q = db.transaction("a").objectStore("a").get(n); q.onerror = () => { this.pend--; };
         q.onsuccess = () => { this.pend--; if (q.result && !this.sprites[n] && !this.loading[n]) this.use(n, q.result); }; };       // (unless something asked for it sooner: see ready)
@@ -7551,7 +7630,8 @@ window.onRemote = c => {
   else if (c.cmd === "scroop") {
     if (c.action === "spawn") { if (!Scrap.piles.some(p => p.state !== "none")) { clearTimeout(Scrap.timer); Scrap.timer = 0; Scrap.spawn(); } }
     else if (c.action === "board") Scrap.showBoard();
-    else if (c.action === "barrel") Tanks.spawnBarrel();          // 🛢 an oil barrel now (if there isn't one out already)
+    else if (c.action === "barrel") Tanks.spawnBarrel();
+    else if (c.action === "store") Store.show();          // 🛢 an oil barrel now (if there isn't one out already)
     else if (c.action === "resetdaily") { Scrap.data = { t: Date.now(), users: {} }; Scrap.save(); Scrap.board(); }
     else if (c.action === "resetchatters") { const n = Object.keys(Scrap.chatters()).length; try { localStorage.removeItem(Scrap.CHATKEY); } catch (e) {} toast("💬 Chatters list cleared (" + n + " chatters)", false, 4000); }
   } else if (c.cmd === "alertsOff") AlertsOff.set(c.st);
@@ -8185,7 +8265,7 @@ window.Emotes = Emotes;
    Art: tank_green / tank_blue (📍 the turret line marked) and their _drive animations; drawn stand-ins until made. */
 const Tanks = {
   slots: [null, null], running: false, fx: [], shells: [], COST: 300, REPAIRS: 3, H: 175, GY: 1440 - 14, PLANE_R: 130,
-  busy() { return !!(this.slots[0] || this.slots[1] || this.shells.length || this.fx.length || this.barrel); },
+  busy() { return !!(this.slots[0] || this.slots[1] || this.shells.length || this.fx.length || this.barrel || this.kfxs.length); },
   // ---- 🛢 the oil barrel: now and then, while there's no tank battle, a burning oil barrel turns up on the ground
   // somewhere between the two tanks' places. The first tank out (or the one already out) shoots it: it explodes, and
   // that tank's viewer gets double the loot of a scrap pile
@@ -8310,12 +8390,12 @@ const Tanks = {
   decide(t, e) { const hit = Math.random() < this.aim(t), q = Math.random(), kind = !hit ? "" : q < .15 ? "bounce" : q < .3 ? "heavy" : "hit";
     const dmg = kind === "hit" ? rand(.08, .17) : kind === "heavy" ? rand(.2, .32) : 0; let brk = "";
     if (dmg) { const r = Math.random(), more = kind === "heavy" ? 1.8 : 1; if (e.tracks && r < .15 * more) brk = "tracks"; else if (e.turret && e.hp - dmg < .6 && r < .4 * more) brk = "turret"; }
-    return [t.s, hit ? 1 : 0, Math.round(dmg * 1000) / 1000, brk, Math.random() < .5 ? "wide" : "over", kind, Math.round(rand(300, 600)), kind === "heavy" && !t.bonus && Math.random() < .01 ? 1 : 0]; },       // (…and whether this critical wins its shooter the extra repair: 1%, once a battle)       // (last: how far back a bounce skips off)
-  fire(s, hit, dmg, brk, miss, kind, rico, bonus) { const t = this.slots[s], e = this.slots[1 - s]; if (!t || !e || t.dead) return; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1;
+    return [t.s, hit ? 1 : 0, Math.round(dmg * 1000) / 1000, brk, Math.random() < .5 ? "wide" : "over", kind, Math.round(rand(300, 600)), kind === "heavy" && !t.bonus && Math.random() < .01 ? 1 : 0, dmg && e.hp - dmg <= 0 ? Store.killFx(t.k) : ""]; },          // (last: 🛒 the shooter's kill effect, if this shot destroys)       // (…and whether this critical wins its shooter the extra repair: 1%, once a battle)       // (last: how far back a bounce skips off)
+  fire(s, hit, dmg, brk, miss, kind, rico, bonus, kfx) { const t = this.slots[s], e = this.slots[1 - s]; if (!t || !e || t.dead) return; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1;
     // a tank round: dead straight and fast. A miss goes high over the top, or wide (past its side, off into the distance)
     const wide = !+hit && miss !== "over", tx = this.cx(e) + (+hit ? rand(-60, 60) : 0), ty = +hit ? this.GY - this.H * rand(.35, .6) : wide ? this.GY - this.H * rand(.4, .65) : this.GY - this.H * rand(1.15, 1.5);
     t.recoil = now; if (+bonus) t.bonus = true; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
-    this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / 4.5, hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: 1, rico: +rico || 0, bonus: +bonus || 0 });
+    this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / (kfx === "zap" ? 9 : kfx === "slime" ? 2.6 : 4.5), hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: kfx === "slime" ? 0 : 1, rico: +rico || 0, bonus: +bonus || 0, kfx: kfx || "" });          // (a lightning kill shot is near instant; a slime one arcs over)
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });         // the muzzle blast
     for (let i = 0; i < 6; i++) this.fx.push({ k: "smoke", x: m[0], y: m[1], vx: dir * rand(30, 120), vy: rand(-60, -10), r: rand(20, 40), at: now, life: rand(700, 1200) }); },
   land(sh, now) { if (sh.barrel) { this.barrelBoom(sh.s, now); return; } const e = this.slots[1 - sh.s];
@@ -8326,22 +8406,24 @@ const Tanks = {
       this.shells.push({ s: sh.s, x0: sh.tx, y0: sh.ty, tx: sh.tx - dir * (sh.rico || rand(300, 600)), ty: -200, at: now, dur: 500, over: true, kind: "", ric: true, by, lx: sh.tx, ly: sh.ty });
       for (let i = 0; i < 26; i++) this.fx.push({ k: "spark", x: sh.tx, y: sh.ty, vx: -dir * rand(100, 700), vy: rand(-700, -150), at: now, life: rand(300, 700), c: "#fff3c4" });
       this.fx.push({ k: "flash", x: sh.tx, y: sh.ty, at: now, life: 120, R: 60 }); this.anim(e, "bounce", now); this.pop(e, "BOUNCE!", "#e5e7eb", now); e.last = now; return; }
-    this.boom(sh.tx, sh.ty, !sh.hit ? .6 : sh.kind === "heavy" ? 1.8 : 1, now, !sh.hit);
+    if (sh.kfx === "zap") this.fx.push({ k: "flash", x: sh.tx, y: sh.ty, at: now, life: 220, R: 160 });
+    else if (sh.kfx === "slime") for (let i = 0; i < 26; i++) this.fx.push({ k: "spark", x: sh.tx, y: sh.ty, vx: rand(-420, 420), vy: rand(-520, -80), at: now, life: rand(400, 800), c: i % 2 ? "#84cc16" : "#4ade80" });
+    else this.boom(sh.tx, sh.ty, !sh.hit ? .6 : sh.kind === "heavy" ? 1.8 : 1, now, !sh.hit);
     if (!sh.hit || !e || e.dead) return; e.hp = Math.max(0, e.hp - sh.dmg); e.shake = now; e.heavy = sh.kind === "heavy"; e.last = now;
     this.anim(e, sh.kind === "heavy" ? "heavyhit" : "hit", now); this.pop(e, (sh.kind === "heavy" ? "CRITICAL! " : "") + "−" + Math.round(sh.dmg * 100) + "%", sh.kind === "heavy" ? "#f87171" : "#fde68a", now);
     if (sh.bonus) { const t = this.slots[sh.s]; if (t && !t.dead) { t.rep = (t.rep || 0) + 1; t.repAt = now; this.pop(t, "🔧 +1 REPAIR!", "#a3e635", now); } }
     if (sh.brk === "tracks" && e.tracks) { e.tracks = false; this.part(e, "tracks", now); }
     if (sh.brk === "turret" && e.turret) { e.turret = false; this.part(e, "turret", now); }
-    if (e.hp <= 0) this.kill(e, now); },
-  kill(t, now) { t.dead = now; t.turret = true;                            // (so the turret is blown off below)
-    if (this.sp("tank_" + t.team + "_destroyed")) { t.obl = true; t.turret = false; t.play = null; }        // its own destruction animation shows it all
+    if (e.hp <= 0) this.kill(e, now, sh.kfx); },
+  kill(t, now, kfx) { t.dead = now; t.kfx = kfx || ""; t.turret = !t.kfx;                            // (so the turret is blown off below; a 🛒 kill effect does its own thing)
+    if (!t.kfx && this.sp("tank_" + t.team + "_destroyed")) { t.obl = true; t.turret = false; t.play = null; }        // its own destruction animation shows it all
     { const w = this.slots[1 - t.s]; if (w && !w.dead) { w.streak = (w.streak || 0) + 1; this.streaks[w.k] = w.streak; } this.streaks[t.k] = 0; t.streak = 0; this.saveStreaks();       // (win streaks: the winner's grows, the loser's ends)
       if (!MIRROR && w && !w.dead && !/^test\d$/.test(w.k)) this.win(w);
       if (w && !w.dead) setTimeout(() => { if (this.slots[w.s] !== w || w.dead) return;                                  // the battle's over: the winner is back to 100% (or leaves, if they asked to)
         if (!MIRROR && w.wantLeave) { w.leaving = true; Mirror.fwd("tank.go", [w.s]); return; }
         if (!w.leaving) { w.rep = this.REPAIRS; w.bonus = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%"); if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, 1800);
       if (!MIRROR && w && !w.dead) Flak.loot({ login: /^test\d$/.test(w.k) ? "test" : w.k, name: w.name, color: w.color }, this.cx(w), this.GY - this.H - 250); }       // the winner's loot, as for !flak: over the winning tank
-    if (t.turret) { t.turret = false; this.part(t, "turret", now); } this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed");
+    if (t.turret) { t.turret = false; this.part(t, "turret", now); } if (t.kfx) this.kfxStart(t, now); else this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed");
     if (!MIRROR) setTimeout(() => Scrap.fromTank(t.s), 1200);                     // its scrap pile, on its side (as the blast clears)
     const D = t.obl && this.sp("tank_" + t.team + "_destroyed"); setTimeout(() => { if (this.slots[t.s] === t) { this.slots[t.s] = null; this.saveOut(); } }, Math.max(4500, D ? (D.frames || 1) * (D.ms || 90) + 2500 : 0)); },
   // a piece blown off: it flies off spinning and falls (the turret) or drops and rolls away (the tracks)
@@ -8465,8 +8547,16 @@ const Tanks = {
   draw(g, now) {
     this.drawBarrel(g, now);
     this.slots.forEach(t => { if (t) this.drawTank(g, t, now); });
+    this.drawKfx(g, now);
     // shells: a tank round, a white-hot tracer streaking dead straight (a wide miss fades and thins as it goes off past the side)
     this.shells.forEach(sh => { const k = (now - sh.at) / sh.dur, arc = sh.straight ? 0 : 1, P = u => [sh.x0 + (sh.tx - sh.x0) * u, sh.y0 + (sh.ty - sh.y0) * u - Math.sin(Math.min(1, u) * Math.PI) * 90 * arc];
+      // 🛒 a lightning kill shot: a jagged bolt from the barrel to the tank, flickering
+      if (sh.kfx === "zap") { const e = Math.min(1, k), ex = sh.x0 + (sh.tx - sh.x0) * e, ey = sh.y0 + (sh.ty - sh.y0) * e, L = Math.hypot(ex - sh.x0, ey - sh.y0), n = Math.max(3, Math.round(L / 60));
+        g.save(); g.globalCompositeOperation = "lighter"; g.lineJoin = "round"; for (let pass = 0; pass < 2; pass++) { g.beginPath(); g.moveTo(sh.x0, sh.y0); for (let j = 1; j < n; j++) { const u = j / n; g.lineTo(sh.x0 + (ex - sh.x0) * u + rand(-8, 8), sh.y0 + (ey - sh.y0) * u + rand(-30, 30)); } g.lineTo(ex, ey);
+          g.strokeStyle = pass ? "#ffffff" : "rgba(167,139,250,.85)"; g.lineWidth = pass ? 3 : 14; g.shadowColor = "#8b5cf6"; g.shadowBlur = pass ? 0 : 24; g.stroke(); } g.restore(); return; }
+      // 🛒 a slime kill shot: a thick stream of green slime arcing over
+      if (sh.kfx === "slime") { if (k > 1.05) return; g.save(); for (let j = 0; j < 16; j++) { const u = Math.max(0, Math.min(1, k) - j * .035); if (u <= 0) break; const [x, y] = P(u), r = 18 - j * .8;
+          g.fillStyle = j % 3 ? "#65a30d" : "#a3e635"; g.beginPath(); g.arc(x + rand(-3, 3), y + rand(-3, 3), Math.max(4, r), 0, 6.283); g.fill(); } g.restore(); return; }
       const fade = sh.wide ? Math.max(0, Math.min(1, 1 - (k - .8) / .7)) : 1; if (fade <= 0) return; const [x, y] = P(k), [px, py] = P(Math.max(0, k - .3)), wd = sh.wide ? .4 + .6 * fade : 1;
       const gr = g.createLinearGradient(px, py, x, y); gr.addColorStop(0, "rgba(255,140,40,0)"); gr.addColorStop(.6, `rgba(255,190,90,${.55 * fade})`); gr.addColorStop(1, `rgba(255,250,230,${fade})`);
       g.save(); g.lineCap = "round"; g.shadowColor = "#ffb04a"; g.shadowBlur = 22; g.strokeStyle = gr; g.lineWidth = 12 * wd; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
@@ -8478,7 +8568,45 @@ const Tanks = {
       else if (f.k === "spark") { const t = (now - f.at) / 1000, x = f.x + f.vx * t, y = f.y + f.vy * t + 900 * t * t; g.globalAlpha = 1 - k; g.fillStyle = f.c; g.fillRect(x - 3, y - 3, 6, 6); g.globalAlpha = 1; }
       else if (f.k === "ring") { const R = 30 + 170 * e; g.strokeStyle = `rgba(255,230,190,${.7 * (1 - k)})`; g.lineWidth = 10 * (1 - k) + 1; g.beginPath(); g.arc(f.x, f.y, R, 0, 6.283); g.stroke(); }
       else if (f.k === "flash" || f.k === "boom") { const R = (f.R || 70) * (.4 + 1.1 * e), gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); gr.addColorStop(0, `rgba(255,250,225,${1 - k})`); gr.addColorStop(.4, f.dirt ? `rgba(150,110,70,${(1 - k) * .8})` : `rgba(255,160,60,${(1 - k) * .9})`); gr.addColorStop(1, "rgba(120,60,20,0)"); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, R, 0, 6.283); g.fill(); } }); },
-  drawTank(g, t, now) { if (t.arrive) return; const z = this.size(t), w = z.w, H = this.H, dir = t.s ? -1 : 1, left = t.s ? t.x - w : t.x, moving = Math.abs(t.v || 0) > 5;
+  // ---- 🛒 kill effects: how the destroyed tank looks while it goes (faded, lit up, tinted, melting), and the effect itself
+  kfxs: [],
+  KF: { banana: 2800, mango: 2800, zap: 2700, slime: 3600 },
+  kfxStart(t, now) { const z = this.size(t), x = this.cx(t), y = this.GY - this.H * .5, k = t.kfx, e = { k, x, y, w: z.w, at: now, bits: [] };
+    if (k === "banana" || k === "mango") for (let i = 0; i < 34; i++) { const a = rand(-Math.PI * .95, -Math.PI * .05); const v = rand(500, 1500); e.bits.push({ x: x + rand(-z.w * .35, z.w * .35), y: y + rand(-40, 40), vx: Math.cos(a) * v, vy: Math.sin(a) * v - rand(100, 400), r: rand(0, 6.28), vr: rand(-9, 9), s: rand(60, 110) }); }
+    if (k === "zap") for (let i = 0; i < 90; i++) e.bits.push({ x: x + rand(-z.w * .5, z.w * .5), y: this.GY - rand(5, this.H), vx: rand(-60, 60), vy: rand(-90, 30), s: rand(3, 7), c: ["#c4b5fd", "#9ca3af", "#e5e7eb", "#a78bfa"][i % 4] });
+    if (k === "slime") for (let i = 0; i < 16; i++) e.bits.push({ x: x + rand(-z.w * .45, z.w * .45), t0: rand(0, 1500), s: rand(8, 16), sp: rand(220, 420) });
+    this.kfxs.push(e); },
+  // how the tank itself looks a moment (a ms) into its kill effect: hide, alpha, a filter, squashed down (sy)
+  kfxLook(t, now) { const a = now - t.dead, k = t.kfx;
+    if (k === "banana" || k === "mango") return a > 260 ? { hide: 1 } : { a: 1 - a / 260 };
+    if (k === "zap") return a > 900 ? { hide: 1 } : { a: 1, filter: Math.floor(a / 60) % 2 ? "brightness(2.4) saturate(0)" : "brightness(1.3) sepia(1) hue-rotate(205deg) saturate(5)" };
+    if (k === "slime") { const f = "sepia(1) hue-rotate(48deg) saturate(4) brightness(.8)"; return a < 450 ? { a: 1, filter: f } : a < 1900 ? { a: 1, filter: f, sy: Math.max(.02, 1 - (a - 450) / 1450) } : { hide: 1 }; }
+    return { a: 1 }; },
+  drawTank(g, t, now) { if (t.dead && t.kfx) { const K = this.kfxLook(t, now); if (K.hide) return; g.save(); g.globalAlpha *= K.a != null ? K.a : 1;
+      if (K.sy && K.sy !== 1) { g.translate(0, this.GY); g.scale(1, K.sy); g.translate(0, -this.GY); } t._kf = K.filter || "none"; try { this.drawTank0(g, t, now); } finally { t._kf = null; g.restore(); } return; }
+    this.drawTank0(g, t, now); },
+  // the effects themselves, over the tanks
+  drawKfx(g, now) { const ok = n => this.sp(n), H = this.H, GY = this.GY;
+    for (let i = this.kfxs.length - 1; i >= 0; i--) { const e = this.kfxs[i], a = now - e.at; if (a > (this.KF[e.k] || 3000)) { this.kfxs.splice(i, 1); continue; } const T = a / 1000;
+      const anim = (name, cx, cy, h, ms) => { const A = ok(name); if (!A) return; const n = A.frames || 1, p = a / (ms || A.ms || 60); if (p >= n) return; const f = Math.floor(p), iw = A.img.naturalWidth / n, ih = A.img.naturalHeight, w = h * iw / ih;
+        g.save(); g.globalAlpha = Math.min(1, n - p); g.drawImage(A.img, f * iw, 0, iw, ih, cx - w / 2, cy - h / 2, w, h); g.restore(); };
+      if (e.k === "banana" || e.k === "mango") { anim("kill_" + e.k + "_burst", e.x, e.y - H * .4, H * 4);
+        const sp = ok("kill_" + e.k), emo = e.k === "banana" ? "🍌" : "🥭";
+        e.bits.forEach(b => { const x = b.x + b.vx * T, y = b.y + b.vy * T + 1300 * T * T; if (y > 1600 || x < -200 || x > 2760) return; g.save(); g.translate(x, y); g.rotate(b.r + b.vr * T); g.globalAlpha = Math.min(1, (2800 - a) / 400);
+          if (sp) { const iw = sp.img.naturalWidth / (sp.frames || 1), ih = sp.img.naturalHeight, k = b.s / Math.max(iw, ih); g.drawImage(sp.img, 0, 0, iw, ih, -iw * k / 2, -ih * k / 2, iw * k, ih * k); }
+          else { g.font = Math.round(b.s) + "px 'Segoe UI Emoji','Apple Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(emo, 0, 0); } g.restore(); }); }
+      else if (e.k === "zap") { anim("kill_zap", e.x, e.y - H * .2, H * 3.6);
+        if (a >= 900 && !e.fl) { e.fl = 1; this.fx.push({ k: "flash", x: e.x, y: e.y, at: now, life: 260, R: 380 }); }          // (the flash as it turns to dust)
+        if (a < 900) { g.save(); g.globalCompositeOperation = "lighter"; g.lineJoin = "round";            // lightning crawling all over the tank
+          for (let j = 0; j < 6; j++) { let px = e.x + rand(-e.w * .5, e.w * .5), py = GY - rand(10, H); g.beginPath(); g.moveTo(px, py); for (let m = 0; m < 6; m++) { px += rand(-60, 60); py += rand(-40, 40); g.lineTo(px, py); }
+            g.strokeStyle = j % 2 ? "rgba(196,181,253,.9)" : "rgba(147,197,253,.9)"; g.lineWidth = 7; g.stroke(); g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.stroke(); } g.restore(); }
+        else { const d = (a - 900) / 1800; e.bits.forEach(b => { const x = b.x + b.vx * (a - 900) / 1000, y = b.y + b.vy * (a - 900) / 1000 + 60 * d * d; g.globalAlpha = Math.max(0, 1 - d); g.fillStyle = b.c; g.fillRect(x, y, b.s, b.s); }); g.globalAlpha = 1; } }
+      else if (e.k === "slime") { anim("kill_slime", e.x, GY - H * .55, H * 3.2, 70);
+        const pw = e.w * .65 * Math.min(1, a / 1700), pa = a < 2800 ? 1 : Math.max(0, 1 - (a - 2800) / 800);          // the green puddle, spreading
+        if (pw > 4) { g.save(); g.globalAlpha = pa; g.fillStyle = "#4d7c0f"; g.beginPath(); g.ellipse(e.x, GY - 4, pw + 10, 16, 0, 0, 6.283); g.fill(); g.fillStyle = "#84cc16"; g.beginPath(); g.ellipse(e.x, GY - 8, pw, 12, 0, 0, 6.283); g.fill();
+          g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.ellipse(e.x - pw * .3, GY - 12, pw * .25, 3, 0, 0, 6.283); g.fill(); g.restore(); }
+        e.bits.forEach(b => { const t2 = a - b.t0; if (t2 < 0 || t2 > 1600) return; const top = GY - H * Math.max(.05, 1 - Math.min(1, (a - 450) / 1450)) * .9, y = Math.min(GY - 8, top + b.sp * t2 / 1000); g.fillStyle = "#65a30d"; g.beginPath(); g.ellipse(b.x, y, b.s * .55, b.s, 0, 0, 6.283); g.fill(); }); } } },
+  drawTank0(g, t, now) { if (t.arrive) return; const z = this.size(t), w = z.w, H = this.H, dir = t.s ? -1 : 1, left = t.s ? t.x - w : t.x, moving = Math.abs(t.v || 0) > 5;
     const sh = now - t.shake < 300 ? Math.sin((now - t.shake) / 18) * (t.heavy ? 16 : 6) * (1 - (now - t.shake) / 300) : 0, rc = now - t.recoil < 220 ? Math.sin((now - t.recoil) / 220 * Math.PI) * 18 : 0, sag = t.tracks ? 0 : 22;
     const a = this.sp("tank_" + t.team), A = n => this.sp("tank_" + t.team + "_" + n), dv = moving && t.tracks && t.turret && !t.dead && !t.play ? A("drive") : null;
     // which animation to show now: one that's playing (firing, the turret or the tracks being blown off), else the
@@ -8489,7 +8617,7 @@ const Tanks = {
       else if (!t.turret && A("turretfire")) { an = A("turretfire"); fi = Math.floor(now / (an.ms || 90)) % (an.frames || 1); } }                        // the turret burning (loops)
     g.save(); g.translate(left + sh, 0); if (t.s) { g.translate(w, 0); g.scale(-1, 1); }
     // worn: darker as its health goes; burnt black once destroyed
-    g.filter = t.obl ? "none" : t.dead ? "brightness(.25) saturate(.3)" : t.hp < 1 ? `brightness(${(.55 + .45 * t.hp).toFixed(2)})` : "none";
+    g.filter = t._kf ? t._kf : t.obl ? "none" : t.dead ? "brightness(.25) saturate(.3)" : t.hp < 1 ? `brightness(${(.55 + .45 * t.hp).toFixed(2)})` : "none";
     const top = this.GY - H;
     if (an) this.frame(g, an, fi, w, top, a);
     else if (dv) { const n = dv.frames || 1, step = 520 * (dv.ms || 80) / 1000;          // the tracks turn as far as it rolls: as before at full speed, slower when creeping, backwards when backing up
@@ -9454,13 +9582,14 @@ document.querySelectorAll("#testbar [data-t]").forEach(b => b.onclick = () => {
   else if (t === "lurk") Lurk.join(name, name, color);
   else if (t === "scroopboard") Scrap.showBoard();
   else if (t === "salvboard") Scrap.salvBoard();
-  else if (t === "scroop") { Scrap.setTeam(name, $("#tTeam").value); Scrap.dig(name, name, color, true, { side: $("#tSide").value, uni: +$("#tUni").value });
+  else if (t === "scroop") { Scrap.setTeam(name, $("#tTeam").value); Scrap.dig(name, name, color, true, { side: $("#tSide").value, uni: +$("#tUni").value, sfx: $("#tSfx").value });
     if (+$("#tUni").value === 1 && !Scrap.uniArt($("#tTeam").value)) toast("🎖 Uniform 1 " + ($("#tTeam").value || "(no team)") + " art isn't in OBS yet: the standard soldier is shown", true, 4000); }
   else if (t === "bolt") Bolt.run();
   else if (t === "train") Train.run();
   else if (t === "flags") Flags.run();
   else if (t === "flak") Flak.order("test", "Test", "#a3e635");
   else if (t === "barrel") Tanks.spawnBarrel();
+  else if (t === "store") Store.show();
   else if (t === "tanksim") [1, 2].forEach((n, i) => { if (!Tanks.slots[i] || Tanks.slots[i].dead || Tanks.slots[i].leaving) setTimeout(() => Tanks.cmd(n, "test" + n, ["Sim Green", "Sim Blue"][i], ["#ff7f50", "#1e90ff"][i]), i * 900); });      // (test tanks fill any empty side; no scrap or wins)
   else if (t === "tank1" || t === "tank2") Tanks.cmd(+t.slice(4), "test" + t.slice(4), "Tester" + t.slice(4), t === "tank1" ? "#ff7f50" : "#1e90ff");
   else if (t === "tboard") Tanks.board();
@@ -9717,6 +9846,8 @@ const Chat = {
       else if (/^!repair\b/i.test(msg) || msg.includes("kruuuuWrench1")) Tanks.repairCmd(login);          // (the wrench emote counts as !repair)
       else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
       else if (/^!fla(c)?kleaderboard\b/i.test(msg)) { if (Scrap.boardOk("flak")) Flak.board(); }
+      else if (/^!store\b/i.test(msg)) { if (Scrap.boardOk("store")) Store.show(); }                                   // 🛒 the store (once a minute at most)
+      else if (/^!buy\s+#?\d+/i.test(msg)) Store.buy(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!buy\s+#?(\d+)/i)[1]);
       else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
       else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
       else if (/^!uniform\s*[01]\b/i.test(msg)) Scrap.uniformCmd(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], +/[01]/.exec(msg.slice(8))[0]);
@@ -10160,7 +10291,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.fireb": s => Tanks.fireBarrel(s), "tank.unpark": s => Tanks.unpark(s), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st) => Tanks.add(s, k, n, c, team, st), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.fireb": s => Tanks.fireBarrel(s), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y) => Flak.show(name, color, i, n, x, y), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -10344,7 +10475,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "36eadf6", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f72166d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
