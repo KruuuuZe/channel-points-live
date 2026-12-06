@@ -8207,7 +8207,7 @@ const Tanks = {
   barrelBoom(s, now) { const b = this.barrel; if (!b || b.boomAt) return; b.boomAt = now; const x = b.x, y = this.GY + this.BDY - this.BH * .5;
     this.boom(x, y, this.sp("oil_barrel_boom") ? .9 : 2.6, now);
     for (let i = 0; i < 22; i++) this.fx.push({ k: "flame", x: x + rand(-40, 40), y: y + rand(-30, 30), vx: rand(-420, 420), vy: rand(-620, -160), r: rand(26, 54), at: now, life: rand(700, 1300) });
-    try { const ctx = Sound.init(), c = ctx && ctx.currentTime; if (c != null) { Sound.burst(c, 1.6, .3, "lowpass", 1600, 70); Sound.tone(c, 1.1, .22, 110, 34); } } catch (e) {}
+    // (silent: no sound for the barrel)
     const t = this.slots[s]; if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, x, this.GY - 420, 2);
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) + 200 : 1400;
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 600000); } }, D); },
@@ -10332,7 +10332,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6c87eab", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f81dc59", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
