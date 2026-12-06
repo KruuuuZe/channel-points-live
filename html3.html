@@ -2912,7 +2912,7 @@ const Scrap = {
       for (let j = 0; j < (last ? 10 : 16); j++) P.push({ type: "spark", x: hitX, y: hitY, vx: rand(-4, 6), vy: rand(-9, -2), life: 0, max: rand(250, 520),
         c: [[255, 214, 120], [255, 170, 80], [255, 245, 220]][j % 3], s: rand(1.8, 3), drag: .965, g: .3, trail: true });
       if (M) P.slice(-(last ? 10 : 16)).forEach(q => { q.vx = -q.vx; });          // (mirrored: the sparks fly the other way)
-      if (job.sfx) Store.hit(job.sfx, hitX, hitY);
+      if (job.sfx) Store.hit(job.sfx, p.x + 95, hitY);          // (in the middle of the pile: it's 190 px wide)
       if (last) this.breakApart(p, job);
       kick();
     }, 500 + i * SW + SW * .6);
@@ -10506,7 +10506,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0fcab2e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "72cd821", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
