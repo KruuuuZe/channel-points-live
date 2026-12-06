@@ -7582,7 +7582,8 @@ window.onRemote = c => {
   else if (c.cmd === "draw") Draw.msg(c);
   else if (c.cmd === "zoom") Zoom.msg(c);                                       // 🔲 Zoom Square, from the touchpad                                       // ✏️ drawing on the stream with your finger, from the touchpad
   else if (c.cmd === "lli") LiveLook.set(c.st);
-  else if (c.cmd === "warcd") War.set(c.st, !c.moving);          // ⏳ the war countdown: on/off, where, how big, which war and when
+  else if (c.cmd === "warcd") War.set(c.st, !c.moving);
+  else if (c.cmd === "scoutPos") { try { localStorage.setItem("kzScoutPos", c.v === "middle" ? "middle" : "top"); } catch (e) {} }          // ✈️ where the scout plane turns up by itself          // ⏳ the war countdown: on/off, where, how big, which war and when
   else if (c.cmd === "svidVol") SharedVid.setVol(c.vol);
   else if (c.cmd === "svid") SharedVid.set(c.st);                              // 🔗 a shared link's video, from the app                                // 📺 live look-in, from the app                  // from the Camera page (or a tap on the bag on the touchpad)
   else if (c.cmd === "effect" && c.name === "plane") toast(Plane.toggle() ? "✈️ Plane is on: touch the touchpad" : "✈️ Plane is away", false, 2500);
@@ -8875,7 +8876,9 @@ const Plane = {
   // ⏰ at 10 and 40 minutes past every hour (the PC's clock), the plane switches itself on and appears in the top left
   // corner (facing right) or the top right corner (facing left), picked at random, blinking for its first two seconds; then it's yours to fly as usual
   autoTick() { if (MIRROR) return; const d = new Date(), m = d.getMinutes(), key = d.toDateString() + " " + d.getHours() + ":" + m;
-    if ((m === 10 || m === 40) && this.autoKey !== key) { this.autoKey = key; if (!(this.on && this.shown && !this.leaving)) this.appear(Math.random() < .5 ? 260 : 2300, 190); } },
+    if ((m === 10 || m === 40) && this.autoKey !== key) { this.autoKey = key; if (!(this.on && this.shown && !this.leaving)) this.appear(Math.random() < .5 ? 260 : 2300, this.autoY()); } },
+  // (✈️ Scout: Top / Middle, set in the app: the top corners, or halfway down the left or right side)
+  autoY() { let v = "top"; try { v = localStorage.getItem("kzScoutPos") || "top"; } catch (e) {} return v === "middle" ? 720 : 190; },
   appear(x, y) { const now = performance.now(); if (!this.on) { this.on = true; this.prep(); }
     this.shown = true; this.leaving = false; this.dead = 0; this.down = this.again = false; this.fire = false;
     this.D = x < 1280 ? 1 : -1; this.x = this.gx = this.tx = x; this.y = this.gy = this.ty = y; this.vx = this.vy = 0;
@@ -10519,7 +10522,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0757396", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a927529", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
