@@ -2977,16 +2977,40 @@ const Store = {
   data() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   save(D) { try { localStorage.setItem(this.KEY, JSON.stringify(D)); } catch (e) {} },
   // the effect a viewer has on (the test bar's pick for its test tanks and test scroop)
-  killFx(k) { k = String(k || "").toLowerCase(); if (/^test\d$/.test(k)) { const v = $("#tKfx") && $("#tKfx").value; return v || ""; } const me = this.data()[k]; return me && me.kill || ""; },
-  scroopFx(k) { k = String(k || "").toLowerCase(); const me = this.data()[k], v = me && me.scroop; return v === "firescroop" ? "fire" : v === "zapscroop" ? "zap" : ""; },
+  // (rk / rs: 🎲 random — a different one of the ones they own each time)
+  pick(me, kind) { if (!me) return ""; const own = this.ITEMS.filter(it => it.kind === kind && me.own.includes(it.id)).map(it => it.id); if (!own.length) return "";
+    if (kind === "kill" ? me.rk : me.rs) return own[Math.floor(Math.random() * own.length)]; return own.includes(me[kind]) ? me[kind] : ""; },
+  killFx(k) { k = String(k || "").toLowerCase(); if (/^test\d$/.test(k)) { const v = $("#tKfx") && $("#tKfx").value; return v || ""; } return this.pick(this.data()[k], "kill"); },
+  scroopFx(k) { k = String(k || "").toLowerCase(); const v = this.pick(this.data()[k], "scroop"); return v === "firescroop" ? "fire" : v === "zapscroop" ? "zap" : ""; },
+  me(login) { const k = String(login || "").toLowerCase(), D = this.data(); return [k, D, D[k] || (D[k] = { own: [] })]; },
+  slot(w) { w = String(w || "").toLowerCase(); return /^(tank|kill)/.test(w) ? "kill" : /^scr/.test(w) ? "scroop" : ""; },
+  // !use 3: switch on something they own (it replaces whatever was on in that slot: tank or scroop)
+  use(login, name, color, n) { if (MIRROR) return; const it = this.ITEMS[(+n || 0) - 1]; if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
+    const [k, D, me] = this.me(login); if (!k) return; if (!me.own.includes(it.id)) return Scrap.note(name, color, "🛒 you don't own " + it.name + " yet: !buy " + n + " (" + fmt(it.cost) + " salvage)");
+    me[it.kind] = it.id; if (it.kind === "kill") me.rk = false; else me.rs = false; this.save(D); Scrap.note(name, color, it.emo + " " + it.name + " is on"); },
+  // !off tank / !off scroop / !off (both): back to normal
+  off(login, name, color, what) { if (MIRROR) return; const [k, D, me] = this.me(login); if (!k) return; const sl = this.slot(what), both = !sl;
+    if (both || sl === "kill") { me.kill = ""; me.rk = false; } if (both || sl === "scroop") { me.scroop = ""; me.rs = false; } this.save(D);
+    Scrap.note(name, color, (both ? "tank and scroop effects" : sl === "kill" ? "tank kill effect" : "scroop effect") + " off"); },
+  // !random tank / !random scroop: a different one of theirs each time
+  random(login, name, color, what) { if (MIRROR) return; const sl = this.slot(what); if (!sl) return Scrap.note(name, color, "🎲 type !random tank or !random scroop");
+    const [k, D, me] = this.me(login); if (!k) return; const own = this.ITEMS.filter(it => it.kind === sl && me.own.includes(it.id));
+    if (!own.length) return Scrap.note(name, color, "🎲 you don't own any " + (sl === "kill" ? "tank kill" : "scroop") + " effects yet (!store)");
+    if (sl === "kill") me.rk = true; else me.rs = true; this.save(D); Scrap.note(name, color, "🎲 random " + (sl === "kill" ? "tank kill" : "scroop") + " effect on: " + own.map(it => it.emo).join(" ")); },
+  // !mine: what they own and what's on
+  mine(login, name, color) { if (MIRROR) return; const [k, D, me] = this.me(login); if (!k) return; if (!me.own.length) return Scrap.note(name, color, "🛒 nothing bought yet (type !store)");
+    const part = (kind, lbl) => { const own = this.ITEMS.filter(it => it.kind === kind && me.own.includes(it.id)); if (!own.length) return "";
+      const on = (kind === "kill" ? me.rk : me.rs) ? "🎲 random" : (this.ITEMS.find(it => it.id === me[kind] && me.own.includes(it.id)) || {}).name || "off";
+      return lbl + ": " + on + " (owns " + own.map(it => it.emo).join(" ") + ")"; };
+    Scrap.note(name, color, [part("kill", "Tank"), part("scroop", "Scroop")].filter(Boolean).join(" · ")); },
   buy(login, name, color, n) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; const it = this.ITEMS[(+n || 0) - 1];
     if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
     const D = this.data(), me = D[k] || (D[k] = { own: [] });
-    if (me.own.includes(it.id)) { me[it.kind] = it.id; this.save(D); return Scrap.note(name, color, it.emo + " " + it.name + " is on"); }
+    if (me.own.includes(it.id)) return Scrap.note(name, color, it.emo + " " + it.name + " is already yours · type !use " + n + " to switch it on");
     Scrap.build(); const u = Scrap.all && Scrap.all.users[k], have = u ? u.pts || 0 : 0;
     if (have < it.cost) return Scrap.note(name, color, "🛒 " + it.name + " costs " + fmt(it.cost) + " salvage (has " + fmt(have) + ")");
     u.pts -= it.cost; const d = Scrap.data && Scrap.data.users[k]; if (d) d.pts = Math.max(0, (d.pts || 0) - it.cost); Scrap.save();
-    me.own.push(it.id); me[it.kind] = it.id; this.save(D);
+    me.own.push(it.id); me[it.kind] = it.id; if (it.kind === "kill") me.rk = false; else me.rs = false; this.save(D);          // (bought: switched on straight away)
     Scrap.note(name, color, "🛒 bought " + it.emo + " " + it.name + "! −" + fmt(it.cost) + " salvage"); },
   // !store: a banner drops in along the very top of the screen and everything for sale scrolls across it once (with how
   // to buy), then it goes away
@@ -2996,7 +3020,7 @@ const Store = {
     const how = '<span class="how">Type <b>!buy</b> and the number to buy · e.g. <b>!buy 1</b></span>';
     let h = '<div class="bx"></div><div class="tk"><span class="hd">🛒 SALVAGE STORE</span>' + how;
     this.ITEMS.forEach((it, i) => { const a = ok(it.icon); h += '<span class="dot"></span><span class="it"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + " salvage</span></span>"; });
-    h += '<span class="dot"></span>' + how + "</div>"; box.innerHTML = h;
+    h += '<span class="dot"></span>' + how + '<span class="dot"></span><span class="how"><b>!use #</b> to switch · <b>!off tank</b> / <b>!off scroop</b> · <b>!random tank</b> / <b>!random scroop</b> · <b>!mine</b></span></div>'; box.innerHTML = h;
     const tk = box.querySelector(".tk"); clearTimeout(this.t); box.classList.add("on"); document.body.classList.add("storeon");
     const W = tk.scrollWidth, ms = (2560 + W) / this.SPEED * 1000;
     tk.animate([{ transform: "translateX(2560px)" }, { transform: "translateX(" + -W + "px)" }], { duration: ms, delay: 400, easing: "linear", fill: "both" });
@@ -9847,6 +9871,10 @@ const Chat = {
       else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
       else if (/^!fla(c)?kleaderboard\b/i.test(msg)) { if (Scrap.boardOk("flak")) Flak.board(); }
       else if (/^!store\b/i.test(msg)) { if (Scrap.boardOk("store")) Store.show(); }                                   // 🛒 the store (once a minute at most)
+      else if (/^!use\s+#?\d+/i.test(msg)) Store.use(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!use\s+#?(\d+)/i)[1]);
+      else if (/^!off\b/i.test(msg)) Store.off(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!off\s+(\S+)/i) || [])[1]);
+      else if (/^!random\b/i.test(msg)) Store.random(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!random\s+(\S+)/i) || [])[1]);
+      else if (/^!mine\b/i.test(msg)) Store.mine(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       else if (/^!buy\s+#?\d+/i.test(msg)) Store.buy(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!buy\s+#?(\d+)/i)[1]);
       else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
       else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
@@ -10475,7 +10503,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f72166d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "dcfa5c0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
