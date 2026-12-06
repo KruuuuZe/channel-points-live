@@ -8307,7 +8307,7 @@ const Tanks = {
   aimGun(s, ang) { const t = this.slots[s]; if (t) { t.aimTo = +ang || 0; t.aimUntil = 0; } },
   // a tank shoots the barrel (a straight round, as in battle)
   fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x, ty = this.GY + this.BDY - this.BH * .5;
-    t.recoil = now; t.aimUntil = now + 800;          // (no firing animation here: the gun stays aimed down; it turns back up after)
+    t.recoil = now; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
     this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / 4.5, hit: true, kind: "hit", straight: 1, barrel: 1 });
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });
     for (let i = 0; i < 6; i++) this.fx.push({ k: "smoke", x: m[0], y: m[1], vx: dir * rand(30, 120), vy: rand(-60, -10), r: rand(20, 40), at: now, life: rand(700, 1200) }); },
@@ -8567,8 +8567,7 @@ const Tanks = {
     if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now >= this.barrel.wait) { const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
       const t = this.slots.filter(x => x && !x.dead && !x.leaving && !x.arrive).sort((a, b) => a.born - b.born)[0];
       if (t && t.park) { this.unpark(t.s); Mirror.fwd("tank.unpark", [t.s]); }
-      else if (t && inPlace(t) && !this.shells.some(sh => sh.s === t.s)) { if (!t.aimFire) { const ang = this.aimAt(t); this.aimGun(t.s, ang); Mirror.fwd("tank.aim", [t.s, ang]); t.aimFire = now + 650; }          // (its gun turns down to point at it first)
-        else if (now >= t.aimFire) { t.aimFire = 0; this.fireBarrel(t.s); Mirror.fwd("tank.fireb", [t.s]); t.nextShot = Math.max(t.nextShot, now + 2400); } } }
+      else if (t && inPlace(t) && !this.shells.some(sh => sh.s === t.s)) { this.fireBarrel(t.s); Mirror.fwd("tank.fireb", [t.s]); t.nextShot = Math.max(t.nextShot, now + 2400); } }          // (fired as it is: the gun isn't turned down)
     // OBS: they take turns firing while both are out and in place
     if (!MIRROR) this.slots.forEach(t => { const e = t && this.slots[1 - t.s]; if (!t || !e || t.dead || e.dead || t.leaving || e.leaving) return;
       const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40; if (!inPlace(t) || !inPlace(e)) { t.nextShot = Math.max(t.nextShot, now + 1200); return; }
@@ -10520,7 +10519,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2be0b0a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "0757396", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
