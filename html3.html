@@ -303,7 +303,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .warcd .fc::before{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:0 6px 14px #000a,inset 0 0 0 2px #7c3aed55;z-index:4;pointer-events:none}
 .warcd.done .tt b{animation:wcDone 1s infinite} @keyframes wcDone{50%{filter:drop-shadow(0 0 18px #c6f432) brightness(1.4)}}
 .warcd-sh{position:absolute;left:0;top:0;width:1000px;height:360px;pointer-events:none;will-change:transform,opacity}
-#warcd .crk{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:9;pointer-events:none}
+#warcd .crk{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;clip-path:inset(0 round 40px);z-index:9;pointer-events:none}          /* (the cracks stay inside the box) */
 #scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
 #scrap .heap{position:absolute;bottom:0;width:190px;height:118px;transform-origin:50% 100%;transform:translateY(160px) scaleY(.4);opacity:0;
   transition:transform .9s cubic-bezier(.3,1.4,.4,1),opacity .5s}
@@ -10339,7 +10339,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "68609f3", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "4105eb6", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
