@@ -8702,10 +8702,10 @@ const Tanks = {
     if (!t.dead && t.hp < .6 && Math.random() < (t.hp < .3 ? .5 : .2)) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-w * .25, w * .25), y: top + H * .35, vx: rand(-20, 20), vy: rand(-110, -50), r: rand(20, 40), at: now, life: rand(900, 1500), dark: 1 });
     if (t.dead && Math.random() < .6) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-w * .3, w * .3), y: top + H * .45, vx: rand(-20, 20), vy: rand(-140, -60), r: rand(30, 60), at: now, life: rand(1200, 2000), dark: 1 });
     // name (their Twitch color) and health bar above it
-    // (parked: over its barrel, the part that shows. Going in or out of its parked spot, the name glides between the two
-    // places instead of jumping: pk eases from 0 (out) to 1 (parked))
-    { const tn = t.nT ? Math.min(.1, (now - t.nT) / 1000) : 1; t.nT = now; const want = t.park ? 1 : 0; t.pk = t.pk == null ? want : t.pk + (want - t.pk) * Math.min(1, tn * 4); if (Math.abs(t.pk - want) < .002) t.pk = want; }
-    let cx = this.cx(t); if (t.pk) { const pcx = Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)); cx += (pcx - cx) * t.pk; } const ny = top - 70, bw = 260;
+    // (parked: over its barrel, the part that shows. In between, the name's place follows how far the tank has backed
+    // off the screen, so it slides along smoothly with the tank the whole way: pk is 0 at its fighting spot, 1 parked)
+    const off = t.s ? t.x - (2560 - 12) : 12 - t.x, pk = t.dead ? 0 : Math.max(0, Math.min(1, off / (12 + w * .75)));
+    let cx = this.cx(t); if (pk) { const pcx = Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)); cx += (pcx - cx) * pk; } const ny = top - 70, bw = 260;
     g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif";
     { const nw = Math.max(g.measureText(t.name).width, bw + 8) / 2 + 20; cx = Math.max(nw, Math.min(2560 - nw, cx)); }       // (a long name is kept whole on screen, the bar under it moving with it)
     g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, cx, ny); g.fillStyle = t.color; g.fillText(t.name, cx, ny);
@@ -10541,7 +10541,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c91ad9d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "4324837", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
