@@ -8343,7 +8343,14 @@ const Tanks = {
     // barrel, is skipped: the barrel's already there)
     if (b.boomAt) { const B = this.sp("oil_barrel_boom"); if (!B) return; const n = B.frames || 1, ms = (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1), p = Math.min(n - 1, (n > 1 ? 1 : 0) + (now - b.boomAt) / ms), f0 = Math.floor(p), f1 = Math.min(n - 1, f0 + 1), u = p - f0;
       const iw = B.img.naturalWidth / n, ih = B.img.naturalHeight, h = BH * 3, w = h * iw / ih, X = x - w / 2, Y = GY + 15 - h;
-      g.save(); const fo = Math.max(0, Math.min(1, 1 - ((now - b.boomAt) / ms - (n - 1)) * ms / 400)); g.globalAlpha = fo; g.drawImage(B.img, f0 * iw, 0, iw, ih, X, Y, w, h); if (u > 0 && f1 !== f0) { g.globalAlpha = u * fo; g.drawImage(B.img, f1 * iw, 0, iw, ih, X, Y, w, h); } g.restore(); return; }
+      // (drawn through a small canvas whose top and sides fade to nothing, so if the art ever reaches the edge of its
+      // frame there's no straight cut-off line, just a soft fade)
+      const fo = Math.max(0, Math.min(1, 1 - ((now - b.boomAt) / ms - (n - 1)) * ms / 400)), cw = Math.ceil(w), ch = Math.ceil(h);
+      const c = this.bc || (this.bc = document.createElement("canvas")); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const z = c.getContext("2d");
+      z.globalCompositeOperation = "source-over"; z.clearRect(0, 0, cw, ch); z.globalAlpha = 1; z.drawImage(B.img, f0 * iw, 0, iw, ih, 0, 0, cw, ch); if (u > 0 && f1 !== f0) { z.globalAlpha = u; z.drawImage(B.img, f1 * iw, 0, iw, ih, 0, 0, cw, ch); z.globalAlpha = 1; }
+      z.globalCompositeOperation = "destination-in"; const gv = z.createLinearGradient(0, 0, 0, ch); gv.addColorStop(0, "rgba(0,0,0,0)"); gv.addColorStop(.2, "rgba(0,0,0,1)"); gv.addColorStop(1, "rgba(0,0,0,1)"); z.fillStyle = gv; z.fillRect(0, 0, cw, ch);
+      const gh = z.createLinearGradient(0, 0, cw, 0); gh.addColorStop(0, "rgba(0,0,0,0)"); gh.addColorStop(.1, "rgba(0,0,0,1)"); gh.addColorStop(.9, "rgba(0,0,0,1)"); gh.addColorStop(1, "rgba(0,0,0,0)"); z.fillStyle = gh; z.fillRect(0, 0, cw, ch);
+      g.save(); g.globalAlpha = fo; g.drawImage(c, X, Y); g.restore(); return; }
     const a = Math.min(1, (now - b.at) / 500);                                                       // (it fades in)
     g.save(); g.globalAlpha = a;
     const A = this.sp("oil_barrel_burn") || this.sp("oil_barrel");
@@ -10541,7 +10548,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "4324837", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "873c65e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
