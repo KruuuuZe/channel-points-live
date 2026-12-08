@@ -9988,6 +9988,9 @@ const Chat = {
     const pm = line.indexOf(" PRIVMSG ");
     if (pm > 0) {
       const login = (line.match(/ :([^!]+)!/) || [])[1] || "";
+      // (chat bots, like Nightbot listing the commands, don't trigger anything: their messages count as empty here)
+      const bot = /^(nightbot|streamelements|moobot|fossabot|streamlabs|wizebot|sery_bot|botrixoficial|kofistreambot|soundalerts|pokemoncommunitygame|blerp)$/i.test(login);
+      if (bot) return;
       const msg = line.slice(line.indexOf(" :", pm) + 2).trim();
       AutoFx.chat(login); Scrap.chatter(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       if (/\bpig(s|gy|gies)?\b/i.test(msg) && Date.now() - (window.kzPigAt || 0) > 60000) { window.kzPigAt = Date.now(); Pig.run(); }          // 🐷 someone said "pig": the flying pig (once a minute at most)
@@ -10642,7 +10645,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0c74842", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2beed98", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
