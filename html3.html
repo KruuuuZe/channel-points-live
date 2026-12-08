@@ -8761,7 +8761,7 @@ const Tanks = {
     else if (t.play) { const p = A(t.play.n), f = p ? Math.floor((now - t.play.at) / (p.ms || 80)) : 99; if (p && f < (p.frames || 1)) { an = p; fi = f; } else t.play = null; }
     // (tracked: drawn from its normal picture, whole, its wheels wobbling as it moves (below): its "tracked" animation
     // isn't used, it drew some tanks broken in two and dropping to the bottom)
-    if (!an && !dv && a && !t.dead) { if (!t.turret && A("turretfire")) { an = A("turretfire"); fi = Math.floor(now / (an.ms || 90)) % (an.frames || 1); } }                        // the turret burning (loops)
+    // (the turret-on-fire animation isn't used: its frames are framed differently from the still and the tank came out cut off at the bottom; the still is drawn and flames are added on the turret instead)
     g.save(); g.translate(left + sh, 0); if (t.s) { g.translate(w, 0); g.scale(-1, 1); }
     // worn: darker as its health goes; burnt black once destroyed
     g.filter = t._kf ? t._kf : t.obl ? "none" : t.dead ? "brightness(.25) saturate(.3)" : t.hp < 1 ? `brightness(${(.55 + .45 * t.hp).toFixed(2)})` : "none";
@@ -10645,7 +10645,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2beed98", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "952867f", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
