@@ -8759,8 +8759,8 @@ const Tanks = {
     // last frame of the one that matches how it's broken (so it stays looking like its art), else the cut-up picture
     let an = null, fi = 0; if (t.kfa && A(t.kfa)) { an = A(t.kfa); fi = Math.min((an.frames || 1) - 1, Math.floor((now - t.dead) / (an.ms || 85))); } else if (t.obl && A("destroyed")) { an = A("destroyed"); fi = Math.min((an.frames || 1) - 1, Math.floor((now - t.dead) / (an.ms || 90))); }
     else if (t.play) { const p = A(t.play.n), f = p ? Math.floor((now - t.play.at) / (p.ms || 80)) : 99; if (p && f < (p.frames || 1)) { an = p; fi = f; } else t.play = null; }
-    // (tracked: drawn as its normal picture, whole and steady: its "tracked" animation isn't used, it drew some tanks
-    // broken in two and bouncing)
+    // (tracked: drawn from its normal picture, whole, its wheels wobbling as it moves (below): its "tracked" animation
+    // isn't used, it drew some tanks broken in two and dropping to the bottom)
     if (!an && !dv && a && !t.dead) { if (!t.turret && A("turretfire")) { an = A("turretfire"); fi = Math.floor(now / (an.ms || 90)) % (an.frames || 1); } }                        // the turret burning (loops)
     g.save(); g.translate(left + sh, 0); if (t.s) { g.translate(w, 0); g.scale(-1, 1); }
     // worn: darker as its health goes; burnt black once destroyed
@@ -8774,7 +8774,7 @@ const Tanks = {
       // tracked and moving: the track stays put; the wheels inside it (the middle of the running gear) bob up and down a
       // little, each on its own, out of line. The hull doesn't move
       slice(c.trk, c.y1, 0, 0);
-      if (false && !t.tracks && moving) { const n = 7, f0 = c.trk + (c.y1 - c.trk) * .22, f1 = c.trk + (c.y1 - c.trk) * .82, h0 = Y(f0), h1 = Y(f1);
+      if (!t.tracks && moving) { const n = 7, f0 = c.trk + (c.y1 - c.trk) * .22, f1 = c.trk + (c.y1 - c.trk) * .82, h0 = Y(f0), h1 = Y(f1);
         for (let i = 0; i < n; i++) { const dy = Math.sin(now / 85 + i * 1.9) * 2.2; g.drawImage(a.img, sx + sw * (i + .08) / n, f0 * ih, sw * .84 / n, (f1 - f0) * ih, w * (i + .08) / n, top + h0 + dy, w * .84 / n, h1 - h0); } }
       slice(c.ring, c.trk, 0, 0); if (!t.tgone) { if (t.aimA) { const px = w * .45, py = top + Y(c.ring); g.save(); g.translate(px, py); g.rotate(t.aimA); g.translate(-px, -py); slice(c.y0, c.ring, -rc, 0); g.restore(); } else slice(c.y0, c.ring, -rc, 0); } }          // (aiming down at an oil barrel: the turret turns)
     else this.drawn(g, t, w, H, top, rc, sag);
@@ -10642,7 +10642,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "4964b69", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "0c74842", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
