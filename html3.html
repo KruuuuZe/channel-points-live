@@ -9993,7 +9993,6 @@ const Chat = {
       if (bot) return;
       const msg = line.slice(line.indexOf(" :", pm) + 2).trim();
       AutoFx.chat(login); Scrap.chatter(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      if (/\bpig(s|gy|gies)?\b/i.test(msg) && Date.now() - (window.kzPigAt || 0) > 60000) { window.kzPigAt = Date.now(); Pig.run(); }          // 🐷 someone said "pig": the flying pig (once a minute at most)
       WatchStreak.posted(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       if (/^!lurk\b/i.test(msg)) Recent.note("lurk", tags["display-name"] || login, 1, tags.color || chatColors[tags["user-id"]]);
       if (/^!lurk\b/i.test(msg)) Lurk.join(tags["display-name"] || login, login, tags.color || chatColors[tags["user-id"]]);
@@ -10645,7 +10644,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "952867f", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b2d0c9a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
