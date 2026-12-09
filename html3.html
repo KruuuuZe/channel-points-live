@@ -449,6 +449,8 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 #svid .plate img{width:52px;height:52px;border-radius:50%;display:block}
 #svid .plate b{font:900 38px/1 "Segoe UI",sans-serif;letter-spacing:.02em;background:linear-gradient(90deg,#bef264,#4ade80 45%,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
 #svid .plate:empty{display:none}
+#svid .plate.bot{top:auto;bottom:4px}
+#svid .plate i{font:italic 800 28px/1 "Segoe UI",sans-serif;color:#e9d5ff;filter:drop-shadow(0 2px 0 #000)}
 #svid .box iframe,#svid .box > div,#svid .box img{width:100%;height:100%;border:0;display:block;object-fit:contain}
 /* 📺 live look-in */
 #lli{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;transform:scale(1.04);transition:opacity .6s,transform .7s cubic-bezier(.2,.8,.2,1)}
@@ -606,7 +608,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
   <canvas id="tankbcv" width="2560" height="1440"></canvas><canvas id="flakcv" width="2560" height="1440"></canvas><div id="flakloot"></div><div id="salvbar"></div><div id="salvboard"></div>
   <canvas id="planecv" width="2560" height="1440"></canvas>
   <canvas id="mediccv" width="2560" height="1440"></canvas>
-  <div id="svid"><div class="frm"><div class="plate"></div></div><div class="box"></div></div>
+  <div id="svid"><div class="frm"><div class="plate"></div><div class="plate bot"></div></div><div class="box"></div></div>
   <div id="lli"><div class="bd"></div></div>
   <canvas id="gemcv" width="2560" height="1440"></canvas>
   <canvas id="dicecv" width="2560" height="1440"></canvas>
@@ -7974,13 +7976,16 @@ const SharedVid = {
   ended(why) { const k = this.key; this.close(); $("#svid").classList.remove("on"); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "svidEnded", key: k, why }); },
   /* the left ¾ (1920×1080): a frame with the sharer's name on its top edge, the video snug inside it */
   place(it, ar) { const box = $("#svid .box"), frm = $("#svid .frm"), tall = it.kind === "yt" && it.short, B = 34, T = 74, G = 12, AW = 1920, AH = 1080;     // G: room for the green ring's glow at the edges
-    ar = ar || (tall ? 9 / 16 : 16 / 9); const BB = it.kind === "img" || it.kind === "live" ? B : T;      // (a video with a countdown: a bottom band for it, as tall as the name's)                                            // (a picture: its own shape, as big as fits, the frame hugging it)
+    ar = ar || (tall ? 9 / 16 : 16 / 9); const BB = it.kind === "img" || (it.kind === "live" && !it.ch) ? B : T;      // (a video with a countdown: a bottom band for it, as tall as the name's)                                            // (a picture: its own shape, as big as fits, the frame hugging it)
     const mw = AW - 2 * G - 2 * B, mh = AH - 2 * G - T - BB, w = Math.round(Math.min(mw, mh * ar)), h = Math.round(Math.min(mh, w / ar)), fw = w + 2 * B, fx = Math.round((AW - fw) / 2);
     Object.assign(frm.style, { left: fx + "px", top: G + "px", width: fw + "px", height: h + T + BB + "px" });
     Object.assign(box.style, { left: fx + B + "px", top: G + T + "px", width: w + "px", height: h + "px" });
     this.plate(it); },
-  plate(it) { const pl = $("#svid .plate"), who = String(it.from || "").trim().slice(0, 30); if (pl.dataset.who === who) return; pl.dataset.who = who; pl.innerHTML = "";
-    if (who) { const b = document.createElement("b"); b.textContent = who; pl.append(b); } },        // just the sharer's name (no logo)
+  // top edge: "Shared by" and the sharer's name; bottom edge: the streamer whose channel the clip / video is from
+  plate(it) { const set = (pl, txt, lead) => { const k = (lead || "") + "|" + txt; if (pl.dataset.who === k) return; pl.dataset.who = k; pl.innerHTML = "";
+      if (!txt) return; if (lead) { const i = document.createElement("i"); i.textContent = lead; pl.append(i); } const b = document.createElement("b"); b.textContent = txt; pl.append(b); };
+    set($("#svid .plate:not(.bot)"), String(it.from || "").trim().slice(0, 30), "Shared by");
+    set($("#svid .plate.bot"), it.kind === "img" ? "" : String(it.ch || "").trim().slice(0, 30), ""); },
   vol: 1,
   setVol(v) { this.vol = Math.max(0, Math.min(1, +v)); if (isNaN(this.vol)) this.vol = 1; const p = this.player; if (!p) return;
     try { if (p.setVolume && p.unMute) { p.unMute(); p.setVolume(Math.round(this.vol * 100)); } else if (p.setVolume) { p.setMuted(false); p.setVolume(this.vol); } } catch (e) {} },
@@ -10644,7 +10649,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b2d0c9a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "1e5426c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
