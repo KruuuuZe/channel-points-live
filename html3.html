@@ -10057,7 +10057,7 @@ const Chat = {
    glow in the windows (a second window on the right if it's marked), each lurker's head in one, and everyone's names
    stacked neatly on the tower below the windows. 6 s later the tower sinks. No sound effects.
    The tower art comes from the app's Art screen (with the door and window marked); until then a drawn tower is used.
-   Lurkers stay inside (saved) until they type something else in chat. */
+   Lurkers stay inside (saved) until they type something else in chat (chat in the first 5 minutes after !lurk doesn't count). */
 const Lurk = {
   KEY: "cpo3_lurkers",
   list: [], heads: {}, q: [], busy: false, up: false, lowerT: null, arriving: new Set(),
@@ -10070,7 +10070,7 @@ const Lurk = {
   save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.list)); } catch (e) {} this.sign(); },
   // the touchpad copy: the same lurkers as OBS ([key, name, colour] for each); new ones take their seat quietly
   sync(L) { const want = new Map(L.map(([k, name, color]) => [k, { k, name, color, t: Date.now() }]));
-    this.list.slice().forEach(x => { if (!want.has(x.k) && !this.arriving.has(x.k)) this.leave(x.k); });
+    this.list.slice().forEach(x => { if (!want.has(x.k) && !this.arriving.has(x.k)) this.leave(x.k, true); });
     want.forEach((e, k) => { if (this.list.some(x => x.k === k)) return; this.list.push(e); if (this.up && this.G) { this.seat(e); this.layout(); } });
     this.sign(); },
   sign() { const n = this.list.length; $("#towerSign").textContent = n ? `LURKERS · ${n}` : "LURKERS"; },
@@ -10083,10 +10083,12 @@ const Lurk = {
     this.arriving.add(k);
     this.q.push(k); if (!this.busy) this.next();
   },
-  leave(login) {
+  GRACE: 5 * 60 * 1000,          // chatting within 5 minutes of !lurk doesn't take them out of the tower
+  leave(login, force) {
     const k = (login || "").toLowerCase();
     const i = this.list.findIndex(x => x.k === k);
     if (i < 0) return;
+    if (!force && !MIRROR && Date.now() - (this.list[i].t || 0) < this.GRACE) return;
     Mirror.fwd("Lurk.leave", [k]);
     this.list.splice(i, 1); this.save();
     this.q = this.q.filter(x => x !== k); this.arriving.delete(k);
@@ -10462,7 +10464,7 @@ Mirror.ON = {
   "Alerts.sub": (...a) => Alerts.sub(...a), "Alerts.follow": (...a) => Alerts.follow(...a), "Alerts.bits": (...a) => Alerts.bits(...a),
   "Alerts.streak": (...a) => Alerts.streak(...a), "Alerts.raid": (...a) => Alerts.raid(...a), "Alerts.raidFx": (...a) => Alerts.raidFx(...a), "Alerts.special": (...a) => Alerts.special(...a),
   "Gifts.gift": (...a) => Gifts.gift(...a), "Gifts.recipient": n => Gifts.recipient(n),
-  "Lurk.join": (...a) => Lurk.join(...a), "Lurk.leave": k => Lurk.leave(k), "Wanted.set": n => Wanted.set(n),
+  "Lurk.join": (...a) => Lurk.join(...a), "Lurk.leave": k => Lurk.leave(k, true), "Wanted.set": n => Wanted.set(n),
   "Face.fire": () => Face.fire(), "Face.bark": () => Face.bark(), "Face.doAction": () => Face.doAction(),
   snow: (x, name, color) => { Face.snowIn = [x, name, color]; }, "snow.at": (x, name) => { Face.snowAt = [x, name]; },
   "Scrap.spawn": (x, i) => { const a = []; a[+i || 0] = [1, x]; Scrap.sync(a); },
@@ -10659,7 +10661,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "55991a0", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "50f8e86", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
