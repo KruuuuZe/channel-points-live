@@ -7353,14 +7353,15 @@ const Dice = {
         else { c.y = this.FLOOR - this.S / 2; if (c.restAt != null || c.glow > 0) c.glow = Math.min(1, c.glow + .03 * dt); }
       }
       // a moving bit gem that bumps into a die sends it flying: a really hard toss all over the screen (sometimes up to the top)
-      if (!MIRROR) for (const gm of BitGems.list) { if (!(gm.held || gm.air || gm.topSpin || Math.abs(gm.vx || 0) > .3 || gm.walk || gm.lie)) continue;
+      // (only once every 15 minutes: after a die is knocked by a gem, gems pass by the dice until 15 minutes are up)
+      if (!MIRROR && Date.now() >= (this.gemCool || 0)) { let hit = false; for (const gm of BitGems.list) { if (!(gm.held || gm.air || gm.topSpin || Math.abs(gm.vx || 0) > .3 || gm.walk || gm.lie)) continue;
         const d = BitGems.dims(gm), gx = gm.x, gy = gm.y - d.H * .55, gr = d.W * .5;
         for (const c of this.list) { if (c.held || now < (c.kickAt || 0)) continue; const dx = c.x - gx, dy = c.y - gy, dist = Math.hypot(dx, dy);
           if (dist < gr + this.S * .5) { const dir = Math.sign(dx || (gm.vx || 0) || 1), push = Math.min(1.4, 1 + Math.abs(gm.vx || 0) / 40);
             c.st = "air"; c.glow = 0; c.restAt = null; c.kickAt = now + 900; c.q = Math.floor(c.a / Q);
             c.vx = dir * rand(22, 42) * push; c.vy = -rand(26, 50); c.va = dir * rand(.35, .7);
             this.clack(1); setTimeout(() => this.clack(.7), 40);
-            this.puff("kick", c); } } }
+            this.puff("kick", c); hit = true; } } } if (hit) this.gemCool = Date.now() + 15 * 60 * 1000; }
       // the two dice knock into each other instead of passing through
       const [a, b] = this.list; if (!MIRROR && a && b && !a.held && !b.held) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, need = this.S * 1.02;
         if (d < need) { const nx = dx / d, ny = dy / d, p = (need - d) / 2; a.x -= nx * p; b.x += nx * p; if (a.st === "air" || b.st === "air") { a.y -= ny * p; b.y += ny * p; }
@@ -10661,7 +10662,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "50f8e86", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "af699dc", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
