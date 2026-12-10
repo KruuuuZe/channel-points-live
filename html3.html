@@ -7022,7 +7022,7 @@ const BitGems = {
   IDLE: ["gem_sparkle", "gem_pulse", "gem_fire", "gem_glint", "gem_turn", "gem_bounce", "gem_twirl", "gem_sway", "gem_shiver", "gem_heart", "gem_bubbles", "gem_orbit", "gem_snow", "gem_galaxy", "gem_jelly"],
   TURNS: { gem_turn: 1, gem_twirl: 2 },  // animations where the stone turns round (the engraved name turns with it)                     // gems never go into the 800 px next to the right side of the screen
   load() { try { this.list = (JSON.parse(localStorage.getItem(this.KEY)) || []).map(g => this.make(g)); } catch (e) { this.list = []; } if (this.list.length) this.start(); },
-  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.list.map(g => ({ name: g.name, bits: g.bits, x: Math.round(g.x) })))); } catch (e) {} },
+  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.list.map(g => ({ name: g.name, bits: g.bits, color: g.color || "", x: Math.round(g.x) })))); } catch (e) {} },
   Wd(bits) { return Math.round((150 + Math.min(150, Math.log10(Math.max(1, bits)) * 36)) * .56); },     // width of the diamond: 1 bit ≈ 84 px, 10k bits ≈ 165 px
   // the diamond's outline points (point at 0,0, standing up): point, girdle corners, table corners
   dims(c) { const W = c.w * (1 + c.pulse * .1), H = W * .64, PAV = H * .62; return { W, H, PAV, CR: H - PAV, tw: W * .56 }; },
@@ -7035,7 +7035,7 @@ const BitGems = {
       e1 = ys[0], e2 = ys[side > 0 ? 2 : 1], mx = Math.max(...ys); const score = -(Math.abs(e1 - mx) + Math.abs(e2 - mx)); if (score > bestScore) { bestScore = score; best = cand; } }
     return best; },
   lo(c) { return c.w / 2 + 20; }, hi(c) { return this.RIGHT - c.w / 2; },
-  make(o) { const w = this.Wd(o.bits); const c = { name: o.name, bits: o.bits, w, x: o.x || rand(200, this.RIGHT - 200), y: this.FLOOR, vy: 0, vx: 0, tilt: 0, tv: 0, air: false,
+  make(o) { const w = this.Wd(o.bits); const c = { name: o.name, bits: o.bits, color: o.color || "", w, x: o.x || rand(200, this.RIGHT - 200), y: this.FLOOR, vy: 0, vx: 0, tilt: 0, tv: 0, air: false,
     next: performance.now() + rand(4000, 14000), walk: null, pulse: 0, born: performance.now() }; c.x = Math.max(this.lo(c), Math.min(this.hi(c), c.x)); return c; },
   reset() { this.list = []; this.fx = []; this.save(); this.report(true); },
   // ---- the app's touchpad: grab a gem with your thumb, drag it anywhere, flick it (a sideways flick spins it like a top)
@@ -7047,10 +7047,13 @@ const BitGems = {
     c.vx = Math.max(-40, Math.min(40, (vx || 0) * 10)); c.vy = Math.max(-40, Math.min(30, (vy || 0) * 10)); c.tv = c.vx * .0015;
     if (Math.abs(c.vx) > 3) { c.topSpin = Math.max(-1.1, Math.min(1.1, c.vx * .05)); c.spinStart = Math.abs(c.topSpin); } this.save(); },
   report(force) { Mirror.send(force); },               // (the app's touchpad copy is kept up to date by Mirror)
-  add(name, bits) { if (MIRROR) return;            // the copy gets its gems from OBS
+  // the gem's colour: the cheerer's name colour from chat (else the bit colour for how much they've cheered)
+  col(c) { return /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : bitColor(c.bits); },
+  add(name, bits, color) { if (MIRROR) return;            // the copy gets its gems from OBS
+    color = /^#[0-9a-f]{6}$/i.test(color || "") ? color : "";
     const old = this.list.find(g => g.name.toLowerCase() === String(name).toLowerCase());
-    if (old) { old.bits += bits; old.w = this.Wd(old.bits); old.pulse = 1; old.vy = -15; old.air = true; old.walk = null; this.sparkle(old.x, old.y - old.w * .4, 30, bitColor(old.bits), old.name); this.play(old, "gem_power", true); }
-    else { const g = this.make({ name, bits, x: this.freeSpot(this.Wd(bits)) }); g.y = -g.w; g.air = true; g.vy = 6; g.tv = rand(-.02, .02); g.trail = true; this.list.push(g); }
+    if (old) { if (color) old.color = color; old.bits += bits; old.w = this.Wd(old.bits); old.pulse = 1; old.vy = -15; old.air = true; old.walk = null; this.sparkle(old.x, old.y - old.w * .4, 30, this.col(old), old.name); this.play(old, "gem_power", true); }
+    else { const g = this.make({ name, bits, color, x: this.freeSpot(this.Wd(bits)) }); g.y = -g.w; g.air = true; g.vy = 6; g.tv = rand(-.02, .02); g.trail = true; this.list.push(g); }
     this.save(); this.start();
   },
   freeSpot(w) { let best = rand(220, this.RIGHT - 220), bestD = -1;
@@ -7088,7 +7091,7 @@ const BitGems = {
   // little at a time: when gems come back as the overlay starts (once their art has loaded), and when one is added.
   // (The little animations are coloured a turn ahead instead, as each is picked: see the frame loop.)
   warm() { if (MIRROR || this._warming) return; const S = ChefArt.sprites, names = ["gem_base", "gem_power", "gem_topspin", "gem_dizzy"].filter(n => S[n]);
-    const cols = [...new Set(this.list.map(c => bitColor(c.bits)))], sig = cols.join() + "/" + names.map(n => S[n]._id || n).join(); if (sig === this._warmSig) return;
+    const cols = [...new Set(this.list.map(c => this.col(c)))], sig = cols.join() + "/" + names.map(n => S[n]._id || n).join(); if (sig === this._warmSig) return;
     this._warmSig = sig; this._warming = true; const jobs = []; cols.forEach(col => names.forEach(n => jobs.push([S[n], col])));
     const next = () => { const j = jobs.shift(); if (!j) { this._warming = false; this.warm(); return; }                    // (then once more, in case a new colour or picture turned up meanwhile)
       const go = () => { try { this.tinted(j[0], j[1]); } catch (e) {} Bmp.soon(j[0].img); setTimeout(next, 120); }; Bmp.want(j[0].img).then(go, go); }; next(); },   // (each sheet decoded in the background first: see Bmp)
@@ -7099,7 +7102,7 @@ const BitGems = {
   // a spinning gem: swirling rings of light round it, a little whirlwind of dust at its point, and sparks flung off sideways
   swirl(g, c, front) {
     const sp = Math.min(1, Math.abs(c.topSpin || 0) / .6); if (sp < .04) return;
-    const col = bitColor(c.bits), { W, H } = this.dims(c), dir = Math.sign(c.topSpin), ph = (c.roll || 0);
+    const col = this.col(c), { W, H } = this.dims(c), dir = Math.sign(c.topSpin), ph = (c.roll || 0);
     g.save(); g.translate(c.x, c.y); g.rotate(c.tilt); g.lineCap = "round";
     [[.12, .7], [.45, .95], [.8, .8]].forEach(([hy, rw], i) => {        // three rings at different heights, each a sweeping arc
       const cy = -H * hy, rx = W * rw * (.8 + .08 * Math.sin(ph * .3 + i)), ry = rx * .24, a0 = ph * dir * (1 + i * .15) + i * 2.1;
@@ -7119,7 +7122,7 @@ const BitGems = {
     if (front && Math.random() < sp * .6) { const a = rand(0, 6.283); this.fx.push({ x: c.x + Math.cos(a) * W * .4, y: c.y - H * rand(.3, .8), vx: -Math.sin(a) * 6 * dir * sp, vy: rand(-2, 0), life: .8, col: this.shade(col, .5), s: rand(1.5, 3) }); } },
   draw(g, c, t) {
     this.swirl(g, c, false);
-    const col = bitColor(c.bits), { W, H, PAV, CR, tw } = this.dims(c), top = -H, gird = -PAV, art = this.artFrame(c, t);
+    const col = this.col(c), { W, H, PAV, CR, tw } = this.dims(c), top = -H, gird = -PAV, art = this.artFrame(c, t);
     // turning around its own long axis (3D): while rolling on its side, or the art's "turning on its point" animation
     let roll = c.roll || 0; if (art && c.anim && this.TURNS[c.anim.name] && art[0] === ChefArt.sprites[c.anim.name]) roll = art[1] / (art[0].frames || 1) * Math.PI * 2 * this.TURNS[c.anim.name];
     const sq = .78 + .22 * Math.abs(Math.cos(roll));                              // the stone narrows and widens as it turns
@@ -7185,7 +7188,7 @@ const BitGems = {
         else if (c.air) { c.vy += (c.trail ? .55 : .85) * dt; c.y += c.vy * dt; c.tilt += c.tv * dt; c.vx = (c.vx || 0) * Math.pow(.993, dt); c.x += c.vx * dt;     // heavy: falls fast, air slows it
           if (c.x < c.w / 2) { c.x = c.w / 2; c.vx = Math.abs(c.vx || 0) * .3; } if (c.x > this.W - c.w / 2) { c.x = this.W - c.w / 2; c.vx = -Math.abs(c.vx || 0) * .3; }   // thuds off the sides
           if (c.y < -c.w * 2) { c.y = -c.w * 2; c.vy = Math.abs(c.vy) * .3; }
-          if (c.trail && Math.random() < .7) this.fx.push({ x: c.x + rand(-c.w * .3, c.w * .3), y: c.y - c.w * .45, vx: rand(-.6, .6), vy: rand(-1, .2), life: 1, col: bitColor(c.bits), s: rand(2, 4) });
+          if (c.trail && Math.random() < .7) this.fx.push({ x: c.x + rand(-c.w * .3, c.w * .3), y: c.y - c.w * .45, vx: rand(-.6, .6), vy: rand(-1, .2), life: 1, col: this.col(c), s: rand(2, 4) });
           if (c.y >= this.FLOOR) { c.y = this.FLOOR;
             if (c.vy > 4) { const hit = c.vy; c.vy *= -.22; c.vx = (c.vx || 0) * .8; c.tv = (c.tv * .6 + rand(-.02, .02)); this.sparkle(c.x, this.FLOOR - 4, 10, "#ffffff", c.name);
               this.dust(c.x, c.w, c.name);   // a puff of dust where it lands
@@ -7216,7 +7219,7 @@ const BitGems = {
           // every few seconds it plays one of its little animations: which one is picked a turn ahead, so its sheet can be
           // coloured (and decoded) in the meantime instead of on the animation's first frame
           if (!c.anim && now > (c.fxAt || 0)) { c.fxAt = now + rand(5000, 12000); if (c.fxAt0 && c.fxNext && ChefArt.sprites[c.fxNext]) this.play(c, c.fxNext); c.fxAt0 = 1;
-            const have = this.IDLE.filter(n => ChefArt.sprites[n]); c.fxNext = have.length ? have[Math.floor(Math.random() * have.length)] : null; if (c.fxNext) this.ahead(ChefArt.sprites[c.fxNext], bitColor(c.bits)); }
+            const have = this.IDLE.filter(n => ChefArt.sprites[n]); c.fxNext = have.length ? have[Math.floor(Math.random() * have.length)] : null; if (c.fxNext) this.ahead(ChefArt.sprites[c.fxNext], this.col(c)); }
           // resting: a settling wobble that dies away, then a gentle rock
           c.wob = (c.wob || 0) * Math.pow(.97, dt); c.tilt = c.wob * Math.cos((now - c.born) / 130) + Math.sin(now / 1400 + c.born) * .025;
           c.y = this.FLOOR - this.drop(c, c.tilt);
@@ -7397,7 +7400,7 @@ const Mirror = {
     return { c: [F.on ? 1 : 0, F.leaving ? 1 : 0, Math.round(F.px || 0), Math.round(F.py || 0), F.tank ? 1 : 0, F.kindWant || "", F.faceOn ? 1 : 0, F.storm ? 1 : 0, F.rain || now < F.rainTill ? 1 : 0,
         r3(F.hue), r3(F.sizeTo == null ? 1 : F.sizeTo), r3(F.darkTo), F.mood || "", r3(F.angTo), r1(F.speed), F.snowingNow ? 1 : 0, F.fx && now < F.fx.endAt ? F.fx.key : ""],
       g: BitGems.list.map(c => [c.name, c.bits, Math.round(c.x), Math.round(c.y), r3(c.tilt), r3(c.roll), r3(c.topSpin), r3(c.pulse), c.held ? 2 : c.air || c.topSpin || Math.abs(c.vx || 0) > .2 ? 1 : 0,
-        c.anim ? c.anim.name : "", c.anim ? Math.round(now - c.anim.at) : 0, c.anim && c.anim.once ? 1 : 0, c.air ? r1(c.vx) : 0, c.air ? r1(c.vy) : 0, c.air && c.trail ? 1 : 0]),
+        c.anim ? c.anim.name : "", c.anim ? Math.round(now - c.anim.at) : 0, c.anim && c.anim.once ? 1 : 0, c.air ? r1(c.vx) : 0, c.air ? r1(c.vy) : 0, c.air && c.trail ? 1 : 0, c.color || ""]),
       d: [Dice.on ? 1 : 0, Dice.list.map(c => { const air = c.st === "air"; return [Math.round(c.x), Math.round(c.y), r3(c.a), c.face, Math.round(c.glow * 100) / 100, c.st, Math.round(c.roll || 0), air ? r1(c.vx) : 0, air ? r1(c.vy) : 0, air ? r3(c.va) : 0]; })] }; },
   // the things that only change now and then
   slow() { const F = Face;
@@ -7471,8 +7474,8 @@ const Mirror = {
     if (F.hue !== cl.hue) F.setHue(cl.hue); F.sizeTo = cl.size; F.darkTo = cl.dark; if (cl.mood && F.mood !== cl.mood) F.setMood(cl.mood);
     const fxNow = F.fx && now < F.fx.endAt ? F.fx.key : ""; if (fxNow !== cl.fx && F.on) { if (cl.fx) { F.fx = null; F.startFx(cl.fx); } else if (F.fx) F.fx.endAt = now; }
     // the bit gems: the same ones, in OBS's order
-    BitGems.list = (o.g || []).map(m => { let g = BitGems.find(m[0]); if (!g) { g = BitGems.make({ name: m[0], bits: m[1], x: m[2] }); g.x = m[2]; g.y = m[3]; g.tilt = m[4]; g.roll = m[5]; }
-      if (g.bits !== m[1]) { g.bits = m[1]; g.w = BitGems.Wd(m[1]); } g.m = m;
+    BitGems.list = (o.g || []).map(m => { let g = BitGems.find(m[0]); if (!g) { g = BitGems.make({ name: m[0], bits: m[1], color: m[15], x: m[2] }); g.x = m[2]; g.y = m[3]; g.tilt = m[4]; g.roll = m[5]; }
+      if (g.bits !== m[1]) { g.bits = m[1]; g.w = BitGems.Wd(m[1]); } if ((m[15] || "") !== (g.color || "")) g.color = m[15] || ""; g.m = m;
       if (!g.local) { if (m[9]) { if (!g.anim || g.anim.name !== m[9]) g.anim = { name: m[9], once: !!m[11], dur: 1e9 }; g.anim.at = now - m[10]; } else g.anim = null; }
       return g; });
     if (BitGems.list.length) BitGems.start();
@@ -7565,7 +7568,7 @@ const Mirror = {
       if (!c.seen) { c.seen = 1; c.x = tx; c.y = ty; c.tilt = m[4]; c.roll = tr; }
       c.x += (tx - c.x) * k; c.y += (ty - c.y) * k; c.tilt += (m[4] - c.tilt) * k; c.roll = (c.roll || 0) + (tr - (c.roll || 0)) * k; c.topSpin = m[6]; c.pulse = m[7];
       c.air = false; c.walk = null; c.lie = null; c.held = false; c.vx = 0;
-      if (m[14] && Math.random() < .7) BitGems.fx.push({ x: c.x + rand(-c.w * .3, c.w * .3), y: c.y - c.w * .45, vx: rand(-.6, .6), vy: rand(-1, .2), life: 1, col: bitColor(c.bits), s: rand(2, 4) }); } },
+      if (m[14] && Math.random() < .7) BitGems.fx.push({ x: c.x + rand(-c.w * .3, c.w * .3), y: c.y - c.w * .45, vx: rand(-.6, .6), vy: rand(-1, .2), life: 1, col: BitGems.col(c), s: rand(2, 4) }); } },
   stepDice(dt, now) { const d = this.d; if (!d) return; const k = Math.min(1, .4 * dt), age = (Math.min(160, now - this.at) + Math.min(60, this.lag)) / 16;
     Dice.list.forEach((c, i) => { const m = d[1][i]; if (!m || c.local) return;
       if (m[5] === "shake") {                           // being rattled: the same rattle, right here
@@ -9680,7 +9683,7 @@ const Alerts = {
   sub: (name, color) => Queue.push(() => { MySounds.play("sub"); edgeGlow("#22c55e80", "#4ade80a0"); return doSub(name, color); }),
   follow: (name, color) => Queue.push(() => { MySounds.play("follow"); edgeGlow("#a855f799", "#c084fccc"); return doFollow(name, color); }),
   bits: (name, amount, color) => Queue.push(() => { MySounds.play("bits"); const ms = doBits(name, amount, color);
-    setTimeout(() => BitGems.add(name, amount), Math.max(0, ms - 600)); return ms; }),     // then their gem drops in and stays all stream
+    setTimeout(() => Promise.resolve(color).catch(() => null).then(c => BitGems.add(name, amount, c)), Math.max(0, ms - 600)); return ms; }),     // then their gem drops in and stays all stream
   streak: (name, value, login, color) => Queue.push(() => { MySounds.play("streak"); return doStreak(name, value, login, color); }),
   raid: name => Queue.push(() => { MySounds.play("raid"); return doRaidCustom(name); }),
   special: name => Queue.push(() => doSpecial(name)),                  // 🛸 the "Special Effects" redeem
@@ -9996,6 +9999,7 @@ const Chat = {
     const tags = {};
     line.slice(1, line.indexOf(" ")).split(";").forEach(kv => { const i = kv.indexOf("="); tags[kv.slice(0, i)] = kv.slice(i + 1).replace(/\\s/g, " "); });
     if (tags["user-id"] && tags.color) chatColors[tags["user-id"]] = tags.color;
+    if (tags.color && !MIRROR) { const lg = (line.match(/ :([^!]+)!/) || [])[1] || "", gm = (tags["display-name"] && BitGems.find(tags["display-name"])) || (lg && BitGems.find(lg)); if (gm && (gm.color || "").toLowerCase() !== tags.color.toLowerCase() && /^#[0-9a-f]{6}$/i.test(tags.color)) { gm.color = tags.color; BitGems.save(); } }      // (a gem from before its colour was known takes it when they chat)
     const pm = line.indexOf(" PRIVMSG ");
     if (pm > 0) {
       const login = (line.match(/ :([^!]+)!/) || [])[1] || "";
@@ -10655,7 +10659,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2f68135", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "55991a0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
