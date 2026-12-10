@@ -2181,7 +2181,12 @@ const Gifts = {
     this.sessions.push(s);
     Queue.push(() => this.play(s));
   },
+  // a gift from the streamer's own account: no alert; its recipients (just before or after) are let go quietly too
+  quiet(total) { const now = Date.now(); let n = total || 1;
+    this.waiting = (this.waiting || []).filter(w => !(n > 0 && now - w.t < 30000 && n--));
+    if (n > 0) (this.sinks || (this.sinks = [])).push({ left: n, born: now }); },
   recipient(name) {
+    const q = (this.sinks || []).find(x => x.left > 0 && Date.now() - x.born < 30000); if (q) { q.left--; return; }
     const s = [...this.sessions].reverse().find(x => x.names.length < x.total && Date.now() - x.born < 30000);
     if (!s) { this.waiting.push({ name, t: Date.now() }); return; }
     s.names.push(name);
@@ -9988,7 +9993,8 @@ const Live = {
       if (!ev.is_gift) { if (!AlertsOff.off("sub")) Alerts.sub(who(ev.user_name, ev.user_login), await colorOf(ev.user_id)); }
       else if (!AlertsOff.off("gift")) Gifts.recipient(who(ev.user_name, ev.user_login));       // someone received a gifted sub
     }
-    else if (type === "channel.subscription.gift") { if (!AlertsOff.off("gift"))
+    else if (type === "channel.subscription.gift") { if (!ev.is_anonymous && /^kruuuuze$/i.test(ev.user_login || "")) { Gifts.quiet(ev.total || 1); return; }      // (gift subs from KruuuuZe's own account: no alert)
+      if (!AlertsOff.off("gift"))
       Gifts.gift(who(ev.user_name, ev.user_login, ev.is_anonymous), ev.total || 1, ev.is_anonymous ? "#f472b6" : await colorOf(ev.user_id)); }
     else if (type === "channel.subscription.message") { if (!AlertsOff.off("sub")) Alerts.sub(who(ev.user_name, ev.user_login), await colorOf(ev.user_id)); }
     else if (type === "channel.cheer") { if (!AlertsOff.off("bits")) Alerts.bits(who(ev.user_name, ev.user_login, ev.is_anonymous), ev.bits || 0, ev.is_anonymous ? null : await colorOf(ev.user_id)); }
@@ -10685,7 +10691,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "847ff95", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e478e14", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
