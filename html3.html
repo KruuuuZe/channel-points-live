@@ -7722,7 +7722,8 @@ window.onRemote = c => {
   else if (c.cmd === "zoom") Zoom.msg(c);                                       // 🔲 Zoom Square, from the touchpad                                       // ✏️ drawing on the stream with your finger, from the touchpad
   else if (c.cmd === "lli") LiveLook.set(c.st);
   else if (c.cmd === "warcd") War.set(c.st, !c.moving);
-  else if (c.cmd === "barrels") { try { localStorage.setItem("kzBarrels", c.v ? "on" : "off"); } catch (e) {} }          // 🛢 oil barrels turning up by themselves: on / off
+  else if (c.cmd === "barrels") { try { localStorage.setItem("kzBarrels", c.v ? "on" : "off"); } catch (e) {}
+    if (!c.v && Tanks.barrel && !Tanks.barrel.boomAt) Tanks.barrel = null; }          // (turned off: a barrel already sitting there goes too)          // 🛢 oil barrels turning up by themselves: on / off
   else if (c.cmd === "scoutPos") { try { localStorage.setItem("kzScoutPos", c.v === "middle" ? "middle" : "top"); } catch (e) {} }          // ✈️ where the scout plane turns up by itself          // ⏳ the war countdown: on/off, where, how big, which war and when
   else if (c.cmd === "svidVol") SharedVid.setVol(c.vol);
   else if (c.cmd === "svid") SharedVid.set(c.st);                              // 🔗 a shared link's video, from the app                                // 📺 live look-in, from the app                  // from the Camera page (or a tap on the bag on the touchpad)
@@ -8444,7 +8445,9 @@ const Tanks = {
   // that tank's viewer gets double the loot of a scrap pile
   barrel: null, BH: 150, BDY: 30, barrelNext: 0,          // (BDY: the barrel sits 30 px lower than the tanks' ground line)
   battle() { const a = this.slots[0], b = this.slots[1], up = t => t && !t.dead && !t.leaving; return up(a) && up(b); },
-  barrelTick() { if (MIRROR) return; const now = performance.now(); { const b = this.barrel; Mirror.fwd("tank.bstate", [b && !b.boomAt ? b.x : -1]); Mirror.fwd("tank.sync", [this.slots.map(t => t && !t.dead ? [t.k, t.name, t.color, t.team, +(t.hp || 0).toFixed(3), t.park ? 1 : 0, t.leaving ? 1 : 0] : null)]); }          // (keeps the app's touchpad copy in step: no barrel there when there's none here) try { if (localStorage.getItem("kzBarrels") === "off") { this.barrelNext = 0; return; } } catch (e) {}          // (🛢 Barrels: OFF in the app: none turn up by themselves)
+  barrelTick() { if (MIRROR) return; const now = performance.now(); { const b = this.barrel; Mirror.fwd("tank.bstate", [b && !b.boomAt ? b.x : -1]); Mirror.fwd("tank.sync", [this.slots.map(t => t && !t.dead ? [t.k, t.name, t.color, t.team, +(t.hp || 0).toFixed(3), t.park ? 1 : 0, t.leaving ? 1 : 0] : null)]); }          // (keeps the app's touchpad copy in step: no barrel there when there's none here)
+    // (🛢 Barrels OFF in the app: none turn up by themselves. This check used to sit at the end of a comment line, so it never ran)
+    try { if (localStorage.getItem("kzBarrels") === "off") { this.barrelNext = 0; return; } } catch (e) {}          // (🛢 Barrels: OFF in the app: none turn up by themselves)
     // (one turns up 1 to 5 minutes after there's none: after the last one's blown up, or after a tank battle ends; never during a battle)
     if (this.battle()) { if (!this.barrel) this.barrelNext = 0; return; }
     if (this.barrel) return; if (!this.barrelNext) this.barrelNext = now + rand(60000, 300000);
@@ -10724,7 +10727,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "28512e3", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "6d88f6b", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
