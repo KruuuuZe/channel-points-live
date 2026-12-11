@@ -8468,7 +8468,7 @@ const Tanks = {
   unpark(s) { const t = this.slots[s]; if (!t) return; t.park = false; t.parkAt = 0; t.barrelOut = true; },
   aimGun(s, ang) { const t = this.slots[s]; if (t) { t.aimTo = +ang || 0; t.aimUntil = 0; } },
   // a tank shoots the barrel (a straight round, as in battle)
-  fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x, ty = this.GY + this.BDY - this.BH * .5;
+  fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x - dir * 25, ty = this.GY + this.BDY - this.BH * .8;          // (it hits near the top of the barrel, on the side facing the tank)
     t.recoil = now; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
     this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / 4.5, hit: true, kind: "hit", straight: 1, barrel: 1 });
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });
@@ -10734,7 +10734,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "5487183", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "7d8879a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
