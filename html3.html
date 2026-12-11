@@ -8460,7 +8460,8 @@ const Tanks = {
       if (!m.dead) { m.hp = o[4]; m.park = !!o[5]; if (o[6]) m.leaving = true; } }); this.start(); },
   // (the touchpad copy: OBS says every 2 s whether there's a barrel out, and where; a stale one there goes, a missed one appears)
   barrelSync(x) { x = +x; const b = this.barrel; if (x < 0) { if (b && !b.boomAt) this.barrel = null; } else if (!b) this.spawnBarrel(x); else if (!b.boomAt && Math.abs(b.x - x) > 2) b.x = x; },
-  spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : (() => { const d = Math.round(rand(480, 640)); return Math.random() < .5 ? d : 2560 - d; })();      // (where the tanks are: just inside the left pile, or just inside the right one)
+  spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : (() => { const d = Math.round(rand(480, 640)), out = [0, 1].filter(i => { const t = this.slots[i]; return t && !t.dead && !t.leaving; });
+      const right = out.length === 1 ? out[0] === 0 : Math.random() < .5; return right ? 2560 - d : d; })();      // (where the tanks are: just inside the left pile or the right one; with a tank out, always on the other side from it)
     this.barrel = { x, at: performance.now(), wait: performance.now() + rand(3000, 10000), shot: -1, boomAt: 0 };          // (wait: a tank already out goes for it 3 to 10 s after it appears)
     if (!MIRROR) Mirror.fwd("tank.barrel", [x]); this.start(); },
   // a parked tank drives out to its fighting place to shoot the barrel (and parks again after)
@@ -10733,7 +10734,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c669872", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5487183", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
