@@ -8460,7 +8460,8 @@ const Tanks = {
       if (!m.dead) { m.hp = o[4]; m.park = !!o[5]; if (o[6]) m.leaving = true; } }); this.start(); },
   // (the touchpad copy: OBS says every 2 s whether there's a barrel out, and where; a stale one there goes, a missed one appears)
   barrelSync(x) { x = +x; const b = this.barrel; if (x < 0) { if (b && !b.boomAt) this.barrel = null; } else if (!b) this.spawnBarrel(x); else if (!b.boomAt && Math.abs(b.x - x) > 2) b.x = x; },
-  spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : Math.round(rand(700, 1860)); this.barrel = { x, at: performance.now(), wait: performance.now() + rand(3000, 10000), shot: -1, boomAt: 0 };          // (wait: a tank already out goes for it 3 to 10 s after it appears)
+  spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : (() => { const d = Math.round(rand(480, 640)); return Math.random() < .5 ? d : 2560 - d; })();      // (where the tanks are: just inside the left pile, or just inside the right one)
+    this.barrel = { x, at: performance.now(), wait: performance.now() + rand(3000, 10000), shot: -1, boomAt: 0 };          // (wait: a tank already out goes for it 3 to 10 s after it appears)
     if (!MIRROR) Mirror.fwd("tank.barrel", [x]); this.start(); },
   // a parked tank drives out to its fighting place to shoot the barrel (and parks again after)
   unpark(s) { const t = this.slots[s]; if (!t) return; t.park = false; t.parkAt = 0; t.barrelOut = true; },
@@ -8569,7 +8570,9 @@ const Tanks = {
     // OBS: the app says which of this team's tank pictures OBS doesn't have (they show as the other team's, or stand-ins)
     if (!MIRROR) { const miss = ChefArt.NAMES.filter(n => n.startsWith("tank_" + team) && (n === "tank_" + team || n.startsWith("tank_" + team + "_")) && !ChefArt.sprites[n]);
       if (miss.length && window.remoteSend) window.remoteSend({ cmd: "artMissing", what: "🪖 The " + team + " team's tank", names: miss }); }
-    this.slots[s] = { arrive: now + 1500, s, k, name, color, team, hp: 1, rep: this.REPAIRS, bonus: false, tracks: true, turret: true, x: s ? 2560 + 500 : -500, home: 0, born: now, last: now, nextShot: now + 5200 + Math.random() * 1200, recoil: 0, say: null, sayAt: 0, parts: [], dead: 0, shake: 0, streak: +streak || 0, intro: o && !o.dead && !o.leaving ? now + 5000 : 0, parkAt: o && !o.dead && !o.leaving ? 0 : now + 3200 };       // (alone: it drives all the way out, then backs up to wait)
+    this.slots[s] = { arrive: now + 1500, s, k, name, color, team, hp: 1, rep: this.REPAIRS, bonus: false, tracks: true, turret: true, x: s ? 2560 + 500 : -500, home: 0, born: now, last: now, nextShot: now + 5200 + Math.random() * 1200, recoil: 0, say: null, sayAt: 0, parts: [], dead: 0, shake: 0, streak: +streak || 0, intro: o && !o.dead && !o.leaving ? now + 5000 : 0, parkAt: o && !o.dead && !o.leaving ? 0 : now + 3200 };
+    // (🛢 no other tank out and an oil barrel on its side: it drives in and rolls right over it, like !crush, then backs up to wait)
+    { const b = this.barrel, t = this.slots[s]; if (b && !b.boomAt && b.shot < 0 && (!o || o.dead) && !this.crusher && (s ? b.x > 1280 : b.x < 1280)) t.crushB = true; }       // (alone: it drives all the way out, then backs up to wait)
     this.saveOut(); this.start(); },
   fix(s, rep) { const t = this.slots[s]; if (!t || t.dead) return; if (rep != null) t.rep = +rep; t.hp = 1; t.tracks = t.turret = true; t.tgone = false; t.parts = []; t.play = null; t.last = performance.now(); this.say(t, "🔧 repaired! −" + fmt(this.COST) + " salvage");
     for (let i = 0; i < 18; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-120, 120), y: this.GY - rand(40, 220), vx: rand(-200, 200), vy: rand(-320, -60), at: performance.now(), life: rand(500, 900), c: "#a3e635" }); },
@@ -8734,7 +8737,10 @@ const Tanks = {
       const z = this.size(t), w = z.w, edge = t.s ? 2560 : 0, dir = t.s ? -1 : 1;
       // it drives in, then creeps about within 100 px of its edge (slower with no tracks)
       // a winner waiting for the next challenger backs slowly off the screen until only its front quarter shows, and parks
-      const target = t.leaving ? edge - dir * (w + 400) : t.park ? edge - dir * w * .75 : edge + dir * (12 + 44 * (1 + Math.sin((now - t.born) / 2600 + t.s * 2))), sp = t.park ? 70 : t.tracks ? 520 : 90;
+      if (t.crushB) { const b = this.barrel; if (!b || b.boomAt || t.dead || t.leaving) t.crushB = false;
+        else { const front = t.s ? t.x - w : t.x + w; if (t.s ? front <= b.x + 30 : front >= b.x - 30) { t.shake = now; t.crushB = false; this.barrelBoom(-1, now, t); } } }
+      if (t.crushB) { t.parkAt = Math.max(t.parkAt || 0, now + 1500); t.park = false; }          // (it waits to back up until the barrel's done)
+      const target = t.crushB ? this.barrel.x - dir * (w - 60) : t.leaving ? edge - dir * (w + 400) : t.park ? edge - dir * w * .75 : edge + dir * (12 + 44 * (1 + Math.sin((now - t.born) / 2600 + t.s * 2))), sp = t.park ? 70 : t.tracks ? 520 : 90;
       const dx = target - t.x; t.v = Math.abs(dx) > 2 && !t.dead ? Math.sign(dx) * Math.min(sp, Math.abs(dx) * 3) : 0; t.x += t.v * dt;
       t.odo = (t.odo || 0) + t.v * dt * dir;            // how far it has rolled forward (backing up rolls it back): its tracks turn with this
       if (t.leaving && Math.abs(dx) < 4) { this.slots[t.s] = null; this.saveOut(); }
@@ -8747,7 +8753,7 @@ const Tanks = {
     // OBS: 🛢 a barrel out and not yet shot: the first tank out and in place shoots it (once it's been there a moment)
     //   (the tank that's been out longest; a parked one drives out to its fighting place first, shoots, then parks again.
     //   A tank that joins meanwhile waits: the battle only starts once the barrel's been dealt with)
-    if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now >= this.barrel.wait && !this.crusher) { const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
+    if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now >= this.barrel.wait && !this.crusher && !this.slots.some(x => x && x.crushB)) { const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
       const t = this.slots.filter(x => x && !x.dead && !x.leaving && !x.arrive).sort((a, b) => a.born - b.born)[0];
       if (t && t.park) { this.unpark(t.s); Mirror.fwd("tank.unpark", [t.s]); }
       else if (t && inPlace(t) && !this.shells.some(sh => sh.s === t.s)) { this.fireBarrel(t.s); Mirror.fwd("tank.fireb", [t.s]); t.nextShot = Math.max(t.nextShot, now + 2400); } }          // (fired as it is: the gun isn't turned down)
@@ -10727,7 +10733,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6d88f6b", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "c669872", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
