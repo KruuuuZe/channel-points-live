@@ -3500,15 +3500,15 @@ const Pig = {
    and pops. Art (Art screen: BALLOON ART): the balloon, its float loop, its bump reaction and its pop; until they're made
    a drawn one. OBS works it all out; the app's touchpad copy shows the same balloons. */
 const Balloons = {
-  N: 8, R: 78, G: 60, DRAG: 1.05, list: [], seq: 0, run: false, last: 0, prev: new WeakMap(),
+  N: 3, R: 78, G: 120, DRAG: 1.05, list: [], seq: 0, run: false, last: 0, prev: new WeakMap(),
   HUES: [0, 35, 52, 130, 195, 225, 275, 315],          // (red, orange, yellow, green, sky, blue, purple, pink: the red art turned to each)
   cv: null, g: null,
   canvas() { if (this.cv) return this.cv; const c = this.cv = document.createElement("canvas"); c.width = 2560; c.height = 1440; c.className = "balloons"; $("#stage").append(c); this.g = c.getContext("2d"); return c; },
   ok(n) { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; },
   // EFFECTS: 🎈 Balloons
   start() { if (MIRROR) return; Sound.init(); MySounds.play("balloon"); const now = performance.now(), hs = this.HUES.slice().sort(() => Math.random() - .5);
-    for (let i = 0; i < this.N; i++) { const x = 220 + (2120 / this.N) * (i + Math.random() * .8);
-      this.list.push({ id: ++this.seq, x, y: -this.R * 2 - rand(0, 520), vx: rand(-20, 20), vy: rand(30, 60), ang: rand(-.15, .15), va: 0, sq: 0, sqv: 0, hue: hs[i % hs.length],
+    const xs = []; for (let i = 0; i < this.N; i++) { let x, n = 0; do x = rand(220, 2340); while (n++ < 30 && xs.some(o => Math.abs(o - x) < 260)); xs.push(x);          // (3 balloons, each from a random spot along the top, not too close together)
+      this.list.push({ id: ++this.seq, x, y: -this.R * 2 - rand(0, 360), vx: rand(-20, 20), vy: rand(30, 60), ang: rand(-.15, .15), va: 0, sq: 0, sqv: 0, hue: hs[i % hs.length],
         ph: rand(0, 6.28), born: now, bumpAt: -1e9, popAt: 0, popT: 0, floorAt: 0, hit: new Map() }); }
     this.go(); },
   go() { this.canvas(); if (this.run) return; this.run = true; this.last = performance.now(); const step = now => { if (!this.run) return; try { this.tick(now); } catch (e) { console.warn(e); } requestAnimationFrame(step); }; requestAnimationFrame(step); },
@@ -10860,7 +10860,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "5831659", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5b7f372", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
