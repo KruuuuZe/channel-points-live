@@ -1700,11 +1700,18 @@ const WatchStreak = {
       const color = u.color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length];
       for (const book of [Scrap.data.users, Scrap.all.users]) { const x = book[k] || (book[k] = { name: u.name, color, pts: 0, salv: 0, comp: 0, sulf: 0, rare: 0 }); x.salv = (x.salv || 0) + n; x.pts += n; }
       Scrap.save(); } catch (e) {} },
-  milestone(v) { return v >= 10 ? Math.floor(v / 10) * 10 : v >= 5 ? 5 : 0; },
+  milestone(v) { return v >= 5 ? Math.floor(v / 5) * 5 : 0; },          // (the streak alert only shows on a streak ending in 5 or 0)
+  // a Twitch watch streak shared in chat: if ours is higher we keep ours (Twitch's never lowers it), and the alert shows
+  // the higher number, only when it ends in 5 or 0 (and not one already shown)
+  shared(login, name, color, tv) { const k = String(login || "").toLowerCase(); this.adopt(k, name, color, tv);
+    const u = !MIRROR && k ? (this.d || this.load()).users[k] : null, v = Math.max(tv || 0, (u && u.streak) || 0);
+    Recent.note("streak", name, v, color);
+    if (v % 5 || (u && (u.shown || 0) >= v)) return; if (u) { u.shown = v; u.ann = Math.max(u.ann || 0, v); this.save(); }
+    if (!AlertsOff.off("streak")) Alerts.streak(name, v, login, color); },
   // their first chat this stream: shows their watch streak if they've reached a milestone not shown yet
   posted(login, name, color) { if (MIRROR || !this.live) return; const k = String(login || "").toLowerCase(), u = this.count(k, name, color); if (!u) return; const D = this.load();
     if (u.postSid === D.sid) return; u.postSid = D.sid; const m = this.milestone(u.streak);
-    if (m && m > (u.ann || 0)) { u.ann = m; Recent.note("streak", name, u.streak, color); if (!AlertsOff.off("streak")) Alerts.streak(name, u.streak, k, color); }
+    if (m && m === u.streak && m > (u.ann || 0) && (u.shown || 0) < m) { u.ann = m; u.shown = m; Recent.note("streak", name, u.streak, color); if (!AlertsOff.off("streak")) Alerts.streak(name, u.streak, k, color); }
     this.save(); }
 };
 function doStreak(name, value, login, color) {
@@ -10115,10 +10122,8 @@ const Chat = {
       else Lurk.leave(login);
       return;
     }
-    if (line.indexOf(" USERNOTICE ") > 0 && tags["msg-id"] === "viewermilestone" && tags["msg-param-category"] === "watch-streak" && (Recent.note("streak", tags["display-name"] || tags.login, +tags["msg-param-value"] || 1, tags.color || chatColors[tags["user-id"]]), !AlertsOff.off("streak")))
-      Alerts.streak(tags["display-name"] || tags.login || "viewer", +tags["msg-param-value"] || 1, tags.login, tags.color || chatColors[tags["user-id"]]);
-    // (a Twitch watch streak shared in chat: ours carries on from it if it's higher)
-    if (line.indexOf(" USERNOTICE ") > 0 && tags["msg-id"] === "viewermilestone" && tags["msg-param-category"] === "watch-streak") WatchStreak.adopt(tags.login, tags["display-name"], tags.color || chatColors[tags["user-id"]], +tags["msg-param-value"] || 0);
+    // (a Twitch watch streak shared in chat: ours carries on from it if it's higher, and the higher of the two is shown)
+    if (line.indexOf(" USERNOTICE ") > 0 && tags["msg-id"] === "viewermilestone" && tags["msg-param-category"] === "watch-streak") WatchStreak.shared(tags.login, tags["display-name"] || tags.login || "viewer", tags.color || chatColors[tags["user-id"]], +tags["msg-param-value"] || 1);
   }
 };
 
@@ -10734,7 +10739,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "7d8879a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e69dac5", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
