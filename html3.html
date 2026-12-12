@@ -3514,9 +3514,9 @@ const Balloons = {
   go() { this.canvas(); if (this.run) return; this.run = true; this.last = performance.now(); const step = now => { if (!this.run) return; try { this.tick(now); } catch (e) { console.warn(e); } requestAnimationFrame(step); }; requestAnimationFrame(step); },
   // what can bump a balloon: the gems and the dice (where they are, how big, how fast they're going)
   bodies(dt) { const out = [];
-    const add = (o, x, y, r) => { if (!(isFinite(x) && isFinite(y) && isFinite(r) && r > 0)) return; const p = this.prev.get(o); let vx = 0, vy = 0; if (p && dt > 0) { vx = Math.max(-3000, Math.min(3000, (x - p.x) / dt)); vy = Math.max(-3000, Math.min(3000, (y - p.y) / dt)); } this.prev.set(o, { x, y }); out.push({ o, x, y, r, vx, vy }); };
-    for (const gm of BitGems.list) { const d = BitGems.dims(gm); add(gm, gm.x, gm.y - d.H * .55, d.W * .5); }
-    if (Dice.on) for (const c of Dice.list) add(c, c.x, c.y, Dice.S * .55);
+    const add = (o, x, y, r, held) => { if (!(isFinite(x) && isFinite(y) && isFinite(r) && r > 0)) return; const p = this.prev.get(o); let vx = 0, vy = 0; if (p && dt > 0) { vx = Math.max(-3000, Math.min(3000, (x - p.x) / dt)); vy = Math.max(-3000, Math.min(3000, (y - p.y) / dt)); } this.prev.set(o, { x, y }); out.push({ o, x, y, r, vx, vy, held: !!held }); };
+    for (const gm of BitGems.list) { const d = BitGems.dims(gm); add(gm, gm.x, gm.y - d.H * .55, d.W * .5, gm.held); }
+    if (Dice.on) for (const c of Dice.list) add(c, c.x, c.y, Dice.S * .55, c.held);
     return out; },
   tick(now) { const dt = Math.min(.05, (now - this.last) / 1000); this.last = now; const R = this.R;
     if (!MIRROR) { const bodies = this.bodies(dt);
@@ -3528,6 +3528,7 @@ const Balloons = {
         b.ang += (-b.ang * 1.8 + b.vx * .0016) * dt;          // (it rights itself, leaning a little into the way it's drifting)
         // bumped by a gem or a die: pushed out of it, and sent off the way it was hit (always at least a little up)
         for (const o of bodies) { const dx = b.x - o.x, dy = b.y - o.y, dd = Math.hypot(dx, dy) || 1, need = R + o.r; if (dd >= need) continue;
+          if (!o.held) { this.pop(b, now); break; }          // (only a gem or die you're holding bounces it: any other one it touches pops it)
           const nx = dx / dd, ny = dy / dd; b.x = o.x + nx * need; b.y = o.y + ny * need;
           const rel = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny, last = b.hit.get(o.o) || 0;
           if (now - last > 220) { b.hit.set(o.o, now); const sp = Math.max(170, Math.min(900, rel * 1.25 + 120));
@@ -3538,10 +3539,9 @@ const Balloons = {
           else { const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= vn * nx * 1.4; b.vy -= vn * ny * 1.4; } } }
         // the walls and the top: a soft bounce
         if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * .6; } if (b.x > 2560 - R) { b.x = 2560 - R; b.vx = -Math.abs(b.vx) * .6; }
-        if (b.y < R * .9 && b.vy < 0 && now - b.born > 4000) { b.y = R * .9; b.vy = Math.abs(b.vy) * .4; }
-        // the bottom: a gentle bounce, a moment's rest, then pop
-        const floor = 1440 - R * 1.1; if (b.y > floor) { b.y = floor; if (b.vy > 0) b.vy = -b.vy * .3; if (!b.floorAt) b.floorAt = now; }
-        if (b.floorAt && now - b.floorAt > 2600) this.pop(b, now);
+        const top = R * 1.45; if (b.y < top && b.vy < 0 && now - b.born > 4000) { b.y = top; b.vy = Math.abs(b.vy) * .4; }          // (stops with the whole balloon still on screen)
+        // the bottom: it pops the moment it touches
+        if (b.popAt) continue; if (b.y > 1440 - R * 1.05) { this.pop(b, now); continue; }
         if (now - b.born > 120000) this.pop(b, now); }
       // balloons nudge each other apart
       for (let i = 0; i < this.list.length; i++) for (let j = i + 1; j < this.list.length; j++) { const a = this.list[i], c = this.list[j]; if (a.popAt || c.popAt) continue;
@@ -3553,7 +3553,7 @@ const Balloons = {
     this.list = this.list.filter(b => !b.popAt || now - b.popAt < 700);
     this.draw(now);
     if (!this.list.length) { this.run = false; this.g.clearRect(0, 0, 2560, 1440); } },
-  pop(b, now) { if (b.popAt) return; b.popAt = now; this.popSnd(); if (!MIRROR) Mirror.fwd("balloon.pop", [b.id]);
+  pop(b, now) { if (b.popAt) return; b.popAt = now;          // (no sound) if (!MIRROR) Mirror.fwd("balloon.pop", [b.id]);
     if (!this.ok("balloon_pop")) { const col = this.rgb(b.hue); for (let j = 0; j < 18; j++) { const a = j / 18 * 6.283; P.push({ type: "sand", x: b.x + Math.cos(a) * this.R * .7, y: b.y + Math.sin(a) * this.R * .8, vx: Math.cos(a) * rand(3, 7), vy: Math.sin(a) * rand(3, 7) - 2, g: .25, s: rand(5, 10), c: col, life: 0, max: rand(500, 900) }); } kick(); } },
   rgb(h) { return "hsl(" + h + ",85%,55%)"; },
   // ---- sounds: a soft rubbery bump, and a pop
@@ -10860,7 +10860,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "bf17d53", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5f2d4cb", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
