@@ -8586,7 +8586,7 @@ const Tanks = {
   // (the touchpad copy: OBS says every 2 s whether there's a barrel out, and where; a stale one there goes, a missed one appears)
   barrelSync(x) { x = +x; const b = this.barrel; if (x < 0) { if (b && !b.boomAt) this.barrel = null; } else if (!b) this.spawnBarrel(x); else if (!b.boomAt && Math.abs(b.x - x) > 2) b.x = x; },
   spawnBarrel(x) { if (this.barrel) return; this.barrelNext = 0; x = x != null ? +x : (() => { const d = Math.round(rand(480, 640)), out = [0, 1].filter(i => { const t = this.slots[i]; return t && !t.dead && !t.leaving; });
-      const right = out.length === 1 ? out[0] === 0 : Math.random() < .5; return right ? 2560 - d : d; })();      // (where the tanks are: just inside the left pile or the right one; with a tank out, always on the other side from it)
+      const right = out.length === 1 ? out[0] === 0 : Math.random() < .5; return right ? 2560 - 10 - this.barrelHalf() : d; })();          // (on the right: right up to the screen's right edge, 10 px in)      // (where the tanks are: just inside the left pile or the right one; with a tank out, always on the other side from it)
     this.barrel = { x, at: performance.now(), wait: performance.now() + rand(3000, 10000), shot: -1, boomAt: 0 };          // (wait: a tank already out goes for it 3 to 10 s after it appears)
     if (!MIRROR) Mirror.fwd("tank.barrel", [x]); this.start(); },
   // a parked tank drives out to its fighting place to shoot the barrel (and parks again after)
@@ -8607,6 +8607,14 @@ const Tanks = {
     if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, this.cx(t), this.GY - this.H - 250, 2);          // (the loot shows over the tank, above its name)
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 450 : 1400;          // (it plays, then its last frame fades out)
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 300000); } }, D); },
+  // how far the barrel itself reaches to the right of its middle, as drawn (measured from the art: the drum in the lower
+  // part of the picture, not any oil spilling higher up)
+  barrelHalf() { const A = this.sp("oil_barrel_burn") || this.sp("oil_barrel"), BH = this.BH; if (!A) return BH * .33 + 3;
+    if (A.half != null) return A.half; const n = A.frames || 1, iw = A.img.naturalWidth / n, ih = A.img.naturalHeight, h = BH * 1.9, k = h / ih;
+    try { const c = document.createElement("canvas"); c.width = Math.ceil(iw); c.height = ih; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, iw, ih, 0, 0, iw, ih);
+      const d = z.getImageData(0, 0, c.width, ih).data; let mx = -1; for (let y = Math.floor(ih * .55); y < ih; y++) for (let x = c.width - 1; x > mx; x--) if (d[(y * c.width + x) * 4 + 3] > 140) { mx = x; break; }
+      A.half = mx >= 0 ? (mx + 1 - iw / 2) * k : iw * k / 2; } catch (e) { A.half = iw * k / 2; }
+    return A.half; },
   drawBarrel(g, now) { const b = this.barrel; if (!b) return; const BH = this.BH, x = b.x, GY = this.GY + this.BDY;
     // the explosion: half the size it was, and smooth: each frame of the art fades into the next as it plays, so it
     // moves at the screen's own rate (60 a second) instead of jumping frame to frame. (Its first frame, the whole
