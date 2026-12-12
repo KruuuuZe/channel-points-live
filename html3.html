@@ -10410,7 +10410,7 @@ const ChatFeed = {
       if (at < chars.length) parts.push({ text: chars.slice(at).join("") });
       gifs.forEach(u => parts.push({ img: u, alt: "GIF", gif: true }));
       const badges = (tags.badges || "").split(",").filter(Boolean).map(b => { const [set, v] = b.split("/"); return { set, v }; });
-      this.emit({ src: "twitch", login: m[2], name: (tags["display-name"] || m[2]).replace(/\\s/g, " "), color: tags.color || "", parts, badges, t: +tags["tmi-sent-ts"] || Date.now(), reply: (tags["reply-parent-display-name"] || "").replace(/\\s/g, " ") });
+      this.emit({ src: "twitch", login: m[2], uid: tags["user-id"] || "", name: (tags["display-name"] || m[2]).replace(/\\s/g, " "), color: tags.color || "", parts, badges, t: +tags["tmi-sent-ts"] || Date.now(), reply: (tags["reply-parent-display-name"] || "").replace(/\\s/g, " ") });
     });
     ws.onclose = () => { if (ws.dead) return; this.status("twitch", "reconnecting"); setTimeout(() => { if (this.tw === ws) this.twitch(); }, 4000); };
   },
@@ -10430,7 +10430,7 @@ const ChatFeed = {
         while ((x = re.exec(text))) { if (x.index > at) parts.push({ text: text.slice(at, x.index) }); parts.push({ img: "https://files.kick.com/emotes/" + x[1] + "/fullsize", alt: x[2] }); at = x.index + x[0].length; }
         if (at < text.length) parts.push({ text: text.slice(at) });
         const badges = ((s.identity && s.identity.badges) || []).map(b => ({ set: b.type || "" })).filter(b => b.set);
-        this.emit({ src: "kick", name: s.username || "someone", color: (s.identity && s.identity.color) || "", parts, badges, t: Date.now() }); } };
+        this.emit({ src: "kick", name: s.username || "someone", login: s.slug || "", uid: s.id != null ? String(s.id) : "", color: (s.identity && s.identity.color) || "", parts, badges, t: Date.now() }); } };
     ws.onclose = () => { if (ws.dead) return; this.status("kick", "reconnecting"); setTimeout(() => { if (this.kk === ws) this.kick(); }, 5000); };
   },
   // ---------- one message as page elements (never as HTML text, so chat can't inject anything)
@@ -10519,13 +10519,15 @@ const ChatBox = {
   // ⬆ / ⬇ from the app: up or down by dy, kept on the screen, and saved
   shift(dy) { const c = this.box(); this.box({ y: Math.max(0, Math.min(1440 - c.h, c.y + (+dy || 0))) }); this.put(this.cur); },
   connect() { const c = this.get(); ChatFeed.start({ twitch: c.twitch || (Live && Live.login) || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }, m => this.add(m)); },
-  add(m) { try { Emotes.chat(m); } catch (e) {}                                 // (its emotes also float up onto the stream)
+  // names the app's Chat settings says to keep off the floating chat (their emotes don't float up either)
+  hidden(m) { const h = this.get().hide || []; return h.length > 0 && [m.login, m.name].some(x => x && h.includes(String(x).trim().toLowerCase())); },
+  add(m) { if (!m || this.hidden(m)) return; try { Emotes.chat(m); } catch (e) {}                                 // (its emotes also float up onto the stream)
     const d = document.createElement("div"); d.className = "ln"; ChatFeed.render(m, d); this.lines.append(d); while (this.lines.children.length > 12) this.lines.firstChild.remove();
     this.el.classList.remove("idle"); this.live = (this.live || 0) + 1;
     setTimeout(() => { d.classList.add("gone"); setTimeout(() => { d.remove(); if (--this.live <= 0) { this.live = 0; this.el.classList.add("idle"); } }, 1000); }, 10000); },
   // tells the app what the chat box is doing now (so the app can confirm a switch really happened in OBS)
   tell() { if (window.remoteSend) { const c = this.get(); window.remoteSend({ cmd: "chatState", show: c.show !== false, bg: c.bg !== false }); } },
-  cfg(c) { this.put({ twitch: c.twitch || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }); if (c.bg != null) this.bg(c.bg); if (c.show != null && this.get().show == null) this.show(c.show); this.connect(); }
+  cfg(c) { this.put({ twitch: c.twitch || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }); if (Array.isArray(c.hide)) this.put({ hide: c.hide.map(x => String(x).trim().replace(/^@/, "").toLowerCase()).filter(Boolean) }); if (c.bg != null) this.bg(c.bg); if (c.show != null && this.get().show == null) this.show(c.show); this.connect(); }
 };
 /* ---- what OBS tells the touchpad copy about as it starts, and what the copy does when it hears ---- */
 // in OBS: these also happen in the copy (the ones marked true wait their turn in the alert line, and the copy plays
@@ -10739,7 +10741,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "e69dac5", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "4ad926e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };

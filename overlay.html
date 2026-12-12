@@ -333,7 +333,7 @@ const RESULT_MS = Math.max(5, +qs.get("results") || 30) * 1000;
 const CANCEL_MS = 8000;
 const EXPECTED_LOGIN = "kruuuuze";
 // one token works for both overlay.html (predictions) and html2.html (followers, subs, bits)
-const SCOPES = ["channel:read:predictions", "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:read:redemptions", "user:write:chat"];   // user:write:chat: typing in chat from the app
+const SCOPES = ["channel:read:predictions", "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:read:redemptions", "user:write:chat", "moderator:manage:banned_users"];   // user:write:chat: typing in chat from the app; banned_users: 24h timeouts from the chat log
 const store = {
   get(k, d) { try { const v = localStorage.getItem("cpo_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("cpo_" + k, JSON.stringify(v)); } catch (e) {} }
@@ -1066,7 +1066,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "e69dac5", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "4ad926e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
