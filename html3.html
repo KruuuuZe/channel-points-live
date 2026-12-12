@@ -735,7 +735,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <button class="b-banana" data-t="train">🚂 mystory2d train</button><button class="b-banana" data-t="oddball">🎸 Oddball</button><button class="b-banana" data-t="yume">🥷 YumeBytes</button><button class="b-smoke" data-t="emote">😀 Floating emote</button><button class="b-smoke" data-t="flak">💥 !flak</button><button class="b-smoke" data-t="tanksim">⚔️ Simulate tank battle</button><button class="b-smoke" data-t="barrel">🛢 Oil barrel</button><button class="b-smoke" data-t="crush">🛞 !crush</button><button class="b-smoke" data-t="tank1">🪖 !tank1</button><button class="b-smoke" data-t="tank2">🪖 !tank2</button><button class="b-smoke" data-t="trepair">🔧 repair tanks</button><button class="b-smoke" data-t="tboard">🏆 !tankleaderboard</button><button class="b-banana" data-t="flags">🏳️ YoLoGame_WP flags</button><button class="b-banana" data-t="vinnie">🎞️ vinnie8d</button><button class="snd" data-snd="vinnie" title="Add a sound for vinnie8d">🔊+</button><button class="snd" data-snd="flags" title="Add a sound for the YoLoGame_WP flags">🔊+</button><button class="b-banana" data-t="medic">🩹 NeedYouMoree medic</button><button class="b-banana" data-t="banana">🍌 Banana</button><button class="b-banana" data-t="pirate">🏴‍☠️ Kapelan012 pirate</button><button class="b-smoke" data-t="smokeLap">🌀 Smoke lap</button><button class="b-banana" data-t="vterrible">💣 vTerrible</button><button class="snd" data-snd="vterrible" title="Add a sound for vTerrible">🔊+</button><button class="b-banana" data-t="scrap">🛞 Jawa929 scrap haul</button><button class="snd" data-snd="scrap" title="Add a sound for the scrap haul">🔊+</button><button class="snd" data-snd="smokeLap" title="Add a sound for the smoke lap">🔊+</button><button class="snd" data-snd="pirate" title="Add a sound for the pirate">🔊+</button><button class="snd" data-snd="banana" title="Add a sound for this effect">🔊+</button>
   <button class="b-turkey" data-t="turkey">🦃 Turkey</button><button class="snd" data-snd="turkey" title="Add a sound for this effect">🔊+</button>
   <button class="b-turkey" data-t="pig">🐷 Flying pig</button><button class="snd" data-snd="pig" title="Add a sound for this effect">🔊+</button>
-  <button class="b-turkey" data-t="balloon">🎈 Balloons</button><button class="snd" data-snd="balloon" title="Add a sound for this effect">🔊+</button>
+  <button class="b-turkey" data-t="balloon">🎈 Balloons</button>
   <button class="b-penguin" data-t="penguin">🐧 Penguin</button><button class="snd" data-snd="penguin" title="Add a sound for this effect">🔊+</button>
   <button class="b-fish" data-t="fish">🐟 ATT3NCHUN</button><button class="snd" data-snd="fish" title="Add a sound for this effect">🔊+</button>
   <button class="b-eagle" data-t="eagle">🦅 Eagle</button><button class="snd" data-snd="eagle" title="Add a sound for this effect">🔊+</button>
@@ -3494,7 +3494,7 @@ const Pig = {
 
 /* ================= 🎈 balloons =================
    A bunch of balloons drift down from the top of the screen, slowly falling the whole time. Touch one with a gem
-   you're moving or a die and it reacts like it was tapped: a little squash and wobble, a soft bump sound, and it
+   you're moving or a die and it reacts like it was tapped: a little squash and wobble (no sound: only the pop makes one), and it
    floats back up and off in the direction it was bumped (light, floaty balloon physics: drag, a sway, a spin from a
    glancing hit, a soft bounce off the walls and each other). One that reaches the bottom bounces gently, sits a moment
    and pops. Art (Art screen: BALLOON ART): the balloon, its float loop, its bump reaction and its pop; until they're made
@@ -3506,7 +3506,7 @@ const Balloons = {
   canvas() { if (this.cv) return this.cv; const c = this.cv = document.createElement("canvas"); c.width = 2560; c.height = 1440; c.className = "balloons"; $("#stage").append(c); this.g = c.getContext("2d"); return c; },
   ok(n) { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; },
   // EFFECTS: 🎈 Balloons
-  start() { if (MIRROR) return; Sound.init(); MySounds.play("balloon"); const now = performance.now(), hs = this.HUES.slice().sort(() => Math.random() - .5);
+  start() { if (MIRROR) return; Sound.init(); const now = performance.now(), hs = this.HUES.slice().sort(() => Math.random() - .5);
     const xs = []; for (let i = 0; i < this.N; i++) { let x, n = 0; do x = rand(220, 2340); while (n++ < 30 && xs.some(o => Math.abs(o - x) < 260)); xs.push(x);          // (3 balloons, each from a random spot along the top, not too close together)
       this.list.push({ id: ++this.seq, x, y: -this.R * 2 - rand(0, 360), vx: rand(-20, 20), vy: rand(30, 60), ang: rand(-.15, .15), va: 0, sq: 0, sqv: 0, hue: hs[i % hs.length],
         ph: rand(0, 6.28), born: now, bumpAt: -1e9, popAt: 0, popT: 0, floorAt: 0, hit: new Map() }); }
@@ -3533,7 +3533,7 @@ const Balloons = {
           if (now - last > 220) { b.hit.set(o.o, now); const sp = Math.max(170, Math.min(900, rel * 1.25 + 120));
             b.vx = b.vx * .3 + nx * sp + o.vx * .25; b.vy = Math.min(b.vy * .3 + ny * sp + o.vy * .2, -Math.max(150, sp * .6));
             b.va += ((o.vx - b.vx) * -ny + (o.vy - b.vy) * nx) * .0025;          // (a glancing hit gives it a spin)
-            b.sq = Math.min(.32, .12 + sp / 3000); b.sqv = 0; b.bumpAt = now; b.floorAt = 0; b.nx = nx; b.ny = ny; this.boop(sp);
+            b.sq = Math.min(.32, .12 + sp / 3000); b.sqv = 0; b.bumpAt = now; b.floorAt = 0; b.nx = nx; b.ny = ny;          // (no sound for a bump: only the pop makes a sound)
             Mirror.fwd("balloon.bump", [b.id]); }
           else { const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= vn * nx * 1.4; b.vy -= vn * ny * 1.4; } } }
         // the walls and the top: a soft bounce
@@ -10860,7 +10860,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6e4d756", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "bf17d53", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
