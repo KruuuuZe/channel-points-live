@@ -8663,7 +8663,8 @@ const Tanks = {
   // loot is theirs, as if they'd shot it). It never fights or parks: it just goes, like !leave. !tank meanwhile works as usual
   crusher: null, CSPEED: 300,
   crushCmd(login, name, color) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return;
-    if (this.slots.some(t => t) || this.crusher) return Scrap.note(name, color, "🛞 !crush only works when no tank is out");
+    // (a tank waiting off to the side, parked, doesn't count as out: the crusher just drives by. Barrel or no barrel, no message)
+    if (this.crusher) return; if (this.slots.some(t => t && !(t.park && !t.dead && !t.leaving && !t.crushB))) return Scrap.note(name, color, "🛞 !crush only works when no tank is out");
     const team = (Scrap.picked && Scrap.picked[k]) || (Scrap.teams && Scrap.teams[k]) || (Math.random() < .5 ? "green" : "blue"), c = color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length], s = Math.random() < .5 ? 0 : 1;
     this.crushGo(s, k, name || login, c, team === "blue" ? "blue" : "green"); Mirror.fwd("tank.crush", [s, k, name || login, c, team === "blue" ? "blue" : "green"]); },
   crushGo(s, k, name, color, team) { this.prep(team); const now = performance.now();
@@ -10868,7 +10869,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f271b5e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "407e4f1", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
