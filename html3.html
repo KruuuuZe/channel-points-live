@@ -8744,7 +8744,7 @@ const Tanks = {
   decide(t, e) { const hit = Math.random() < this.aim(t), q = Math.random(), kind = !hit ? "" : q < .15 ? "bounce" : q < .3 ? "heavy" : "hit";
     const dmg = kind === "hit" ? rand(.08, .17) : kind === "heavy" ? rand(.2, .32) : 0; let brk = "";
     if (dmg) { const r = Math.random(), more = kind === "heavy" ? 1.8 : 1; if (e.tracks && r < .15 * more) brk = "tracks"; else if (e.turret && e.hp - dmg < .6 && r < .4 * more) brk = "turret"; }
-    return [t.s, hit ? 1 : 0, Math.round(dmg * 1000) / 1000, brk, Math.random() < .5 ? "wide" : "over", kind, Math.round(rand(300, 600)), kind === "heavy" && !t.bonus && Math.random() < .01 ? 1 : 0, dmg && e.hp - dmg <= 0 ? Store.killFx(t.k) : ""]; },          // (last: 🛒 the shooter's kill effect, if this shot destroys)       // (…and whether this critical wins its shooter the extra repair: 1%, once a battle)       // (last: how far back a bounce skips off)
+    return [t.s, hit ? 1 : 0, Math.round(dmg * 100) / 100, brk, Math.random() < .5 ? "wide" : "over", kind, Math.round(rand(300, 600)), kind === "heavy" && !t.bonus && Math.random() < .01 ? 1 : 0, dmg && Math.round(e.hp * 100) - Math.round(dmg * 100) <= 0 ? Store.killFx(t.k) : ""]; },          // (last: 🛒 the shooter's kill effect, if this shot destroys)       // (…and whether this critical wins its shooter the extra repair: 1%, once a battle)       // (last: how far back a bounce skips off)
   fire(s, hit, dmg, brk, miss, kind, rico, bonus, kfx) { const t = this.slots[s], e = this.slots[1 - s]; if (!t || !e || t.dead) return; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1;
     // a tank round: dead straight and fast. A miss goes high over the top, or wide (past its side, off into the distance)
     const wide = !+hit && miss !== "over", tx = this.cx(e) + (+hit ? rand(-60, 60) : 0), ty = +hit ? this.GY - this.H * rand(.35, .6) : wide ? this.GY - this.H * rand(.4, .65) : this.GY - this.H * rand(1.15, 1.5);
@@ -8764,7 +8764,10 @@ const Tanks = {
     if (sh.kfx === "zap") this.fx.push({ k: "flash", x: sh.tx, y: sh.ty, at: now, life: 220, R: 160 });
     else if (sh.kfx === "slime") for (let i = 0; i < 26; i++) this.fx.push({ k: "spark", x: sh.tx, y: sh.ty, vx: rand(-420, 420), vy: rand(-520, -80), at: now, life: rand(400, 800), c: i % 2 ? "#84cc16" : "#4ade80" });
     else this.boom(sh.tx, sh.ty, !sh.hit ? .6 : sh.kind === "heavy" ? 1.8 : 1, now, !sh.hit);
-    if (!sh.hit || !e || e.dead) return; e.hp = Math.max(0, e.hp - sh.dmg); if (e.hp < .005) e.hp = 0;          // (shown as 0% means destroyed: 1% is the least a tank lives on) e.shake = now; e.heavy = sh.kind === "heavy"; e.last = now;
+    // (health and damage go in whole percents, the same numbers shown on screen: 32% hit for 31% leaves 1% and lives;
+    // only 0% is destroyed)
+    if (!sh.hit || !e || e.dead) return; e.hp = Math.max(0, Math.round(e.hp * 100) - Math.round(sh.dmg * 100)) / 100;
+    e.shake = now; e.heavy = sh.kind === "heavy"; e.last = now;
     this.anim(e, sh.kind === "heavy" ? "heavyhit" : "hit", now); this.pop(e, (sh.kind === "heavy" ? "CRITICAL! " : "") + "−" + Math.round(sh.dmg * 100) + "%", sh.kind === "heavy" ? "#f87171" : "#fde68a", now);
     if (sh.bonus) { const t = this.slots[sh.s]; if (t && !t.dead) { t.rep = (t.rep || 0) + 1; t.repAt = now; this.pop(t, "🔧 +1 REPAIR!", "#a3e635", now); } }
     if (sh.brk === "tracks" && e.tracks) { e.tracks = false; this.part(e, "tracks", now); }
@@ -10878,7 +10881,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "76d1f13", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "d2f12be", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
