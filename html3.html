@@ -3604,6 +3604,8 @@ const Balloons = {
   popIn(id) { const b = this.list.find(x => x.id === id); if (b) this.pop(b, performance.now()); }
 };
 window.Balloons = Balloons;
+// (a shared Twitch clip was playing, turned down through OBS, when the overlay reloaded: put the volume back)
+if (!MIRROR) setTimeout(() => { try { if (localStorage.getItem("svObsVol")) SharedVid.obsVol(null); } catch (e) {} }, 4000);
 
 /* ================= penguin waddle =================
    A little penguin waddles along the bottom of the screen from right to left, rocking side to side,
@@ -8033,7 +8035,7 @@ const Draw = {
 const Zoom = {
   ws: null, ok: false, rq: {}, n: 0, box: null, state: "out", busy: false, DUR: 1500,
   SAVE: "kzZoom",          // what the source looked like before zooming, so Zoom Out can put it back (even after a reload)
-  say(msg, bad) { toast("🔲 " + msg, bad, 4000); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "zoomSt", msg, bad: !!bad }); },
+  say(msg, bad) { if (this.quiet) return; toast("🔲 " + msg, bad, 4000); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "zoomSt", msg, bad: !!bad }); },
   msg(c) { if (c.pw != null) this.pw = c.pw; if (c.src != null) this.src = c.src;
     if (c.box) { this.box = c.box; this.boxAt = performance.now(); this.drawBox(); }
     if (c.clear) { this.box = null; this.drawBox(); }
@@ -8168,7 +8170,22 @@ const SharedVid = {
   st: { on: false, item: null }, key: "", player: null, endT: 0, ytWait: null, twWait: null,
   set(st) { this.st = Object.assign({ on: false, item: null }, st || {}); if (this.st.vol != null) this.setVol(this.st.vol); const it = this.st.on && this.st.item, k = it ? it.kind + ":" + it.id + ":" + (it.n || 0) : "";
     $("#svid").classList.toggle("on", !!it); if (k === this.key) { if (it) this.plate(it); return; } this.key = k; this.close(); if (it) this.open(it); Mirror.send(true); },
-  close() { clearTimeout(this.endT); clearInterval(this.cdT); clearInterval(this.clipT); this.viaVod = false; this.clipAt = 0; this.vEl = null; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); try { this.player && this.player.destroy && this.player.destroy(); } catch (e) {} this.player = null; $("#svid .box").innerHTML = ""; Float.remove(this.fl); this.fl = null; setTimeout(() => Float.sweep(), 1200); },
+  close() { if (this.inFrame) { this.inFrame = false; this.obsVol(null); } clearTimeout(this.endT); clearInterval(this.cdT); clearInterval(this.clipT); this.viaVod = false; this.clipAt = 0; this.vEl = null; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); try { this.player && this.player.destroy && this.player.destroy(); } catch (e) {} this.player = null; $("#svid .box").innerHTML = ""; Float.remove(this.fl); this.fl = null; setTimeout(() => Float.sweep(), 1200); },
+  // ---- a Twitch clip in Twitch's clip player can't be turned down from the page, so while one plays OBS turns this
+  // overlay's own browser source down to the slider's level (through OBS WebSocket, as the Zoom Square uses), and back
+  // to where it was after. (Other overlay sounds during the clip are turned down with it.) If OBS WebSocket isn't set
+  // up it quietly does nothing. If the overlay reloads mid-clip, it puts the volume back when it starts.
+  async obsVol(v) { if (MIRROR) return; const KEY = "svObsVol";
+    if (v == null && !localStorage.getItem(KEY)) return; if (this.obsNo && Date.now() < this.obsNo) return;
+    Zoom.quiet = true; let ok = false; try { ok = await Zoom.connect(); } finally { Zoom.quiet = false; } if (!ok) { this.obsNo = Date.now() + 600000; return; }
+    if (!this.obsIn) { const L = await Zoom.req("GetInputList", { inputKind: "browser_source" }), me = location.href.split("?")[0].split("#")[0].replace(/\/+$/, "").split("/").pop() || "html3.html";
+      for (const i of (L && L.inputs) || []) { const st = await Zoom.req("GetInputSettings", { inputName: i.inputName }); const u = st && st.inputSettings && (st.inputSettings.url || st.inputSettings.local_file || "");
+        if (u && u.split("?")[0].includes(me.replace(/\.html$/, ""))) { this.obsIn = i.inputName; break; } }
+      if (!this.obsIn) { this.obsNo = Date.now() + 600000; return; } }
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    if (v == null) { if (saved && saved.n === this.obsIn) await Zoom.req("SetInputVolume", { inputName: this.obsIn, inputVolumeMul: saved.mul }, true); localStorage.removeItem(KEY); return; }
+    if (!saved) { const r = await Zoom.req("GetInputVolume", { inputName: this.obsIn }); saved = { n: this.obsIn, mul: r && r.inputVolumeMul != null ? r.inputVolumeMul : 1 }; localStorage.setItem(KEY, JSON.stringify(saved)); }
+    await Zoom.req("SetInputVolume", { inputName: this.obsIn, inputVolumeMul: Math.max(0, saved.mul * v) }, true); },
   ended(why) { const k = this.key; this.close(); $("#svid").classList.remove("on"); if (window.remoteSend && !MIRROR) window.remoteSend({ cmd: "svidEnded", key: k, why }); },
   /* the left ¾ (1920×1080): a frame with the sharer's name on its top edge, the video snug inside it */
   place(it, ar) { const box = $("#svid .box"), frm = $("#svid .frm"), tall = it.kind === "yt" && it.short, B = 34, T = 74, G = 12, AW = 1920, AH = 1080;     // G: room for the green ring's glow at the edges
@@ -8183,7 +8200,7 @@ const SharedVid = {
     set($("#svid .plate:not(.bot)"), String(it.from || "").trim().slice(0, 30), "Shared by");
     set($("#svid .plate.bot"), it.kind === "img" ? "" : String(it.ch || "").trim().slice(0, 30), ""); },
   vol: 1,
-  setVol(v) { this.vol = Math.max(0, Math.min(1, +v)); if (isNaN(this.vol)) this.vol = 1; const p = this.player; if (!p) return;
+  setVol(v) { this.vol = Math.max(0, Math.min(1, +v)); if (isNaN(this.vol)) this.vol = 1; if (this.inFrame) { clearTimeout(this.ovT); this.ovT = setTimeout(() => this.obsVol(this.vol), 150); } const p = this.player; if (!p) return;
     try { if (p.setVolume && p.unMute) { p.unMute(); p.setVolume(Math.round(this.vol * 100)); } else if (p.setVolume) { p.setMuted(false); p.setVolume(this.vol); } } catch (e) {} },
   open(it) { const box = $("#svid .box");
     if (it.kind === "img") {          // a picture: shown (framed, its own shape) until it's switched off or another link is picked
@@ -8231,7 +8248,7 @@ const SharedVid = {
       if (Twitch.Player.ENDED) p.addEventListener(Twitch.Player.ENDED, () => { if (this.key === key && ok) this.ended("done"); });
       setTimeout(fall, 10000); }); },
   // a Twitch clip in Twitch's clip player: it has no "ended" signal, so it's closed when its length has played
-  clipFrame(it, key, host) { const f = document.createElement("iframe"); f.allow = "autoplay; encrypted-media"; f.src = "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(it.id) + "&parent=" + host + "&autoplay=true&muted=false"; this.fl.h.replaceChildren(f);
+  clipFrame(it, key, host) { const f = document.createElement("iframe"); f.allow = "autoplay; encrypted-media"; f.src = "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(it.id) + "&parent=" + host + "&autoplay=true&muted=false"; this.fl.h.replaceChildren(f); this.inFrame = true; this.obsVol(this.vol);
     clearTimeout(this.endT); this.endT = setTimeout(() => { if (this.key === key) this.ended("done"); }, ((+it.dur || 60) + 2) * 1000); this.clipAt = performance.now(); },
   // ---- the seconds left, counting down in the bottom-right corner while a video plays (not for a live stream, or a picture)
   countdown(it) { clearInterval(this.cdT); if (it.kind === "live" || !this.fl) return; const cd = document.createElement("div"); cd.className = "svcd"; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); cd.innerHTML = '<i><svg viewBox="0 0 20 28"><defs><linearGradient id="svcdG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><path d="M13 0 L2 15 L9 15 L5 28 L18 11 L11 11 Z" fill="url(#svcdG)"/></svg></i><b></b>'; $("#svid .frm").append(cd);
@@ -10881,7 +10898,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "d2f12be", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e9689f4", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
