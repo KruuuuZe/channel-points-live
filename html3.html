@@ -8594,7 +8594,8 @@ const Tanks = {
   // that tank's viewer gets double the loot of a scrap pile
   barrel: null, BH: 150, BDY: 30, barrelNext: 0,          // (BDY: the barrel sits 30 px lower than the tanks' ground line)
   battle() { const a = this.slots[0], b = this.slots[1], up = t => t && !t.dead && !t.leaving; return up(a) && up(b); },
-  barrelTick() { if (MIRROR) return; const now = performance.now(); { const b = this.barrel; Mirror.fwd("tank.bstate", [b && !b.boomAt ? b.x : -1]); Mirror.fwd("tank.sync", [this.slots.map(t => t && !t.dead ? [t.k, t.name, t.color, t.team, +(t.hp || 0).toFixed(3), t.park ? 1 : 0, t.leaving ? 1 : 0, t.bunny ? 1 : 0] : null)]); }          // (keeps the app's touchpad copy in step: no barrel there when there's none here)
+  barrelTick() { if (MIRROR) return; const now = performance.now();
+    this.slots.forEach(t => { if (t && !t.dead && t.k) Store.reskin(t.k); });          // (🐰 every tank out wears what its owner has on in the store, whichever way it came out) { const b = this.barrel; Mirror.fwd("tank.bstate", [b && !b.boomAt ? b.x : -1]); Mirror.fwd("tank.sync", [this.slots.map(t => t && !t.dead ? [t.k, t.name, t.color, t.team, +(t.hp || 0).toFixed(3), t.park ? 1 : 0, t.leaving ? 1 : 0, t.bunny ? 1 : 0] : null)]); }          // (keeps the app's touchpad copy in step: no barrel there when there's none here)
     // (🛢 Barrels OFF in the app: none turn up by themselves. This check used to sit at the end of a comment line, so it never ran)
     try { if (localStorage.getItem("kzBarrels") === "off") { this.barrelNext = 0; return; } } catch (e) {}          // (🛢 Barrels: OFF in the app: none turn up by themselves)
     // (one turns up 1 to 5 minutes after there's none: after the last one's blown up, or after a tank battle ends; never during a battle)
@@ -8674,7 +8675,7 @@ const Tanks = {
   // ---- from chat (OBS)
   q: [[], []],                                                                         // who's waiting for each side
   cmd(n, login, name, color) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; const s = n - 1;
-    if (this.slots.some(t => t && t.k === k && !t.dead)) return this.say(this.slots.find(t => t && t.k === k), "already out");
+    if (this.slots.some(t => t && t.k === k && !t.dead)) { Store.reskin(k); return this.say(this.slots.find(t => t && t.k === k), "already out"); }
     if (this.slots[s]) {                                                                  // that side is taken: in line for it (they get it when it frees up)
       if (this.q[s].some(x => x.k === k) || this.q[1 - s].some(x => x.k === k)) return;
       this.q[s].push({ k, login, name: name || login, color }); const t = this.slots[s], msg = (name || login) + " is #" + this.q[s].length + " in line for tank " + n;
@@ -10964,7 +10965,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "7320078", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2806e40", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
