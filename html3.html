@@ -348,6 +348,9 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
   text-shadow:0 3px 0 #000,0 0 16px var(--lc);pointer-events:none;transform:translate(-50%,-50%)}
 .loot svg{width:54px;height:54px;filter:drop-shadow(0 0 10px var(--lc))}
 .loot .share{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font-size:24px;font-weight:900;color:#facc15;text-shadow:0 2px 0 #000,0 0 10px #facc15aa;white-space:nowrap}
+.loot .share.sv{font-size:26px;color:#e5e7eb;text-shadow:0 2px 0 #000,0 0 6px #000}
+.loot .share.sv b{display:inline-block;margin-left:8px;transform-origin:left center;transition:color .25s,transform .25s,text-shadow .25s}
+.loot .share.sv b.up{color:#ffd54a;transform:scale(1.25);text-shadow:0 2px 0 #000,0 0 12px #ffb300,0 0 24px #ffb300}
 .loot.rare{font-size:40px}
 .loot.rare svg{width:76px;height:76px}
 .loot img.gb{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 0 14px #facc15)}
@@ -8870,7 +8873,7 @@ const Tanks = {
       // the winner's loot, as for !flak: over the winning tank. And their salvage shows under their name, counting up
       // from what they had to what they have now, then fades out (a test tank's counts up from 0)
       if (!MIRROR && w && !w.dead) { const test = /^test\d$/.test(w.k); Scrap.build(); const had = test ? 0 : (Scrap.all.users[String(w.k).toLowerCase()] || {}).pts || 0;
-        const got = Flak.loot({ login: test ? "test" : w.k, name: w.name, color: w.color }, this.cx(w), this.GY - this.H - 250) || 0;
+        const got = Flak.loot({ login: test ? "test" : w.k, name: w.name, color: w.color }, this.cx(w), this.GY - this.H - 250, 1, true) || 0;
         if (got > 0) { this.salvShow(w.s, had, had + got); Mirror.fwd("tank.salv", [w.s, had, had + got]); } } }
     if (t.bunny) { if (t.kfx) this.kfxStart(t, now); else for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-50, 50), y: this.GY - this.H * .4, vx: rand(-40, 40), vy: rand(-70, -20), r: rand(30, 50), at: now, life: rand(600, 900) }); this.say(t, t.skin === "snowman" ? "💧 melted" : t.skin === "santa" ? "💤 nap time" : "😵 knocked out"); }          // (🐰 a soft poof, not an explosion)
     else { if (t.turret) { t.turret = false; this.part(t, "turret", now); } if (t.kfx) this.kfxStart(t, now); else this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed"); }
@@ -9436,23 +9439,37 @@ const Flak = {
       col("💨 HIGHEST MISS STREAK", all.filter(u => u.best > 0).sort((a, c) => c.best - a.best || c.kills - a.kills).slice(0, 10), u => fmt(u.best) + " in a row"));
     b.append(cols); Scrap.showBoard(b.outerHTML); },
   // (a golden find is always just the one: it isn't tripled)
-  loot(by, x, y, mult) { if (!by) return; if (by.login === "test") by = { login: "", name: by.name, color: by.color };          // (the test bar's: shown, not added to anyone)
+  // (their salvage shows under their name on the reward, counting up from what they had to what they have now; quiet:
+  // not there (a tank battle's winner: theirs counts up under their tank's name instead). A test one counts up from 0)
+  loot(by, x, y, mult, quiet) { if (!by) return; if (by.login === "test") by = { login: "", name: by.name, color: by.color };          // (the test bar's: shown, not added to anyone)
+    Scrap.build(); const had = by.login ? (Scrap.all.users[String(by.login).toLowerCase()] || {}).pts || 0 : 0;
     const r = Scrap.roll(by.login ? Store.scroopFx(by.login) : ""); if (!r.l.gold) r.n *= this.TIMES * (mult || 1); const i = SCRAP_LOOT.indexOf(r.l), color = by.color || TWITCH_DEFAULTS[(by.name || "").length % TWITCH_DEFAULTS.length];          // (mult: 2 for an oil barrel)
     if (by.login) Scrap.credit(by.login, by.name, color, r.l, r.n);
     // 🎖 the same 1% chance of Uniform 1 as a !scroop (for a viewer on a team who hasn't got it yet)
     let award = 0; if (by.login) { const k = String(by.login).toLowerCase(), team = Scrap.picked[k] || Scrap.teams[k] || "", U = Scrap.uniforms(), me = U[k] || {};
       if ((team === "green" || team === "blue") && !me.u1 && Math.random() < Scrap.UNI_CHANCE) { award = 1; U[k] = Object.assign(me, { u1: 1, eq: 1 }); Scrap.saveUni(U); } }
-    this.show(by.name, color, i, r.n, x, y, award); Mirror.fwd("flak.loot", [by.name, color, i, r.n, Math.round(x), Math.round(y), award]);
-    return (r.l.gold ? 1 : r.n) * (r.l.pts || 0); },          // (how much salvage it was worth)
-  show(name, color, i, n, x, y, award) { const l = SCRAP_LOOT[i] || LOOT[0], o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c);
+    const got = (r.l.gold ? 1 : r.n) * (r.l.pts || 0), to = quiet || !(got > 0) ? -1 : had + got;          // (how much salvage it was worth)
+    this.show(by.name, color, i, r.n, x, y, award, had, to); Mirror.fwd("flak.loot", [by.name, color, i, r.n, Math.round(x), Math.round(y), award, had, to]);
+    return got; },
+  show(name, color, i, n, x, y, award, from, to) { const l = SCRAP_LOOT[i] || LOOT[0], o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c); let life = 4200;
     const art = l.gold && ChefArt.sprites[l.art]; const who = el("span", "who", name); who.style.color = color; who.style.textShadow = "0 3px 0 #000,0 0 14px " + color; o.append(who);
     if (art) { const im = document.createElement("img"); im.src = art.img.src; im.className = "gb"; o.append(im); } else o.insertAdjacentHTML("beforeend", l.svg);
     o.append((l.gold ? "" : "+" + n + " ") + l.name + (l.gold ? (n > 1 ? " ×" + n : "") + "!" : "")); o.style.left = "0px"; o.style.top = "0px"; $("#flakloot").append(o);
     if (award) { const a = el("div", "share", "🎖 UNIFORM 1 UNLOCKED!"); a.style.top = "auto"; a.style.bottom = "100%"; a.style.marginBottom = "6px"; a.style.fontSize = "28px"; o.append(a); }
+    // 🔩 their salvage, under their name: it counts up one by one to what they have now, gold and glowing while it counts
+    // (the reward stays up until it's done)
+    from = +from || 0; to = to == null ? -1 : +to;
+    if (to > from) { const sv = el("div", "share sv"), num = el("b", "", fmt(from)); sv.append("Salvage: ", num); o.append(sv);
+      const gain = to - from, step = Math.max(1000 / 60, Math.min(90, 2500 / gain)), T = Math.min(6000, gain * step), one = gain * (1000 / 60) <= 6000, t0 = performance.now() + 700; let shown = 0;
+      life = Math.max(life, (700 + T + 1300) / .85);
+      const tick = now => { if (!num.isConnected) return; const k = Math.max(0, Math.min(1, (now - t0) / T)), tgt = Math.min(gain, Math.floor(k * gain + 1e-6));
+        if (tgt > shown) { shown = one ? shown + 1 : tgt; num.textContent = fmt(from + shown); num.classList.add("up"); }
+        if (shown < gain) requestAnimationFrame(tick); else setTimeout(() => num.classList.remove("up"), 900); };
+      requestAnimationFrame(tick); }
     { const f = lootFit(o); x = Math.max(f.hw, Math.min(2560 - f.hw, x)); y = Math.max(1.7 * f.h + f.up + 12, Math.min(1440 - .7 * f.h, y)); } o.style.left = x + "px"; o.style.top = y + "px";
     o.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-80%) scale(1.15)", opacity: 1, offset: .08 }, { transform: "translate(-50%,-110%) scale(1)", opacity: 1, offset: .2 },
-      { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .85 }, { transform: "translate(-50%,-170%) scale(1)", opacity: 0 }], { duration: 4200, easing: "ease-out", fill: "forwards" });
-    setTimeout(() => o.remove(), 4300);
+      { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .85 }, { transform: "translate(-50%,-170%) scale(1)", opacity: 0 }], { duration: life, easing: "ease-out", fill: "forwards" });
+    setTimeout(() => o.remove(), life + 100);
     // the same show as a scroop find: a golden banana or mango gets its sound and golden fireworks, a rare find fireworks
     if (l.gold) Scrap.goldenFind(l, x); else if (l.rare) fireworks(l.c, 5, 1800, Math.max(300, x - 400), Math.min(2260, x + 400)); },
   // a flak burst: a flash, then a thick black puff with a few sparks
@@ -10559,7 +10576,7 @@ const Chat = {
       else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
       else if (/^!uniform\s*[01]\b/i.test(msg)) Scrap.uniformCmd(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], +/[01]/.exec(msg.slice(8))[0]);
       else if (/^!(mysalvage|balance)\b/i.test(msg)) Scrap.bubble(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      else if (/^!flac?k\b/i.test(msg)) Flak.order(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
+      else if (/^!flac?k\b/i.test(msg) || /(^|\s)kruuuuCrosshair1(\s|$)/i.test(msg)) Flak.order(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       else if (/^!(green|blue)\b/i.test(msg)) Scrap.pick(login, msg.slice(1).split(/\s/)[0].toLowerCase());          // their !scroop soldier's color
       else if (/^!(scroop|scoop|salvage)\b/i.test(msg) || msg.includes("kruuuuCatch1")) { if (/^!salvage\b/i.test(msg)) Scrap.bubble(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);          // (!salvage: their salvage bubble too)
         Scrap.dig(tags["display-name"] || login, login, tags.color || chatColors[tags["user-id"]]); }   // lurkers can scroop without leaving the tower
@@ -11004,7 +11021,7 @@ Mirror.ON = {
   "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b) => Tanks.salvShow(s, a, b), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
-  flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award) => Flak.show(name, color, i, n, x, y, award), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
+  flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
   "dice.fx": (kind, i, x, y, face) => { const c = Dice.list[i]; if (c && c.local) return; Dice.puff(kind, { x, y, face }, true); }
 };
 // the app's own chat reader feeds the copy's chat box (the copy doesn't connect to chat itself)
@@ -11185,7 +11202,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "20c5f93", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5dfbd80", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
