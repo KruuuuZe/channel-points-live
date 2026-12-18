@@ -339,6 +339,11 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .scroop.flip svg,.scroop.flip .uni{transform:scaleX(-1)}
 .scroop .tag{position:absolute;left:50%;bottom:168px;transform:translateX(-50%);font-size:26px;font-weight:900;white-space:nowrap;color:var(--uc);
   text-shadow:0 3px 0 #000,0 0 14px var(--uc)}
+/* their salvage under their name; while it counts up after a find, the number glows gold */
+.scroop .tag .sv{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:3px;font-size:22px;font-weight:900;color:#e5e7eb;text-shadow:0 2px 0 #000,0 0 8px #000}
+.scroop .tag .sv svg{width:22px;height:22px;flex:none}
+.scroop .tag .sv b{display:inline-block;transform-origin:0 50%;transition:transform .18s,color .3s,text-shadow .3s}
+.scroop .tag .sv b.up{color:#ffd54a;transform:scale(1.3);text-shadow:0 2px 0 #000,0 0 10px #ffb300,0 0 22px #ffd54a,0 0 40px #ff9d00}
 .loot{position:absolute;display:flex;align-items:center;gap:8px;font-size:30px;font-weight:900;white-space:nowrap;color:var(--lc);
   text-shadow:0 3px 0 #000,0 0 16px var(--lc);pointer-events:none;transform:translate(-50%,-50%)}
 .loot svg{width:54px;height:54px;filter:drop-shadow(0 0 10px var(--lc))}
@@ -2942,6 +2947,8 @@ const Scrap = {
     if (job.uni == null && !MIRROR) { const k = String(job.k || "").toLowerCase(), U = this.uniforms(), me = U[k] || {}, team = job.team === "green" || job.team === "blue" ? job.team : "";
       if (team && !me.u1 && Math.random() < this.UNI_CHANCE) { job.award = 1; U[k] = Object.assign(me, { u1: 1, eq: 1 }); this.saveUni(U); }
       job.uni = team && me.eq === 1 && !job.award && this.uniArt(team) ? 1 : 0; }
+    // (how much salvage they have as they start: shown under their name, and counted up when the pile gives up its find)
+    if (job.bal == null && !MIRROR) { this.build(); job.bal = (this.all.users[String(job.k || "").toLowerCase()] || {}).pts || 0; }
     Mirror.began2("Scrap.run", [this.piles.indexOf(p), p.x, job], () => p.state === "claimed");
     Sound.init(); MySounds.play("scroop");
     // the soldier stands just left of the pile, facing it (toward the right edge). A pile on the left side of the
@@ -2956,7 +2963,9 @@ const Scrap = {
       const put = q => { const fw = q.img.naturalWidth / (q.frames || 1), W2 = H2 * fw / q.img.naturalHeight;
         d.style.cssText = "position:absolute;bottom:0;left:" + (60 - W2 / 2) + "px;width:" + W2 + "px;height:" + H2 + "px;background:url(\"" + q.img.src + "\") 0 0/" + ((q.frames || 1) * 100) + "% 100% no-repeat"; };
       put(ua.still || sp); w.querySelector("svg").style.display = "none"; w.append(d); w._uni = { d, sp, H2, put, still: ua.still }; }
-    { const tg = el("div", "tag", job.name); if (w._uni) tg.style.bottom = (w._uni.H2 + 8) + "px"; tg.style.color = job.twitch || job.color; w.append(tg); } box.append(w);       // (the name over his head: in their Twitch name color, whatever their team)
+    { const tg = el("div", "tag"); tg.append(el("div", null, job.name)); if (w._uni) tg.style.bottom = (w._uni.H2 + 8) + "px"; tg.style.color = job.twitch || job.color;
+      if (job.bal != null) { const sv = el("div", "sv"); sv.insertAdjacentHTML("beforeend", LOOT[0].svg); sv.append(w._num = el("b", null, fmt(job.bal))); tg.append(sv); }          // (their salvage, under the name)
+      w.append(tg); } box.append(w);       // (the name over his head: in their Twitch name color, whatever their team)
     requestAnimationFrame(() => w.classList.add("on"));
     const arm = w.querySelector(".arm"), SW = 760, HITS = job.hits;
     if (w._uni && w._uni.sp.frames > 1) { const U = w._uni, n = U.sp.frames;             // (each swing plays its frames once: the hammer lands on the same beat as the drawn one)
@@ -2982,7 +2991,7 @@ const Scrap = {
       if (last) this.breakApart(p, job);
       kick();
     }, 500 + i * SW + SW * .6);
-    setTimeout(() => { w.classList.remove("on"); setTimeout(() => w.remove(), 500); }, 500 + HITS * SW + 2400);
+    w._byeFn = () => { w.classList.remove("on"); setTimeout(() => w.remove(), 500); }; w._bye = setTimeout(w._byeFn, 500 + HITS * SW + 2400);
   },
   /* the claimed pile bursts into chunks of metal, the haul pops out, and a new pile is on its way */
   breakApart(p, job) {
@@ -3000,6 +3009,16 @@ const Scrap = {
     kick();
     const l = SCRAP_LOOT[job.roll[0]] || LOOT[0], n = job.roll[1];
     this.credit(job.k, job.name, job.color, l, n);
+    // their salvage, under their name, counts up to the new total as the find pops out: one by one, glowing gold while
+    // it counts (a big find counts faster; one over about 360 has to skip numbers to be done in 6 seconds). He stays
+    // until it's finished
+    { const w = [...$("#scrap").querySelectorAll(".scroop")].find(x => x._job === job), num = w && w._num, gain = (l.gold ? 1 : n) * (l.pts || 0);
+      if (num && gain > 0) { const from = job.bal || 0, step = Math.max(1000 / 60, Math.min(90, 2500 / gain)), T = Math.min(6000, gain * step), one = gain * (1000 / 60) <= 6000, t0 = performance.now() + 600; let shown = 0;
+        clearTimeout(w._bye); w._bye = setTimeout(w._byeFn, 600 + T + 1500);
+        const tick = now => { if (!num.isConnected) return; const k = Math.max(0, Math.min(1, (now - t0) / T)), to = Math.min(gain, Math.floor(k * gain + 1e-6));
+          if (to > shown) { shown = one ? shown + 1 : to; num.textContent = fmt(from + shown); num.classList.add("up"); }
+          if (shown < gain) requestAnimationFrame(tick); else setTimeout(() => num.classList.remove("up"), 900); };
+        requestAnimationFrame(tick); } }
     const shared = MIRROR || !job.share ? (job.share || 0) : this.shareOut(l);
     const sx = ox + 95, sy = 1440 - 90; let ex = M ? ox + 150 : ox + 40; const ey = 1440 - (l.rare ? 400 : 330);
     const o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c);
@@ -11052,7 +11071,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "16bad06", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "553f318", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
