@@ -4799,8 +4799,11 @@ const Face = {
   cam: null,                                            // the latest face-tracking frame from the Voice & face page
   E: { jaw: 0, smile: 0, frown: 0, browUp: 0, bdL: 0, bdR: 0, bouL: 0, bouR: 0, blinkL: 0, blinkR: 0, squint: 0, wide: 0, lx: 0, ly: 0, pucker: 0 },
   gazeTo: [0, 0], nextLook: 0, blinkAt: 2500, rmood: 0, moodTo: 0, nextMood: 0,
-  toggle() {
-    if (!this.on) { this.on = true; this.setMood("neutral"); if (!Voice.obsOk && !Voice.an) Voice.startMic(); if (!this.run) this.start(); }
+  // (auto: brought out by a !snow, not by hand: it leaves by itself once its snowmen are made. Switching it on by hand
+  // while it's out like that makes it stay, as if it had been brought out by hand)
+  toggle(auto) {
+    if (!this.on) { this.on = true; this.autoSnow = !!auto; this.driftOff = false; this.setMood("neutral"); if (!auto && !Voice.obsOk && !Voice.an) Voice.startMic(); if (!this.run) this.start(); }
+    else if (this.autoSnow && !auto) this.autoSnow = false;
     else if (this.leaving) this.leaving = false;          // turned back on while heading home: carry on as normal
     else if (this.a < .3) { this.on = false; this.tank = false; }   // still forming: just go
     else { this.leaving = true; this.tank = false; }     // goes back to where it came out, then vanishes in a poof
@@ -4970,7 +4973,11 @@ const Face = {
   /* anyone in chat can type !snow (while the cloud is out): the cloud stops, snows until the snow piles up at the
      bottom of the screen under it and forms into a snowman, then moves on. A hat, coal face, stick arms and carrot
      nose pop onto the snowman, with the name of whoever typed !snow on top of the hat. More !snow are queued up. */
-  chatSnow(name, color) { if (!this.on || this.snowQ.length >= 4) return; this.snowQ.push({ name, color: color || "#ffffff" }); },
+  // (the cloud isn't out: it comes out by itself (poofing out of the bottom-right corner as usual), floats up, makes the
+  // snowman somewhere along the top, then drifts up off the top of the screen and is gone. Out by hand: it stays out)
+  chatSnow(name, color) { if (this.snowQ.length >= 4) return;
+    if (!this.on) { if (MIRROR) return; this.toggle(true); } else if (this.leaving) return;          // (being put away by hand: too late)
+    this.snowQ.push({ name, color: color || "#ffffff" }); },
   chatRain() { if (!this.on) return; this.rainTill = Math.max(this.rainTill, performance.now() + rand(5000, 15000)); },
   /* a sound spike on the video capture device: the eyes look toward the middle of the screen for a while */
   attendUntil: 0, lookTo: [0, 0],
@@ -5138,7 +5145,7 @@ const Face = {
       if (this.snowQ.length && !snowing && snowTo === null && !this.leaving && !this.tank && !wasTank) {
         const free = sx => this.snowmen.every(m => Math.abs(m.x - sx) > 220);
         let tx = null; for (let i = 0; i < 80 && tx === null; i++) { const c = rand(280, W - 280); if (free(c)) tx = c; }
-        if (tx !== null) { snowTo = tx; route = py > H / 2 ? [[px, rand(...TOP)], [tx, rand(...TOP)]] : [[tx, rand(...TOP)]]; moveAt = 0; hoverUntil = t; }
+        if (tx !== null) { this.driftOff = false; snowTo = tx; route = py > H / 2 ? [[px, rand(...TOP)], [tx, rand(...TOP)]] : [[tx, rand(...TOP)]]; moveAt = 0; hoverUntil = t; }
       }
       if (snowTo !== null && !route.length && moveAt <= hoverUntil && Math.abs(px - snowTo) < 2) {
         const q = this.snowQ.shift(); snowTo = null;
@@ -5148,7 +5155,10 @@ const Face = {
       if (snowing && snowing.at < 1e14 && t - snowing.at > Snowman.FORMED) {                      // the snowman is formed: stop snowing and move on
         const from = snowing.x; snowing = null; let nx = rand(MX, W - MX); if (Math.abs(nx - from) < 600) nx = from < W / 2 ? rand(from + 600, W - MX) : rand(MX, from - 600);
         route = [[Math.max(MX, Math.min(W - MX, nx)), rand(...TOP)]]; hoverUntil = t + 700;
+        // (it came out by itself for a !snow and nobody else is waiting: it drifts up off the top of the screen instead)
+        if (this.autoSnow && !this.snowQ.length) { this.driftOff = true; route = [[Math.max(MX, Math.min(W - MX, from + rand(-300, 300))), -480]]; hoverUntil = t + 900; }
       }
+      if (this.driftOff && !this.autoSnow) { this.driftOff = false; route = [[Math.max(MX, Math.min(W - MX, px)), rand(...TOP)]]; moveAt = 0; hoverUntil = t; }       // (switched on by hand meanwhile: it comes back and stays)
       // ---- movement: hover a while, then glide (eased) to a new spot
       if (t > hoverUntil && moveAt <= hoverUntil) {
         if (!route.length) {
@@ -5163,8 +5173,9 @@ const Face = {
       if (moveAt > hoverUntil) { const k = Math.min(1, (t - moveAt) / moveDur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         px = fromX + (toX - fromX) * e; py = fromY + (toY - fromY) * e; moving = k < 1 ? 1 : 0;
         if (k >= 1) { hoverUntil = t + (route.length ? (snowTo !== null || goingHome ? 60 : 250) : rand(20000, 60000)); moveAt = 0; } }
+      if (this.driftOff && !route.length && moveAt <= hoverUntil && py < -300) { this.on = false; this.a = 0; this.driftOff = false; this.autoSnow = false; }       // up and away: gone
       // at any size, keep the whole cloud (or shape) on screen (not while it's coming out of / going back into its poof)
-      if (!goingHome && t - enterAt > 2600 && !(this.steerTo || t < (this.padUntil || 0))) { const hw = 165 * this.sizeM * (1 + .5 * this.tankM), top = 180 * this.sizeM, bot = 140 * this.sizeM;
+      if (!goingHome && !this.driftOff && t - enterAt > 2600 && !(this.steerTo || t < (this.padUntil || 0))) { const hw = 165 * this.sizeM * (1 + .5 * this.tankM), top = 180 * this.sizeM, bot = 140 * this.sizeM;
         const cx = Math.max(hw, Math.min(W - hw, px)), cy = Math.max(top, Math.min(H - bot, py)), ez = Math.abs(cx - px) + Math.abs(cy - py) > 30 ? .06 : 1; px += (cx - px) * ez; py += (cy - py) * ez; }   // drifts back on screen smoothly after hanging off it
       }
       this.snowingNow = !!snowing;
@@ -11071,7 +11082,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "553f318", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "251636a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
