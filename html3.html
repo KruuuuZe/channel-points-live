@@ -304,16 +304,16 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .warcd.done .tt b{animation:wcDone 1s infinite} @keyframes wcDone{50%{filter:drop-shadow(0 0 18px #c6f432) brightness(1.4)}}
 .warcd-sh{position:absolute;left:0;top:0;width:1000px;height:360px;pointer-events:none;will-change:transform,opacity}
 #warcd .crk{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;clip-path:inset(0 round 40px);z-index:9;pointer-events:none}          /* (the cracks stay inside the box) */
-/* 🛒 the salvage store (!store): a still banner along the very top, two rows (tank kill effects; scroop effects) with how to
+/* 🛒 the salvage store (!store): a still banner along the very top, three rows (tank kill effects; scroop effects; the 10,000 fighters) with how to
    buy and use at the ends, in the countdown box's look (starry black, glowing green edges, lime and purple) */
 #storebox{position:absolute;left:0;top:0;width:2560px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-260px);transition:opacity .4s,transform .45s cubic-bezier(.2,.8,.2,1);overflow:hidden;padding:6px 0 14px}
 #storebox.on{opacity:1;transform:none}
 #storebox.sand{transition:none}
-#storebox.on ~ #salvbar,body.storeon #salvbar{top:250px}          /* (bubbles along the top move down under the store banner while it shows) */
+#storebox.on ~ #salvbar,body.storeon #salvbar{top:355px}          /* (bubbles along the top move down under the store banner while it shows) */
 #storebox .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
 #storebox .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center}
 #storebox .srow + .srow{border-top:2px solid #1fd15e55}
-#storebox .in{display:flex;align-items:center;gap:34px;white-space:nowrap;transform-origin:0 50%}
+#storebox .in{flex:none;display:flex;align-items:center;gap:34px;white-space:nowrap;transform-origin:0 50%}
 #storebox .it{display:flex;align-items:center;gap:12px}
 #storebox .no{font:900 44px/1 "Segoe UI",Arial,sans-serif;color:#b6f23c;text-shadow:0 0 12px #65a30d}
 #storebox .ic{width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;filter:drop-shadow(0 0 10px #a855f7aa)} #storebox .ic img{width:100%;height:100%;object-fit:contain}
@@ -3099,8 +3099,9 @@ const Store = {
       this.ITEMS.forEach((it, i) => { if (!kind.split(",").includes(it.kind)) return; const a = ok(it.icon);
         h += '<span class="it"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + "</span></span>"; });
       return h + '<span class="how">' + how + "</span></div></div>"; };
-    box.innerHTML = '<div class="bx"></div>' + row("💥 TANK<br>EFFECTS", "kill,skin", "Buy: <b>!buy #</b> · e.g. <b>!buy 1</b><br>Prices are in salvage") +
-      row("🔨 SCROOP<br>EFFECTS", "scroop", "<b>!use #</b> to switch · <b>!mine</b><br><b>!off</b> / <b>!random</b> tank or scroop");
+    box.innerHTML = '<div class="bx"></div>' + row("💥 TANK KILL<br>EFFECTS", "kill", "Buy: <b>!buy #</b> · e.g. <b>!buy 1</b><br>Prices are in salvage") +
+      row("🔨 SCROOP<br>EFFECTS", "scroop", "<b>!use #</b> to switch · <b>!mine</b><br><b>!off</b> / <b>!random</b> tank or scroop") +
+      row("🎖 TANK<br>FIGHTERS", "skin", "Fight as it instead of a tank<br><b>!use #</b> to switch · <b>!off skin</b> for a tank");       // (the 10,000 ones: a third row)
     // each row made to fit the width (shrunk a little if it's too long), with the how-to pushed to the right end
     { const rows = [...box.querySelectorAll(".in")], room = 2560 - 72; rows.forEach(r => r.style.width = "max-content");
       const k = Math.min(1, ...rows.map(r => room / r.scrollWidth));             // (both rows the same size)
@@ -11012,7 +11013,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "4c65237", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b615064", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
