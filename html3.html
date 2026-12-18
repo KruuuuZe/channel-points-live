@@ -4880,7 +4880,7 @@ const Face = {
     const put = (sp, f, alpha, mirror, how) => { if (!sp || alpha <= .01) return; const b = this.bbOf(sp)[how.ref != null ? how.ref : f];
       const sc = how.h ? how.h / (b[3] - b[1]) : how.w / (b[2] - b[0]), cx = (b[0] + b[2]) / 2, by = b[3];
       lg.save(); lg.globalAlpha = alpha; lg.filter = filt; lg.scale(mirror ? -1 : 1, 1); lg.translate(0, 105); lg.scale(sc, sc);
-      lg.drawImage(sp.img, f * sp.w, 0, sp.w, sp.h, -cx, -by, sp.w, sp.h); lg.restore(); };
+      lg.drawImage(Tanks.fr(sp, f), -cx, -by, sp.w, sp.h); lg.restore(); };          // (the frame cut out on its own: no thin line from the next frame's edge)
     const fade = 160;
     // the shape sitting still: its own picture, with the cloud slowly drifting and billowing in a perfect 8-second loop
     const idle = (alpha) => { if (alpha <= .01) return; const G = 12, GH = 8, T = 8000, ph2 = (now % T) / T * Math.PI * 2, b = sb, sc = shapeScale, cx = (b[0] + b[2]) / 2, by = b[3];
@@ -10968,7 +10968,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "1621473", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "38308c8", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
