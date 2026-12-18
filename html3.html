@@ -9381,7 +9381,7 @@ const Tanks = {
     // (parked: over its barrel, the part that shows. In between, the name's place follows how far the tank has backed
     // off the screen, so it slides along smoothly with the tank the whole way: pk is 0 at its fighting spot, 1 parked)
     const off = t.s ? t.x - (2560 - 12) : 12 - t.x, pk = t.dead ? 0 : Math.max(0, Math.min(1, off / (12 + w * this.parkBack(t))));
-    let cx = this.cx(t); if (pk) { const pcx = Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)); cx += (pcx - cx) * pk; } const ny = top - 70 - (t.bunny ? this.H * .3 : 0), bw = 260;          // (🐰 higher: clear of its ears as it hops)
+    let cx = this.cx(t); if (pk) { const pcx = Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)); cx += (pcx - cx) * pk; } const ny = t.bunny && t.skin !== "snowman" ? this.GY - H - 70 : top - 70 - (t.bunny ? this.H * .3 : 0), bw = 260;          // (🐰 🎅 🎄 their name at the same height as a tank's; ⛄ the snowman's higher, clear of its hat)
     g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif";
     { const nw = Math.max(g.measureText(t.name).width, bw + 8) / 2 + 20; cx = Math.max(nw, Math.min(2560 - nw, cx)); }       // (a long name is kept whole on screen, the bar under it moving with it)
     // 🔩 their salvage just went up (a battle won, an oil barrel): it shows under their win streak (or their health),
@@ -11264,7 +11264,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "667e8de", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "ed87215", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
