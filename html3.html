@@ -8968,7 +8968,8 @@ const Tanks = {
       const ac = (c.bx0 + c.bx1) / 2 * fw * k; g.drawImage(FI, bc - ac, gy - c.by1 * fh * k, FI.width * k, fh * k); return; }
     const k = this.H / ((c.y1 - c.y0) * fh), dw = (c.x1 - c.x0) * fw * k; g.drawImage(FI, (w - dw) / 2 - c.x0 * fw * k, top - c.y0 * fh * k, FI.width * k, fh * k); },
   size(t) { if (t.bunny) return this.bunSize(t); const a = this.sp("tank_" + t.team); if (!a) return { w: this.H * 1.75, h: this.H }; const c = this.cut(a), iw = a.img.naturalWidth, ih = a.img.naturalHeight, k = this.H / ((c.y1 - c.y0) * ih); return { w: (c.x1 - c.x0) * iw * k, h: this.H, k }; },
-  muzzle(t) { if (t.bunny) { const w = this.size(t).w; return [t.s ? t.x - w * .78 : t.x + w * .78, this.GY - this.H * .78 * this.bun(t) / this.BUN]; }          // (🐰 its throwing paw)
+  muzzle(t) { if (t.skin === "tree") { const w = this.size(t).w; return [t.s ? t.x - w * .6 : t.x + w * .6, this.GY - this.H * this.bun(t) * .86]; }          // (🎄 flung off its top as it whips forward)
+    if (t.bunny) { const w = this.size(t).w; return [t.s ? t.x - w * .78 : t.x + w * .78, this.GY - this.H * .78 * this.bun(t) / this.BUN]; }          // (🐰 its throwing paw)
     const dir = t.s ? -1 : 1, z = this.size(t), a = this.sp("tank_" + t.team), left = t.s ? t.x - z.w : t.x;
     if (t.tgone) return [this.cx(t) + dir * z.w * .45, this.GY - this.H * .45];
     if (!a) { const f = z.w * .68 + this.H * .62; return [t.s ? left + z.w - f : left + f, this.GY - this.H * .72 + (t.tracks ? 0 : 22)]; }
@@ -9230,7 +9231,7 @@ const Tanks = {
     g.beginPath(); g.arc(0, -bh / 2 - L * .03, L * .05, 0, 6.283); g.fill();
     g.restore(); },
   // 🎄 no art yet: a drawn Christmas tree (facing right): three tiers of green, a gold star, glass ornaments, a ribbon
-  // garland in its team's colour, lights that blink, an ornament held out on a branch; no face, and no pot: it stands on
+  // garland in its team's colour, lights that blink; no face, no arm, and no pot: it stands on
   // a very small mound of grass
   treeDrawn(g, t, w, H, now) { const GY = this.GY, col = t.team === "blue" ? "#3b82f6" : "#a3e635", dk = t.team === "blue" ? "#1e40af" : "#4d7c0f", cx = w * .46;
     g.fillStyle = "#6b4423"; g.fillRect(cx - w * .06, GY - H * .2, w * .12, H * .14);                                                                    // trunk
@@ -9240,8 +9241,7 @@ const Tanks = {
     [[-.3, .2, "#ef4444"], [.05, .22, "#fbbf24"], [.3, .24, "#60a5fa"], [-.18, .44, "#fbbf24"], [.16, .46, "#ef4444"], [-.05, .64, "#e5e7eb"]].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(cx + w * x, GY - H * y, H * .028, 0, 6.283); g.fill(); g.fillStyle = "rgba(255,255,255,.7)"; g.beginPath(); g.arc(cx + w * x - H * .009, GY - H * y - H * .01, H * .008, 0, 6.283); g.fill(); });   // ornaments
     [[-.38, .3], [-.12, .33], [.2, .34], [.4, .3], [-.28, .52], [.02, .55], [.26, .52], [-.14, .72], [.1, .73]].forEach(([x, y], i) => { const on = t.turret || t.dead ? (Math.floor((now || 0) / 320) + i) % 3 !== 0 : Math.random() < .12, c = ["#fde047", "#f87171", "#93c5fd", "#fdba74"][i % 4]; g.save(); g.globalAlpha *= on ? 1 : .3; if (on) { g.shadowColor = c; g.shadowBlur = 10; } g.fillStyle = c; g.beginPath(); g.arc(cx + w * x, GY - H * y, H * .013, 0, 6.283); g.fill(); g.restore(); });   // lights
     g.fillStyle = "#fbbf24"; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = H * (i % 2 ? .028 : .065); g.lineTo(cx + Math.cos(a) * r, GY - H * .95 + Math.sin(a) * r); } g.closePath(); g.fill();   // star
-    g.strokeStyle = "#166534"; g.lineWidth = H * .045; g.beginPath(); g.moveTo(cx + w * .3, GY - H * .42); g.lineTo(cx + w * .5, GY - H * .5); g.stroke();   // its branch, held out
-    this.ornDrawn(g, cx + w * .52, GY - H * .46, 0, .5, 0); },
+    },
   // 🎄 the glass ornaments it throws (c: its colour, drop: a teardrop shape). Art: tree_orn_1 … 4; drawn for any not made
   ORNS: [{ c: "#dc2626", s: 1 }, { c: "#f5b301", s: .9 }, { c: "#2563eb", s: 1.1, drop: 1 }, { c: "#cbd5e1", s: .85 }],
   ornDrawn(g, x, y, rot, sc, v) { const O = this.ORNS[v % this.ORNS.length] || this.ORNS[0], r = 30 * sc * O.s; g.save(); g.translate(x, y); g.rotate(rot);
@@ -11263,7 +11263,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "ee97f92", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "98b5b31", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
