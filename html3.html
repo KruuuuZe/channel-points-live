@@ -9003,7 +9003,7 @@ const Tanks = {
     if (loop) { const hs = b.f.map(f => f.y1 - f.y0).sort((x, y) => x - y); k = H / (hs[Math.floor(hs.length / 2)] * b.fh); cx0 = (u.x0 + u.x1) / 2 * b.fw; by = u.y1; }
     g.drawImage(this.fr(A, i % n), u.x0 * b.fw, u.y0 * b.fh, (u.x1 - u.x0) * b.fw, (u.y1 - u.y0) * b.fh, w / 2 - (cx0 - u.x0 * b.fw) * k, this.GY - (by - u.y0) * b.fh * k, (u.x1 - u.x0) * b.fw * k, (u.y1 - u.y0) * b.fh * k); },
   drawBunny(g, t, now, an, fi, a, w, H0, top, moving) { const H = this.H * this.BUN, A = n => this.sp(this.pf(t) + "_" + n);
-    if (an) return this.bunFrame(g, an, fi, w, H);
+    if (an) { this.bunFrame(g, an, fi, w, H); if (t.dead && t.obl) this.zzz(g, t, now, w, H); return; }
     // (backed up, waiting at the side: just its head poking in, perfectly still: the still picture below)
     // (hopping: only when it's really going somewhere (in, out, backing up, !crush), its hopping loop played at its own
     // steady speed; it stands still in its fighting spot instead of shuffling about)
@@ -9016,6 +9016,11 @@ const Tanks = {
     g.restore();
     if (t.dead && !t.kfx && now - t.dead < 2400) { const a2 = (now - t.dead) / 1000; for (let i = 0; i < 3; i++) { const ang = a2 * 4 + i * 2.09, x = w / 2 + Math.cos(ang) * 46, y = this.GY - H * .55 + Math.sin(ang) * 14;          // (dizzy stars)
         g.save(); g.fillStyle = "#fde047"; g.globalAlpha *= Math.max(0, 1 - a2 / 2.4); g.font = "34px 'Segoe UI Emoji','Apple Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("⭐", x, y); g.restore(); } } },
+  // 😴 knocked out: little z's float up from its head one after another, drifting, swaying, growing and fading (a loop)
+  zzz(g, t, now, w, H) { const el = now - t.dead - 900; if (el < 0) return;
+    for (let i = 0; i < 3; i++) { const k = ((el / 2100) + i / 3) % 1, x = w * .62 + k * 46 + Math.sin(k * 6.3 + i) * 9, y = this.GY - H * .42 - k * 95, s = 20 + k * 22, al = Math.min(1, k * 5) * (1 - k);
+      g.save(); g.translate(x, y); if (t.s) g.scale(-1, 1); g.rotate(Math.sin(now / 400 + i * 2) * .18 - .1); g.globalAlpha *= al;
+      g.font = "900 " + s.toFixed(0) + "px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 5; g.strokeStyle = "#1e1b4b"; g.strokeText("z", 0, 0); g.fillStyle = "#e0e7ff"; g.fillText("z", 0, 0); g.restore(); } },
   // no art yet: a drawn bunny (facing right) in a little helmet of its team's colour
   bunDrawn(g, t, w, H) { const GY = this.GY, col = t.team === "blue" ? "#2563eb" : "#4d7c0f", cx = w / 2;
     g.fillStyle = "#f4f1ea"; g.strokeStyle = "#cfc8bb"; g.lineWidth = 3;
@@ -10976,7 +10981,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "69d4f21", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "3949eb0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
