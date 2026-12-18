@@ -8675,7 +8675,7 @@ const Tanks = {
     for (let i = 0; i < 14; i++) this.fx.push({ k: "flame", x: x + rand(-25, 25), y: y + rand(-20, 20), vx: rand(-210, 210), vy: rand(-320, -90), r: rand(14, 28), at: now, life: rand(600, 1100) });          // (half size)
     // (silent: no sound for the barrel)
     const t = by || this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
-    if (!MIRROR && t) Flak.loot({ login: /^test\d$/.test(t.k) ? "test" : t.k, name: t.name, color: t.color }, this.cx(t), this.GY - this.H - 250, 2);          // (the loot shows over the tank, above its name)
+    this.tankLoot(t, 2);          // (the loot shows over the tank, above its name; its salvage counts up under its win streak)
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 450 : 1400;          // (it plays, then its last frame fades out)
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 300000); } }, D); },
   // how far the barrel itself reaches to the right of its middle, as drawn (measured from the art: the drum in the lower
@@ -8804,7 +8804,14 @@ const Tanks = {
     top.forEach((u, i) => { const row = el("div", "r"), n = el("b", null, (i + 1) + ". " + u.name); row.style.setProperty("--uc", css(bright(u.color || "#ffffff"))); row.append(n, el("span", null, fmt(u.w) + " · 🔥" + fmt(u.best || 0))); b.append(row); });
     Scrap.showBoard(b.outerHTML); },
   // a hit animation on the tank (its art), if made; a floating label over it
-  salvShow(s, from, to) { const t = this.slots[s]; if (t && !t.dead) { t.salv = { from: +from || 0, to: +to || 0, at: performance.now(), shown: 0, done: 0 }; this.start(); } },
+  // 🔩 a tank's salvage count: under its win streak (or its health), in with its name, counting up from what they had to
+  // what they have now, then fading out (cr: the tank driving across for !crush; wait: ms before it shows)
+  salvShow(s, from, to, cr, wait) { const t = +cr ? this.crusher : this.slots[s]; if (t && !t.dead) { t.salv = { from: +from || 0, to: +to || 0, at: performance.now() + (+wait || 0), shown: 0, done: 0 }; this.start(); } },
+  // a tank's loot (a battle won, an oil barrel): the reward pops up over it as for !flak, and its salvage counts up under
+  // its win streak (a test tank's counts up from 0)
+  tankLoot(t, mult, wait) { if (MIRROR || !t || t.dead) return; const test = /^test\d$/.test(t.k); Scrap.build(); const had = test ? 0 : (Scrap.all.users[String(t.k).toLowerCase()] || {}).pts || 0;
+    const got = Flak.loot({ login: test ? "test" : t.k, name: t.name, color: t.color }, this.cx(t), this.GY - this.H - 250, mult || 1, true) || 0, cr = t === this.crusher ? 1 : 0;
+    if (got > 0) { this.salvShow(t.s, had, had + got, cr, wait); Mirror.fwd("tank.salv", [t.s, had, had + got, cr, wait || 0]); } },
   // what's wrong with it, after its health: a tank's, or a fighter's own two
   // a fighter's own two troubles (a tank's "tracked" and "turret on fire"): l: its art loops' names, pop: what pops up,
   // st: after its health, c: the popup's colours
@@ -8870,11 +8877,9 @@ const Tanks = {
       if (w && !w.dead) setTimeout(() => { if (this.slots[w.s] !== w || w.dead) return;                                  // the battle's over: the winner is back to 100% (or leaves, if they asked to)
         if (!MIRROR && w.wantLeave) { w.leaving = true; Mirror.fwd("tank.go", [w.s]); return; }
         if (!w.leaving) { w.rep = this.REPAIRS; w.bonus = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%"); if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, 1800);
-      // the winner's loot, as for !flak: over the winning tank. And their salvage shows under their name, counting up
-      // from what they had to what they have now, then fades out (a test tank's counts up from 0)
-      if (!MIRROR && w && !w.dead) { const test = /^test\d$/.test(w.k); Scrap.build(); const had = test ? 0 : (Scrap.all.users[String(w.k).toLowerCase()] || {}).pts || 0;
-        const got = Flak.loot({ login: test ? "test" : w.k, name: w.name, color: w.color }, this.cx(w), this.GY - this.H - 250, 1, true) || 0;
-        if (got > 0) { this.salvShow(w.s, had, had + got); Mirror.fwd("tank.salv", [w.s, had, had + got]); } } }
+      // the winner's loot, as for !flak: over the winning tank. And their salvage counts up under their win streak (once
+      // they're back to 100% and waiting, their win streak showing)
+      if (w && !w.dead) this.tankLoot(w, 1, 1900); }
     if (t.bunny) { if (t.kfx) this.kfxStart(t, now); else for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-50, 50), y: this.GY - this.H * .4, vx: rand(-40, 40), vy: rand(-70, -20), r: rand(30, 50), at: now, life: rand(600, 900) }); this.say(t, t.skin === "snowman" ? "💧 melted" : t.skin === "santa" ? "💤 nap time" : "😵 knocked out"); }          // (🐰 a soft poof, not an explosion)
     else { if (t.turret) { t.turret = false; this.part(t, "turret", now); } if (t.kfx) this.kfxStart(t, now); else this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed"); }
     if (!MIRROR) setTimeout(() => Scrap.fromTank(t.s), 1200);                     // its scrap pile, on its side (as the blast clears)
@@ -9325,17 +9330,19 @@ const Tanks = {
     let cx = this.cx(t); if (pk) { const pcx = Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)); cx += (pcx - cx) * pk; } const ny = top - 70 - (t.bunny ? this.H * .3 : 0), bw = 260;          // (🐰 higher: clear of its ears as it hops)
     g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif";
     { const nw = Math.max(g.measureText(t.name).width, bw + 8) / 2 + 20; cx = Math.max(nw, Math.min(2560 - nw, cx)); }       // (a long name is kept whole on screen, the bar under it moving with it)
-    // 🔩 a battle won: their salvage shows under their name (the name moves up to make room), counting up one by one to
-    // what they have now, gold and glowing while it counts; then it fades out and the name settles back
+    // 🔩 their salvage just went up (a battle won, an oil barrel): it shows under their win streak (or their health),
+    // the lines above moving up to make room: it counts up one by one to what they have now, gold and glowing while it
+    // counts, then fades out and the lines settle back
     let up = 0; { const sv = t.salv; if (sv && !t.dead) { const el = now - sv.at - 700, gain = Math.max(0, sv.to - sv.from), step = Math.max(1000 / 60, Math.min(90, 2500 / Math.max(1, gain))), T = Math.min(6000, gain * step);
         if (el > 0 && sv.shown < gain) { const tgt = Math.min(gain, Math.floor(el / Math.max(1, T) * gain + 1e-6)); if (tgt > sv.shown) sv.shown = gain * (1000 / 60) <= 6000 ? sv.shown + 1 : tgt; if (sv.shown >= gain) sv.done = now; }
         if (!gain && !sv.done) sv.done = now;
         const out = sv.done ? Math.max(0, (now - sv.done - 1600) / 900) : 0, sk = Math.min(1, Math.max(0, (el + 700) / 350)) * (1 - Math.min(1, out)), ease = sk * sk * (3 - 2 * sk);
-        if (out >= 1) t.salv = null; else { up = 36 * ease; const cnt = el > 0 && !sv.done, txt = "Salvage: " + fmt(sv.from + sv.shown);
-          g.save(); g.globalAlpha *= ease; g.font = "900 " + (cnt ? 30 : 26) + "px 'Segoe UI', sans-serif"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, cx, ny + 2);
-          if (cnt) { g.shadowColor = "#ffb300"; g.shadowBlur = 22; g.fillStyle = "#ffd54a"; g.fillText(txt, cx, ny + 2); g.shadowBlur = 10; g.fillText(txt, cx, ny + 2); } else { g.fillStyle = "#e5e7eb"; g.fillText(txt, cx, ny + 2); }
+        if (out >= 1) t.salv = null; else if (ease > 0) { up = 36 * ease; const cnt = el > 0 && !sv.done, txt = "Salvage: " + fmt(sv.from + sv.shown), sy = t.park || now < (t.intro || 0) ? ny + 40 : ny + 66;
+          g.save(); g.globalAlpha *= ease; g.font = "900 " + (cnt ? 30 : 26) + "px 'Segoe UI', sans-serif"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, cx, sy);
+          if (cnt) { g.shadowColor = "#ffb300"; g.shadowBlur = 22; g.fillStyle = "#ffd54a"; g.fillText(txt, cx, sy); g.shadowBlur = 10; g.fillText(txt, cx, sy); } else { g.fillStyle = "#e5e7eb"; g.fillText(txt, cx, sy); }
           g.restore(); g.font = "900 40px 'Segoe UI', sans-serif"; } } }
-    g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, cx, ny - up); g.fillStyle = t.color; g.fillText(t.name, cx, ny - up);
+    g.save(); g.translate(0, -up);          // (its name, win streak / health and what it says: all moved up by that much)
+    g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, cx, ny); g.fillStyle = t.color; g.fillText(t.name, cx, ny);
     if (t.park || now < (t.intro || 0)) { g.font = "800 26px 'Segoe UI', sans-serif"; g.lineWidth = 6; g.strokeStyle = "#000"; const ws = "Win Streak: " + (t.streak || 0); g.strokeText(ws, cx, ny + 40); g.fillStyle = "#fde68a"; g.fillText(ws, cx, ny + 40); }
     if (!t.park && !(now < (t.intro || 0))) {                                            // (parked, waiting for the next battle: its name and win streak)
     g.fillStyle = "#000b"; g.fillRect(cx - bw / 2 - 4, ny + 26, bw + 8, 22); g.fillStyle = t.hp > .6 ? "#4ade80" : t.hp > .3 ? "#facc15" : "#ef4444"; g.fillRect(cx - bw / 2, ny + 30, bw * Math.max(0, t.hp), 14);
@@ -9344,7 +9351,8 @@ const Tanks = {
       const txt = Math.round(t.hp * 100) + "%" + this.stat(t), tw = g.measureText(txt).width, n = Math.max(this.REPAIRS, t.rep || 0), S = 36, x0 = cx - tw / 2 - 10 - n * S;
       for (let i = 0; i < n; i++) { const has = i < (t.rep || 0), gold = has && i >= this.REPAIRS, fresh = gold && now - (t.repAt || 0) < 900 ? 1 + .5 * Math.sin((now - t.repAt) / 900 * Math.PI) : 1;
         g.globalAlpha = has ? 1 : .22; this.wrench(g, x0 + i * S + S / 2, ny + 63, S * fresh, gold); } g.globalAlpha = 1; } }
-    if (t.say && now - t.sayAt < 3500) { const a2 = Math.min(1, (3500 - (now - t.sayAt)) / 400); g.globalAlpha = a2; g.font = "800 30px 'Segoe UI', sans-serif"; g.lineWidth = 6; const hw = g.measureText(t.say).width / 2 + 14, sx = Math.max(hw, Math.min(g.canvas.width - hw, cx)); g.strokeText(t.say, sx, ny - 46 - up); g.fillStyle = "#fde68a"; g.fillText(t.say, sx, ny - 46 - up); g.globalAlpha = 1; } },
+    if (t.say && now - t.sayAt < 3500) { const a2 = Math.min(1, (3500 - (now - t.sayAt)) / 400); g.globalAlpha = a2; g.font = "800 30px 'Segoe UI', sans-serif"; g.lineWidth = 6; const hw = g.measureText(t.say).width / 2 + 14, sx = Math.max(hw, Math.min(g.canvas.width - hw, cx)); g.strokeText(t.say, sx, ny - 46); g.fillStyle = "#fde68a"; g.fillText(t.say, sx, ny - 46); g.globalAlpha = 1; }
+    g.restore(); },
   // stand-in until the art is made (facing right): tracks, hull in the team color, turret and gun
   drawn(g, t, w, H, top, rc, sag) { const col = t.team === "blue" ? ["#2f4a73", "#1d3150"] : ["#55603a", "#343b22"];
     if (t.tracks) { g.fillStyle = "#1d1e1a"; g.beginPath(); g.roundRect(w * .04, top + H * .7, w * .92, H * .3, H * .15); g.fill(); g.fillStyle = "#44463d"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(w * (.13 + i * .148), top + H * .85, H * .085, 0, 6.283); g.fill(); } }
@@ -11018,7 +11026,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b) => Tanks.salvShow(s, a, b), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -11202,7 +11210,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "5dfbd80", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "c259c57", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
