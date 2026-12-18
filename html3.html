@@ -869,7 +869,7 @@ Bmp.probe = async function () { if (!this.ok) return; try {
 if (Bmp.ok) setTimeout(() => Bmp.probe(), 900);
 /* Things measured from a picture (where the figure sits in it, a tank's shape...) are kept with that picture's
    fingerprint, so each is only ever worked out once, not again every time the overlay starts. */
-const ART_PIPE = 2;            // which version of the art clean-up (kzSoften + kzUnbox) saved results were made with
+const ART_PIPE = 3;            // which version of the art clean-up (kzSoften + kzUnbox) saved results were made with
 const ArtFacts = { KEY: "kzArtFacts", m: null, t: 0,
   all() { if (!this.m) { try { this.m = JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { this.m = {}; } } return this.m; },
   key(a, kind) { return kind + "|" + (a.at || 0) + "|" + (a.url || "").length + "|" + (a.frames || 1) + "|" + (a.w || 0) + "x" + (a.h || 0) + "|" + (a.nozzle ? a.nozzle.join() : "") + "|" + ART_PIPE; },
@@ -3928,15 +3928,22 @@ function kzSoften(d, W, H, n) { const fw = Math.floor(W / n); if (n < 2 || !fw |
     for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) { const k = Math.min(1, T && y < T ? y / T : 1, L && x - x0 < L ? (x - x0) / L : 1, R && x1 - 1 - x < R ? (x1 - 1 - x) / R : 1); if (k < 1) { const i = (y * W + x) * 4 + 3; d[i] = Math.round(d[i] * k * k * (3 - 2 * k)); } } }
   return changed; }
 // Animations sometimes come back with a thin dark box drawn around each frame (the picture maker outlining the cells).
-// In each frame, any line of pixels near the frame's edge that runs most of the way across it is a border, not the
-// character, and is cleared, along with the outermost few pixels. (Not for pictures that are meant to fill their frame.)
+// A border is a THIN line: a few pixels thick, near the frame's edge, running most of the way across it, with clear
+// space on its inner side. Only that is cleared (and the outermost couple of pixels). A thick band there is the
+// character itself (a tank's flat tracks, a bunny's swept-back ears) and is left alone: it used to be taken for a
+// border too, and whole rows were cut out of it: a dark line straight across the animation, on stream only.
 function kzUnbox(d, W, H, n) { const fw = Math.floor(W / n); if (n < 2 || !fw || !H) return false; const A = (x, y) => d[(y * W + x) * 4 + 3];
   let opq = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) opq++; if (opq / (d.length / 16) > .55) return false;
-  let changed = false; const clr = (x, y) => { const i = (y * W + x) * 4 + 3; if (d[i]) { d[i] = 0; changed = true; } }, B = Math.max(2, Math.round(Math.min(fw, H) * .006)), M = Math.round(Math.min(fw, H) * .14);
+  let changed = false; const clr = (x, y) => { const i = (y * W + x) * 4 + 3; if (d[i]) { d[i] = 0; changed = true; } }, mn = Math.min(fw, H), B = Math.max(2, Math.round(mn * .006)), M = Math.round(mn * .14), T = Math.max(3, Math.round(mn * .015));
+  // the thin lines among `len` rows (or columns) with these counts of solid pixels, out of `full`: [from, to] pairs
+  const thin = (cov, len, full) => { const out = []; let i = 0; while (i < len) { if (cov[i] <= full * .6) { i++; continue; } let j = i; while (j + 1 < len && cov[j + 1] > full * .6) j++;
+      const near = i <= M || j >= len - 1 - M, inner = i <= M ? (j + 2 < len ? cov[j + 2] : 0) : (i - 2 >= 0 ? cov[i - 2] : 0);
+      if (near && j - i + 1 <= T && inner < full * .3) out.push([i, j]); i = j + 1; } return out; };
   for (let f = 0; f < n; f++) { const x0 = f * fw, x1 = x0 + fw;
     for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) if (x - x0 < B || x1 - 1 - x < B || y < B || H - 1 - y < B) clr(x, y);        // the outermost pixels
-    for (let y = 0; y < H; y++) { if (y > M && y < H - 1 - M) continue; let k = 0; for (let x = x0; x < x1; x++) if (A(x, y) > 40) k++; if (k > fw * .6) for (let x = x0; x < x1; x++) clr(x, y); }       // a row across it
-    for (let x = x0; x < x1; x++) { if (x - x0 > M && x1 - 1 - x > M) continue; let k = 0; for (let y = 0; y < H; y++) if (A(x, y) > 40) k++; if (k > H * .6) for (let y = 0; y < H; y++) clr(x, y); } }       // a column down it
+    const rows = new Int32Array(H), cols = new Int32Array(fw); for (let y = 0; y < H; y++) for (let x = x0; x < x1; x++) if (A(x, y) > 40) { rows[y]++; cols[x - x0]++; }
+    for (const [a, b] of thin(rows, H, fw)) for (let y = a; y <= b; y++) for (let x = x0; x < x1; x++) clr(x, y);                          // a thin line across it
+    for (const [a, b] of thin(cols, fw, H)) for (let x = a; x <= b; x++) for (let y = 0; y < H; y++) clr(x0 + x, y); }                       // a thin line down it
   return changed; }
 const ChefArt = {
   sprites: {}, parts: {},
@@ -3960,13 +3967,13 @@ const ChefArt = {
   workerSrc() { return kzSoften.toString() + "\n" + kzUnbox.toString() + "\n" + `onmessage = async e => { const j = e.data; try {
       const bm = await createImageBitmap(await (await fetch(j.url)).blob()), W = bm.width, H = bm.height;
       const c = new OffscreenCanvas(W, H), g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bm, 0, 0); bm.close();
-      const im = g.getImageData(0, 0, W, H), a = kzSoften(im.data, W, H, j.frames), b = kzUnbox(im.data, W, H, j.frames);
+      const im = g.getImageData(0, 0, W, H), a = j.hard ? false : kzSoften(im.data, W, H, j.frames), b = kzUnbox(im.data, W, H, j.frames);
       if (!a && !b) return postMessage({ id: j.id, same: true });
       g.putImageData(im, 0, 0); const out = await c.convertToBlob({ type: "image/png" });       // (kept without any loss)
       postMessage({ id: j.id, blob: out });
     } catch (x) { postMessage({ id: j.id, err: String(x && x.message || x) }); } };`; },
   // resolves with { same: true } (the picture needed nothing) or { blob } (the cleaned picture)
-  clean(name, a) { return new Promise((ok, no) => { this.jobs.push({ id: ++this.jobId, name, url: a.url, frames: Math.max(1, a.frames || 1), ok, no }); this.pump(); }); },
+  clean(name, a) { return new Promise((ok, no) => { this.jobs.push({ id: ++this.jobId, name, url: a.url, frames: Math.max(1, a.frames || 1), hard: !!a.hard || /^(bunny_|carrot|balloon)/.test(name), ok, no }); this.pump(); }); },       // (hard: a character with sharp edges: its top and sides aren't faded)
   bump(names) { if (!this.jobs.length) return; const s = new Set(names), f = [], l = []; this.jobs.forEach(j => (s.has(j.name) ? f : l).push(j)); this.jobs = f.concat(l); },   // these first
   // up to two workers share the line; they're let go again once it has been empty for a while
   spawn() { try { const w = { cur: null }; w.k = new Worker(this.wkUrl || (this.wkUrl = URL.createObjectURL(new Blob([this.workerSrc()], { type: "text/javascript" }))));
@@ -3978,7 +3985,7 @@ const ChefArt = {
     if (this.wkBad) { this.wks.forEach(w => { if (w.cur) { clearTimeout(w.cur.t); this.jobs.unshift(w.cur); w.cur = null; } try { w.k.terminate(); } catch (e) {} }); this.wks = []; this.mainQ.push(...this.jobs.splice(0)); }
     while (!this.wkBad && this.jobs.length) { let w = this.wks.find(x => !x.cur); if (!w && this.wks.length < this.WK) w = this.spawn(); if (!w) break;
       const j = w.cur = this.jobs.shift(); j.t = setTimeout(() => { if (w.cur === j) this.fail(w); }, 30000);
-      try { w.k.postMessage({ id: j.id, url: j.url, frames: j.frames }); } catch (e) { return this.fail(w); } }
+      try { w.k.postMessage({ id: j.id, url: j.url, frames: j.frames, hard: j.hard }); } catch (e) { return this.fail(w); } }
     if (this.wkBad && this.jobs.length) return this.pump();
     if (!this.mainCur && this.mainQ.length) this.onMain(this.mainQ.shift());
     if (!this.working()) this.idleT = setTimeout(() => { if (this.working()) return; this.wks.forEach(w => { try { w.k.terminate(); } catch (e) {} }); this.wks = []; }, 20000); },
@@ -3987,7 +3994,7 @@ const ChefArt = {
   onMain(j) { this.mainCur = j; const done = v => { v ? j.ok(v) : j.no(); setTimeout(() => { this.mainCur = null; this.pump(); }, 150); }, img = new Image();
     img.onerror = () => done(null);
     img.onload = () => { try { const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0);
-        const im = g.getImageData(0, 0, W, H), a = kzSoften(im.data, W, H, j.frames), b = kzUnbox(im.data, W, H, j.frames); if (!a && !b) return done({ same: true });
+        const im = g.getImageData(0, 0, W, H), a = j.hard ? false : kzSoften(im.data, W, H, j.frames), b = kzUnbox(im.data, W, H, j.frames); if (!a && !b) return done({ same: true });
         g.putImageData(im, 0, 0); c.toBlob(bl => done(bl ? { blob: bl } : null)); } catch (e) { done(null); } };
     img.src = j.url; },
   // a picture comes into use: from the saved art as the overlay starts, or new from the app. Stills are just loaded;
@@ -10981,7 +10988,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "3949eb0", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "3c7122e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
