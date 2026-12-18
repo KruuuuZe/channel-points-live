@@ -3071,7 +3071,7 @@ const Store = {
     { id: "snowman", kind: "skin", name: "Snowman", what: "you fight in the tank game as a snowman that throws snowballs", cost: 10000, icon: "icon_snowman", emo: "⛄" },
     // (🎅 Santa: another skin: Santa with mittens and a gift sack in their team's colour, throwing wrapped gift boxes of all sorts)
     { id: "santa", kind: "skin", name: "Santa", what: "you fight in the tank game as Santa, throwing gift boxes", cost: 10000, icon: "icon_santa", emo: "🎅" },
-    // (🎄 Christmas Tree: another skin: a decorated tree with lights, its bows and pot in their team's colour, throwing glass ornaments)
+    // (🎄 Christmas Tree: another skin: a decorated tree with lights, its ribbons and bows in their team's colour, throwing glass ornaments)
     { id: "tree", kind: "skin", name: "Christmas Tree", what: "you fight in the tank game as a Christmas tree, throwing glass ornaments", cost: 10000, icon: "icon_tree", emo: "🎄" }
   ],
   data() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
@@ -9230,17 +9230,16 @@ const Tanks = {
     g.beginPath(); g.arc(0, -bh / 2 - L * .03, L * .05, 0, 6.283); g.fill();
     g.restore(); },
   // 🎄 no art yet: a drawn Christmas tree (facing right): three tiers of green, a gold star, glass ornaments, a ribbon
-  // garland, bows and a pot in its team's colour, lights that blink, a little face, an ornament held out on a branch
+  // garland in its team's colour, lights that blink, an ornament held out on a branch; no face, and no pot: it stands on
+  // a very small mound of grass
   treeDrawn(g, t, w, H, now) { const GY = this.GY, col = t.team === "blue" ? "#3b82f6" : "#a3e635", dk = t.team === "blue" ? "#1e40af" : "#4d7c0f", cx = w * .46;
-    g.fillStyle = "#6b4423"; g.fillRect(cx - w * .06, GY - H * .2, w * .12, H * .1);                                                                     // trunk
-    g.fillStyle = col; g.strokeStyle = dk; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - w * .2, GY - H * .12); g.lineTo(cx + w * .2, GY - H * .12); g.lineTo(cx + w * .15, GY); g.lineTo(cx - w * .15, GY); g.closePath(); g.fill(); g.stroke();   // pot
+    g.fillStyle = "#6b4423"; g.fillRect(cx - w * .06, GY - H * .2, w * .12, H * .14);                                                                    // trunk
+    g.fillStyle = "#65a30d"; g.strokeStyle = "#3f6212"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - w * .17, GY); g.quadraticCurveTo(cx - w * .1, GY - H * .09, cx, GY - H * .085); g.quadraticCurveTo(cx + w * .1, GY - H * .09, cx + w * .17, GY); g.closePath(); g.fill(); g.stroke();   // a very small mound of grass
     [[.5, .14, .5], [.42, .36, .68], [.32, .58, .86]].forEach(([hw, y0, y1], i) => { g.fillStyle = ["#166534", "#15803d", "#16a34a"][i]; g.beginPath(); g.moveTo(cx - w * hw, GY - H * y0); g.lineTo(cx + w * hw, GY - H * y0); g.lineTo(cx, GY - H * (y1 + .08)); g.closePath(); g.fill(); });   // three tiers
     g.strokeStyle = col; g.lineWidth = 5; g.lineCap = "round"; [[.36, .2, .3], [.28, .42, .5], [.18, .62, .7]].forEach(([hw, a, b]) => { g.beginPath(); g.moveTo(cx - w * hw, GY - H * b); g.quadraticCurveTo(cx, GY - H * (a - .04), cx + w * hw, GY - H * b); g.stroke(); });     // ribbon garland
     [[-.3, .2, "#ef4444"], [.05, .22, "#fbbf24"], [.3, .24, "#60a5fa"], [-.18, .44, "#fbbf24"], [.16, .46, "#ef4444"], [-.05, .64, "#e5e7eb"]].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(cx + w * x, GY - H * y, H * .028, 0, 6.283); g.fill(); g.fillStyle = "rgba(255,255,255,.7)"; g.beginPath(); g.arc(cx + w * x - H * .009, GY - H * y - H * .01, H * .008, 0, 6.283); g.fill(); });   // ornaments
     [[-.38, .3], [-.12, .33], [.2, .34], [.4, .3], [-.28, .52], [.02, .55], [.26, .52], [-.14, .72], [.1, .73]].forEach(([x, y], i) => { const on = t.turret || t.dead ? (Math.floor((now || 0) / 320) + i) % 3 !== 0 : Math.random() < .12, c = ["#fde047", "#f87171", "#93c5fd", "#fdba74"][i % 4]; g.save(); g.globalAlpha *= on ? 1 : .3; if (on) { g.shadowColor = c; g.shadowBlur = 10; } g.fillStyle = c; g.beginPath(); g.arc(cx + w * x, GY - H * y, H * .013, 0, 6.283); g.fill(); g.restore(); });   // lights
     g.fillStyle = "#fbbf24"; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = H * (i % 2 ? .028 : .065); g.lineTo(cx + Math.cos(a) * r, GY - H * .95 + Math.sin(a) * r); } g.closePath(); g.fill();   // star
-    g.fillStyle = "#fff"; for (const dx of [.06, .2]) { g.beginPath(); g.ellipse(cx + w * dx, GY - H * .6, H * .022, H * .028, 0, 0, 6.283); g.fill(); } g.fillStyle = "#1c1917"; for (const dx of [.07, .21]) { g.beginPath(); g.arc(cx + w * dx, GY - H * .598, H * .012, 0, 6.283); g.fill(); }   // eyes
-    g.strokeStyle = "#1c1917"; g.lineWidth = 2.5; g.beginPath(); g.arc(cx + w * .13, GY - H * .55, H * .03, .2, Math.PI - .2); g.stroke();                // smile
     g.strokeStyle = "#166534"; g.lineWidth = H * .045; g.beginPath(); g.moveTo(cx + w * .3, GY - H * .42); g.lineTo(cx + w * .5, GY - H * .5); g.stroke();   // its branch, held out
     this.ornDrawn(g, cx + w * .52, GY - H * .46, 0, .5, 0); },
   // 🎄 the glass ornaments it throws (c: its colour, drop: a teardrop shape). Art: tree_orn_1 … 4; drawn for any not made
@@ -11264,7 +11263,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "e3c80e4", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "ee97f92", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
