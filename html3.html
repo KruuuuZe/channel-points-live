@@ -4903,8 +4903,10 @@ const Face = {
       if (ph === "unform" && left < fade) put(base, 0, 1 - left / fade, mir, { w: 600 }); }
     else if (ph === "idle") idle(1);
     else if (ph === "act") { const f = frameOf(act, e, "fwd"), left = act.frames * (act.ms || 110) - e;
-      put(act, f, 1, mir, { h: shapeH, ref: 0 });                                    // frame 0 (resting pose) sets the size; the recoil and smoke inside it are kept
-      if (e < fade) idle(1 - e / fade); if (left < fade) idle(1 - left / fade); }
+      // frame 0 (resting pose) sets the size; the recoil and smoke inside it are kept. Sized by WIDTH, exactly as the still
+      // picture is (640 wide, standing on the same line): sized by height it came out a little bigger or smaller than the
+      // still, and while the two crossfaded at the start and end of a shot, the two sets of tracks showed a split with a dark line
+      put(act, f, 1, mir, { w: 640, ref: 0 }); }          // (no crossfade with the still on top: two tanks a hair apart showed doubled tracks)
     else if (ph === "turn") { const back = sa.turnTo > 0; put(turn, frameOf(turn, e, back ? "back" : "fwd"), 1, false, { h: shapeH }); }
     else if (ph === "flip") { const k = Math.min(1, e / 320), sq = Math.max(.05, Math.abs(Math.cos(k * Math.PI))); lg.save(); lg.scale(sq, 1); idle(1); lg.restore(); }
   },
@@ -10968,7 +10970,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "38308c8", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f77c60b", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
