@@ -8839,7 +8839,12 @@ const Tanks = {
   ammo(t) { return !t.bunny ? 0 : t.skin === "snowman" ? 2 : t.skin === "santa" ? (t.turret ? 3 : 4) : t.skin === "tree" ? 5 : 1; },
   giftNo(t) { const n = t.skin === "santa" ? this.GIFTS.length : t.skin === "tree" ? this.ORNS.length : 0; if (!n) return 0; t.gn = (t.gn || 0) + 1; return (t.gn * (n % 2 ? 2 : 1) + t.s) % n; },
   stat(t) { const T = this.trb(t); return (t.tracks ? "" : !t.bunny ? " · tracked" : " · " + T.st[0]) + (t.turret || t.dead ? "" : !t.bunny ? " · turret on fire" : " · " + T.st[1]); },
-  anim(t, n, now) { if (t.bunny && n === "heavyhit") n = "hit"; if ((t.bunny || (t.tracks && t.turret)) && this.sp(this.pf(t) + "_" + n)) t.play = { n, at: now }; },       // (made from the whole tank: not once it's broken)
+  // (the loop a fighter in trouble is showing right now, if that loop's art is made: both troubles', else one's)
+  loopOf(t) { if (!t.bunny || t.dead || (t.tracks && t.turret)) return null; const L = this.trb(t).l, A = n => this.sp(this.pf(t) + "_" + n);
+    return (!t.tracks && !t.turret && A(L[0] + "_" + L[1])) || (!t.turret && A(L[1])) || (!t.tracks && A(L[0])) || null; },
+  // 🎄 the tree, hit while it's in trouble (needles shed, the cat in it): its hit animations show the whole green tree,
+  // which would flash the needles back on (and the cat away), so its trouble loop carries on and just jolts
+  anim(t, n, now) { if (t.bunny && n === "heavyhit") n = "hit"; if (t.skin === "tree" && this.loopOf(t)) { t.jolt = now; return; } if ((t.bunny || (t.tracks && t.turret)) && this.sp(this.pf(t) + "_" + n)) t.play = { n, at: now }; },       // (made from the whole tank: not once it's broken)
   pop(t, text, color, now) { const n = now - (t.popAt || 0) < 700 ? (t.popN || 0) + 1 : 0; t.popAt = now; t.popN = n;           // (two at once: the second above the first)
     this.fx.push({ k: "label", x: this.cx(t), y: this.GY - this.H - 175 - n * 56, text, color, at: now, life: 1600, big: /CRIT|BOUNCE/.test(text) }); },
   say(t, text) { if (!t) return; t.say = text; t.sayAt = performance.now(); },
@@ -9118,7 +9123,9 @@ const Tanks = {
     // ground, hat on fire. Each has its own loop (and one for both at once); what has no art yet is drawn on top instead
     const tr = !t.dead && (!t.tracks || !t.turret), L = this.trb(t).l; let S = null, legs = false, hd = false;
     if (tr) { const both = !t.tracks && !t.turret && A(L[0] + "_" + L[1]); if (both) { S = both; legs = hd = true; } else if (!t.turret && A(L[1])) { S = A(L[1]); hd = true; } else if (!t.tracks && A(L[0])) { S = A(L[0]); legs = true; } }
-    if (S) this.bunState(g, S, Math.floor(now / (S.ms || 110)) % (S.frames || 1), w, H, a, santa); else this.bunBody(g, t, now, a, w, H, snow);
+    if (S) { const jk = t.jolt ? (now - t.jolt) / 420 : 9, jx = jk >= 0 && jk < 1 ? Math.sin(jk * Math.PI * 7) * 10 * (1 - jk) : 0;          // (just hit: the loop jolts)
+      if (jx) { g.save(); g.translate(jx, 0); } this.bunState(g, S, Math.floor(now / (S.ms || 110)) % (S.frames || 1), w, H, a, santa); if (jx) g.restore(); }
+    else this.bunBody(g, t, now, a, w, H, snow);
     if (tr && !t.tracks && !legs) this.legsDrawn(g, t, now, w, H, snow, santa); if (tr && !t.turret && !hd) this.headDrawn(g, t, now, w, H, snow, santa);
     if (tree && t.dead && t.wasCat) this.catFlee(g, t, now, w, H); },
   // 🎄 the tree's two troubles with no art: a ginger cat clinging in its branches, tail swishing; its needles dropping off
@@ -11326,7 +11333,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "822e8e4", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "06957c8", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
