@@ -23,6 +23,9 @@ input:focus{outline:2px solid #7c3aed;outline-offset:-1px}
 #chatLog{flex:1;min-height:90px;overflow-y:auto;border-radius:12px;background:#0b0918;border:1px solid #2a2342;padding:8px 10px;font-size:15px;line-height:1.45}
 #chatLog .ln{margin:2px 0;overflow-wrap:anywhere} #chatLog .tm{color:#6f6690;font-size:11px;margin-right:5px}
 #chatLog a{color:#7dd3fc;word-break:break-all}
+/* someone's first chat of the day: that one line is lit up, with a wave in front */
+#chatLog .ln.first{background:linear-gradient(90deg,#a3e63530,#7c3aed30);border-left:4px solid #a3e635;border-radius:8px;padding:4px 8px 4px 6px;margin:4px 0}
+#chatLog .ln.first .hi{margin-right:5px}
 .cf-ic{display:inline-block;vertical-align:-2px;margin-right:5px} .cf-nm{font-weight:800} .cf-nm::after{content:":";color:#a59cc4}
 .cf-em{height:1.6em;vertical-align:middle;margin:0 1px} .cf-gif{height:80px!important;border-radius:8px;margin:2px}
 .cf-bd{height:1.1em;vertical-align:-2px;margin-right:3px;border-radius:3px} .cf-kb{display:inline-block;font-size:11px;font-weight:900;line-height:1.5em;height:1.5em;padding:0 3px;color:#000}
@@ -427,6 +430,17 @@ function useCode(raw) { const m = String(raw || "").trim().match(/KZPC1\.([A-Za-
 $("#codeGo").onclick = () => useCode($("#code").value); $("#code").onkeydown = e => { if (e.key === "Enter") useCode($("#code").value); };
 
 /* ---------------- chat ---------------- */
+// 👋 someone's first chat of the day (the day changes at midnight on this PC): only that one line is lit up. Kept
+// between runs, so closing and reopening the program doesn't light everyone up again. Not you, and not the usual bots
+const Firsts = { d: null, BOTS: /^(streamelements|nightbot|streamlabs|moobot|fossabot|soundalerts|sery_bot|wizebot|kofistreambot|commanderroot|blerp|streamstickers|pokemoncommunitygame|own3d|botrixoficial|botrix|tangiabot|kickbot)$/,
+  day(t) { const d = new Date(t || Date.now()); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); },
+  load() { const today = this.day(); if (!this.d || this.d.day !== today) { const v = jget("firsts", null); this.d = v && v.day === today && v.seen ? v : { day: today, seen: {} }; } return this.d; },
+  key: m => m.src + ":" + String(m.login || m.name || "").trim().toLowerCase(),
+  // is this their first line today? (and from now on they've been seen today)
+  check(m) { if (m.t && this.day(m.t) !== this.day()) return false; const d = this.load(), k = this.key(m), who = k.split(":")[1]; if (!who || d.seen[k]) return false;
+    d.seen[k] = 1; store.set("firsts", JSON.stringify(d));
+    const me = [twMe && twMe.login, store.get("twChan", "kruuuuze"), store.get("kkUser", ""), store.get("kkChan", "kruuuuze")].filter(Boolean).map(x => String(x).toLowerCase());
+    return !me.includes(who) && !this.BOTS.test(who); } };
 const CHATKEY = "pc_chatlog"; let chatFirst = true, chatSeen = new Set();
 function linkify(node) { const re = /\b((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,!?)\]])/gi;
   const walk = n => { if (n.nodeType === 3) { const t = n.nodeValue; if (!re.test(t)) return; re.lastIndex = 0; const f = document.createDocumentFragment(); let last = 0, m;
@@ -437,23 +451,23 @@ function linkify(node) { const re = /\b((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,!
 function chatLine(m, quiet) { const log = $("#chatLog"); if (chatFirst) { log.innerHTML = ""; chatFirst = false; }
   if (m.id) { if (chatSeen.has(m.id)) return false; chatSeen.add(m.id); }
   const stick = quiet || log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
-  const d = mk("div", "ln"), tm = mk("span", "tm", hhmm(m.t || Date.now())); d._m = m; d.append(tm); ChatFeed.render(m, d); try { linkify(d.querySelector(".cf-tx") || d); } catch (e) {}
+  const d = mk("div", "ln" + (m.first ? " first" : "")), tm = mk("span", "tm", hhmm(m.t || Date.now())); d._m = m; d.append(tm); if (m.first) { const hi = mk("span", "hi", "👋"); hi.title = "First chat of the day"; d.append(hi); } ChatFeed.render(m, d); try { linkify(d.querySelector(".cf-tx") || d); } catch (e) {}
   log.append(d); while (log.children.length > 500) log.firstChild.remove(); if (stick) log.scrollTop = log.scrollHeight; return true; }
 // (the pills at the top stay short: ✓ connected, … connecting, ✕ not; hover one for the whole story)
 function chatPills(st) { const set = (el, name, v) => { el.textContent = name + (v === "live" ? " ✓" : v === "off" ? " off" : /bad|reconnect|refused/.test(v) ? " ✕" : " …"); el.className = "pill" + (v === "live" ? " live" : /bad|reconnect|refused/.test(v) ? " bad" : ""); el.title = name + " chat: " + (v === "live" ? "connected" : v); };
   set($("#twPill"), "Twitch", st.twitch); set($("#kkPill"), "Kick", st.kick); }
 function saveLine(m) { try { const a = JSON.parse(localStorage.getItem(CHATKEY) || "[]"); a.push(m); localStorage.setItem(CHATKEY, JSON.stringify(a.slice(-300))); } catch (e) {} }
-function onChat(m) { m.t = m.t || Date.now(); if (!chatLine(m)) return; saveLine(m); countFrom(m);
+function onChat(m) { m.t = m.t || Date.now(); if (m.id && chatSeen.has(m.id)) return; if (Firsts.check(m)) m.first = 1; if (!chatLine(m)) return; saveLine(m); countFrom(m);
   if (m.src === "twitch" && m.bits > 0 && !Ev.ok) Act.add({ k: "bits", name: m.name, text: "cheered " + fmt(m.bits) + " bit" + (m.bits === 1 ? "" : "s"), msg: (m.parts || []).map(p => p.text || p.alt || "").join("").trim(), id: "b" + m.id }); }
 function startChat() { ChatFeed.onNotice = onNotice; ChatFeed.start(chatCfg(), onChat, chatPills); }
 // what was said while the program was shut: the last lines it saved, then what a free public service that remembers
 // recent Twitch chat (recent-messages.robotty.de) has from since then
 async function loadChat() { let past = []; try { past = JSON.parse(localStorage.getItem(CHATKEY) || "[]"); } catch (e) {}
-  past.forEach(m => chatLine(m, true)); const lastT = past.filter(m => m.src === "twitch").reduce((a, m) => Math.max(a, m.t || 0), 0);
+  past.forEach(m => { Firsts.check(m); chatLine(m, true); }); const lastT = past.filter(m => m.src === "twitch").reduce((a, m) => Math.max(a, m.t || 0), 0);
   const ch = chatCfg().twitch; if (!ch) return;
   try { const r = await fetch("https://recent-messages.robotty.de/api/v2/recent-messages/" + encodeURIComponent(ch) + "?limit=150&hide_moderation_messages=true&hide_moderated_messages=true"); if (!r.ok) return;
     const j = await r.json(), keep = ChatFeed.onNotice; ChatFeed.onNotice = null;          // (old notices don't go to the activity feed a second time)
-    (j.messages || []).forEach(line => { const m = ChatFeed.twLine(line); if (m && m.t > lastT && chatLine(m, true)) saveLine(m); }); ChatFeed.onNotice = keep;
+    (j.messages || []).forEach(line => { const m = ChatFeed.twLine(line); if (!m || m.t <= lastT || (m.id && chatSeen.has(m.id))) return; if (Firsts.check(m)) m.first = 1; if (chatLine(m, true)) saveLine(m); }); ChatFeed.onNotice = keep;
     const log = $("#chatLog"); log.scrollTop = log.scrollHeight; } catch (e) {} }
 
 /* ---------------- typing in chat ---------------- */
