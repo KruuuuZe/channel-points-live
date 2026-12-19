@@ -84,6 +84,8 @@ input:focus{outline:2px solid #7c3aed;outline-offset:-1px}
   <div class="muted" id="tokNote"></div>
   <div class="row"><span class="lab">Pairing key</span><input id="ctl" type="password" placeholder="the key from the app (the ctl= part of an OBS link)" autocomplete="off" spellcheck="false"></div>
   <div class="muted" id="ctlNote">The pairing key links this program to HTML3 in OBS: that's where follows, bits and channel point redeems come from, and it's how hiding someone from the floating chat reaches the stream. Pasting an OBS link above fills it in too.</div>
+  <div class="muted" id="linkInfo" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#0b0918;border:1px solid #2a2342;white-space:pre-line"></div>
+  <div class="row"><button id="linkTest">🧪 Test the link to OBS</button><span class="muted">A made-up redeem called "Test redeem" should appear in ACTIVITY within a second or two.</span></div>
   <div class="row"><span class="lab">Twitch channel</span><input id="twChan" type="text" placeholder="your Twitch name" spellcheck="false"></div>
   <h3>KICK</h3>
   <div class="row"><span class="lab">Kick channel</span><input id="kkChan" type="text" placeholder="your Kick name" spellcheck="false"><button id="kkFind">Find</button></div>
@@ -396,7 +398,7 @@ const chatCfg = () => ({ twitch: store.get("twChan", "kruuuuze"), kickRoom: stor
 function fillSetup() { $("#twChan").value = store.get("twChan", "kruuuuze"); $("#kkChan").value = store.get("kkChan", "kruuuuze"); $("#kkRoom").value = store.get("kkRoom", "");
   $("#kkId").value = store.get("kkId", ""); $("#kkSecret").value = store.get("kkSecret", ""); $("#tok").value = ""; $("#tok").placeholder = store.get("tok", "") ? "Token saved ✓ (paste a new one to replace it)" : "Twitch token, or one of your OBS links";
   $("#ctl").value = ""; $("#ctl").placeholder = store.get("ctl", "") ? "Pairing key saved ✓ (paste a new one to replace it)" : "the key from the app (the ctl= part of an OBS link)"; kkNote(); tokNote(); }
-function openSetup() { fillSetup(); $("#setup").hidden = false; }
+function openSetup() { fillSetup(); $("#setup").hidden = false; Ev.info(); Ev.send({ cmd: "pcHi" }); }
 $("#gear").onclick = openSetup; $("#setupDone").onclick = () => { $("#setup").hidden = true; };
 const NEED = { "user:write:chat": "type in chat", "moderator:manage:banned_users": "time people out" };
 function tokNote() { const n = $("#tokNote");
@@ -410,6 +412,7 @@ async function useToken(raw) { const t = tokOf(raw), key = ctlOf(raw); if (key) 
 // the pairing key (the link to HTML3 in OBS): a new one starts the link again
 function useKey(raw, quiet) { const k = ctlOf("?ctl=" + String(raw || "").trim()) || ctlOf(raw); if (!k) return quiet || toast("That doesn't look like a pairing key");
   const was = store.get("ctl", ""); store.set("ctl", k); $("#ctl").value = ""; fillSetup(); if (!quiet) toast("Pairing key saved"); if (k !== was) Ev.start(); }
+$("#linkTest").onclick = () => { if (!store.get("ctl", "")) return toast("No pairing key yet"); if (!Ev.ok) return toast("HTML3 in OBS isn't answering, so there's nothing to test yet"); Ev.send({ cmd: "pcTest" }); toast("Test sent: look for \"Test redeemed Test redeem\" in ACTIVITY"); };
 $("#ctl").onchange = () => useKey($("#ctl").value); $("#ctl").onkeydown = e => { if (e.key === "Enter") useKey($("#ctl").value); };
 $("#tokGo").onclick = () => useToken($("#tok").value); $("#tok").onkeydown = e => { if (e.key === "Enter") useToken($("#tok").value); };
 const saveChans = () => { store.set("twChan", $("#twChan").value.trim().toLowerCase().replace(/^#/, "")); store.set("kkChan", $("#kkChan").value.trim().toLowerCase()); store.set("kkRoom", $("#kkRoom").value.trim()); startChat(); };
@@ -636,7 +639,26 @@ function onNotice(t, text) { const id = t["msg-id"], name = t["display-name"] ||
    uses, on your pairing key). The same link carries "hide from the floating chat" back to HTML3.
    While HTML3 isn't open, subs, gifts, raids, bits and watch streaks still show (Twitch announces those in chat);
    follows and channel point redeems can't. */
-const Ev = { relay: null, key: "", ok: false, seenAt: 0, hide: [], hideWait: null, tick: 0,
+const TYPENAME = { "channel.follow": "follows", "channel.subscribe": "subs", "channel.subscription.message": "resubs", "channel.subscription.gift": "gift subs", "channel.cheer": "bits", "channel.raid": "raids", "channel.channel_points_custom_reward_redemption.add": "channel point redeems",
+  follow: "follows", subscribe: "subs", "subscription.message": "resubs", "subscription.gift": "gift subs", cheer: "bits", raid: "raids", "channel_points_custom_reward_redemption.add": "channel point redeems" };
+const Ev = { relay: null, key: "", ok: false, seenAt: 0, hide: [], hideWait: null, tick: 0, hi: null, tw: null, got0: 0,
+  // what HTML3 says about itself (it answers "pcHi" with it): is it live on Twitch, what Twitch won't let it hear, how
+  // many events it has passed on. Shown in ⚙ Settings, and any trouble is said next to ACTIVITY
+  trouble() { const h = this.hi, tw = this.tw || (h && h.tw) || null; if (!this.ok || !h) return "";
+    if (h.live === false) return "HTML3 in OBS has no Twitch token in its link, so it hears nothing from Twitch";
+    const cant = [].concat((tw && tw.full) || [], (tw && tw.failed) || []).map(x => TYPENAME[x] || x); if (tw && tw.redeem && tw.redeem !== "ok" && !cant.includes("channel point redeems")) cant.push("channel point redeems");
+    if (cant.length) return "HTML3 in OBS can't hear " + cant.join(", ") + " from Twitch" + (tw.full && tw.full.length ? " (Twitch says too many copies are listening: an overlay is open somewhere twice)" : " (its Twitch token is missing a permission: log in again in the Connect tab and update the OBS links)");
+    return ""; },
+  info() { const el = $("#linkInfo"); if (!el) return; const h = this.hi, tw = this.tw || (h && h.tw) || null, L = [];
+    if (!store.get("ctl", "")) L.push("Link to OBS: no pairing key yet.");
+    else if (!this.ok || !h) L.push("Link to OBS: waiting for HTML3 (is OBS open, with HTML3 in the scene?)");
+    else { L.push("Link to OBS: ✓ HTML3 answered " + Math.max(0, Math.round((Date.now() - this.seenAt) / 1000)) + " s ago" + (h.up != null ? " (it has been open " + (h.up >= 3600 ? Math.round(h.up / 360) / 10 + " h" : Math.round(h.up / 60) + " min") + ")" : ""));
+      if (h.live === undefined) L.push("… HTML3 in OBS hasn't updated to its newest version yet, so it can't say more (it updates by itself when nothing is playing on stream; or tap the update button in the phone app). Until it has, it may not pass events on.");
+      const t = this.trouble(); L.push(t ? "✕ " + t : h.live ? "✓ HTML3 is listening to Twitch for follows, subs, gifts, bits, raids and redeems" : "");
+      if (tw && tw.lastRedeem) L.push("Last redeem HTML3 heard: " + tw.lastRedeem);
+      L.push("Events HTML3 has passed on since it opened: " + (h.fwd || 0) + (h.fwdLast ? " (last: " + (TYPENAME[h.fwdLast] || h.fwdLast) + ", " + hhmm(h.fwdAt) + ")" : ""));
+      L.push("Events this program has received since it opened: " + this.got0); }
+    el.textContent = L.filter(Boolean).join("\n"); },
   pill(text, cls) { const p = $("#evPill"); p.textContent = "Activity" + (cls === "live" ? " ✓" : cls === "bad" ? " ✕" : " …"); p.className = "pill" + (cls ? " " + cls : ""); p.title = "Activity feed: " + text; },
   note(t) { $("#actNote").textContent = t || ""; },
   send(o) { if (this.relay) this.relay.send(Object.assign({ from: "pc", to: "html3", noack: true, t: Date.now(), _id: "p" + Math.random().toString(36).slice(2, 12) }, o)); },
@@ -648,12 +670,14 @@ const Ev = { relay: null, key: "", ok: false, seenAt: 0, hide: [], hideWait: nul
     setInterval(() => { this.send({ cmd: "pcHi" }); this.state(); }, 45000); },
   // is HTML3 there? (it answers "pcHi" every 45 s; quiet for over 2 minutes = not open)
   state() { const was = this.ok; this.ok = Date.now() - this.seenAt < 120000;
-    if (this.ok) { this.pill("connected through HTML3 in OBS", "live"); this.note(""); }
+    if (this.ok) { const t = this.trouble(); this.pill(t || "connected through HTML3 in OBS", t ? "bad" : "live"); this.note(t); }
     else if (this.relay && this.relay.connected && !this.relay.connected()) { this.pill("connecting to the relay…", ""); this.note(""); }
     else { this.pill("waiting for HTML3 in OBS", ""); this.note("Waiting for HTML3 in OBS (follows and redeems come through it)"); }
     return was; },
-  got(c) { if (!c || c.from !== "overlay" || c.page !== "html3") return; this.seenAt = Date.now(); if (!this.ok) this.state();
-    if (c.cmd === "act" && c.ty) { try { this.handle(String(c.ty), c.e || {}, c.id || c._id); } catch (x) { console.error(x); } }
+  got(c) { if (!c || c.from !== "overlay" || c.page !== "html3") return; this.seenAt = Date.now();
+    if (c.cmd === "pcHi") this.hi = c; if ((c.cmd === "hello" || c.cmd === "pcHi") && c.tw) this.tw = c.tw;
+    if (!this.ok || c.cmd === "pcHi" || c.cmd === "hello") this.state(); if (!$("#setup").hidden) this.info();
+    if (c.cmd === "act" && c.ty) { this.got0++; try { this.handle(String(c.ty), c.e || {}, c.id || c._id); } catch (x) { console.error(x); } }
     else if ((c.cmd === "pcHi" || c.cmd === "chatHideList") && Array.isArray(c.list)) { this.hide = c.list.map(x => String(x).toLowerCase());
       const w = this.hideWait; if (w && c.cmd === "chatHideList") { this.hideWait = null; clearTimeout(w.t); toast(w.on ? "🙈 " + w.name + " is hidden from the floating chat" : "👁 " + w.name + " is back in the floating chat"); } } },
   hidden(m) { return [m.login, m.name].some(x => x && this.hide.includes(String(x).trim().toLowerCase())); },

@@ -7922,7 +7922,8 @@ window.onRemote = c => {
   else if (c.cmd === "customTouch") CustomFx.touch(+c.x, +c.y);
   else if (c.cmd === "bitGemsReset") { BitGems.reset(); toast("💎 Bit gems cleared for the next stream", false, 4000); }
   else if (c.cmd === "chatCfg") { ChatBox.cfg(c); if (c.show != null) ChatBox.show(c.show); ChatBox.tell(); }
-  else if (c.cmd === "pcHi") { const v = ChatBox.get(); if (window.remoteSend) window.remoteSend({ cmd: "pcHi", list: v.hide || [], at: +v.hideAt || 0 }); }       // (💻 KZ Chat asking whether HTML3 is here, and who's hidden from the floating chat)
+  else if (c.cmd === "pcHi") { const v = ChatBox.get(); if (window.remoteSend) window.remoteSend({ cmd: "pcHi", list: v.hide || [], at: +v.hideAt || 0, tw: window.twitchStatus || null, live: !!TOKEN, lead: !!TwShare.leader, sess: !!(TwShare.leader ? Live.ws : TwShare.mySid), fwd: Live.fwd || 0, fwdLast: Live.fwdLast || "", fwdAt: Live.fwdAt || 0, up: Math.round((Date.now() - (window.kzLoadedAt || Date.now())) / 1000) }); }
+  else if (c.cmd === "pcTest") { if (window.remoteSend) window.remoteSend({ cmd: "act", ty: "channel.channel_points_custom_reward_redemption.add", e: { user_name: "Test", reward: { title: "Test redeem (from KZ Chat's Test button)", cost: 1 }, user_input: "" }, id: "test" + Date.now() }); }       // (💻 KZ Chat's "Test the link": a made-up redeem comes back to it, the way a real one would)       // (💻 KZ Chat asking whether HTML3 is here, and who's hidden from the floating chat)
   else if (c.cmd === "chatHideSet") ChatBox.hideSet(c.names, !!c.on);                                                                                          // (💻 KZ Chat: hide someone from the floating chat, or show them again)
   else if (c.cmd === "chatShow") { ChatBox.show(!!c.on); ChatBox.tell(); }
   else if (c.cmd === "chatBg") { ChatBox.bg(!!c.on); ChatBox.tell(); }
@@ -10556,6 +10557,8 @@ const Live = {
       } catch (e) { failed.push(type.replace("channel.", "")); }
     }
     if (sessionId !== this.sid) return;                                  // a newer connection took over
+    // (what Twitch wouldn't let this overlay listen for, and why: the app and KZ Chat on the PC can say so)
+    window.twitchStatus = Object.assign(window.twitchStatus || {}, { full: full.map(x => x[0]), failed: failed.slice(), why: why || "", subAt: Date.now() });
     if (window.remoteSend) window.remoteSend({ cmd: "hello", tw: window.twitchStatus || null });   // tell the app what we're listening for
     if (full.length) {
       if (!retry) await this.cleanStale();
@@ -10574,7 +10577,7 @@ const Live = {
   async handle(type, ev, id) {
     // 💻 KZ Chat (the PC program) shows these in its activity feed: every one is passed on to it through the relay, so
     // it needs no Twitch connection of its own (Twitch allows only a few)
-    if (id && !MIRROR && window.remoteSend) try { window.remoteSend({ cmd: "act", ty: type, e: ev, id }); } catch (x) {}
+    if (id && !MIRROR && window.remoteSend) try { window.remoteSend({ cmd: "act", ty: type, e: ev, id }); this.fwd = (this.fwd || 0) + 1; this.fwdLast = type; this.fwdAt = Date.now(); } catch (x) {}
     const who = (n, l, anon) => anon ? "Anonymous" : (n || l || "someone");
     if (type === "channel.channel_points_custom_reward_redemption.add") { Personal.redeem(ev); return; }
     { const R = { "channel.follow": ["follow"], "channel.subscribe": ev.is_gift ? null : ["sub"], "channel.subscription.message": ["sub"], "channel.subscription.gift": ["gift", ev.total || 1], "channel.cheer": ["bits", ev.bits || 0], "channel.raid": ["raid"] }[type];
@@ -11300,7 +11303,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "34ea566", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "64134d1", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
