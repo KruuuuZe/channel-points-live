@@ -560,7 +560,24 @@ const TwShare = {
   welcome(sid) { this.sid = sid; if (this.bc) this.bc.postMessage({ k: "sid", sid }); },
   note(t, e, id) { if (this.bc) this.bc.postMessage({ k: "ev", t, e, id }); this.got(t, e, id); },
   got(t, e, id) { if (id) { if (this.seen.includes(id)) return; this.seen.push(id); if (this.seen.length > 300) this.seen.shift(); }
-    if (this.live.wants.has(t)) this.live.handle(t, e, id); }
+    if (this.again(t, e)) return;
+    if (this.live.wants.has(t)) this.live.handle(t, e, id); },
+  /* The same thing told twice as two different messages (seen with gift sub recipients and new subs, each arriving
+     twice with its own message id, so the id check above can't catch it): what the event says is compared too. A second
+     one saying the same within the time given is dropped: the same person can't newly subscribe, follow or raid twice
+     within minutes, a redeem has its own id, and a gift or cheer has to match exactly within a few seconds. */
+  told: [],
+  again(t, e) { e = e || {}; let k = null, ms = 300000; const u = e.user_id || e.user_login || "";
+    if (t === "channel.subscribe") k = [u, e.is_gift ? 1 : 0];
+    else if (t === "channel.follow") k = [u];
+    else if (t === "channel.subscription.message") k = [u, e.cumulative_months];
+    else if (t === "channel.raid") k = [e.from_broadcaster_user_id || e.from_broadcaster_user_login];
+    else if (t === "channel.subscription.gift") { const anon = e.is_anonymous || e.cumulative_total == null; k = [anon ? "anon" : u, e.total, e.tier, e.cumulative_total]; if (anon) ms = 4000; }
+    else if (t === "channel.cheer") { k = [e.is_anonymous ? "anon" : u, e.bits, e.message]; ms = 4000; }
+    else if (/redemption/.test(t) && e.id) { k = [e.id]; ms = 600000; }
+    if (!k || (k[0] == null || k[0] === "")) return false;
+    const key = t + "|" + k.join("|"), now = Date.now(); this.told = this.told.filter(x => now - x.at < x.ms);
+    if (this.told.some(x => x.key === key)) return true; this.told.push({ key, at: now, ms }); if (this.told.length > 400) this.told.shift(); return false; }
 };
 
 const Live = {
@@ -669,6 +686,9 @@ const Live = {
   },
   handle(type, ev) {
     const who = (n, l, anon) => anon ? "Anonymous" : (n || l || "someone");
+    // (someone who subscribes and shares their sub message is told about twice by Twitch: on the wall once)
+    if ((type === "channel.subscribe" && !ev.is_gift) || type === "channel.subscription.message") { const k = String(ev.user_id || ev.user_login || "").toLowerCase(), now = Date.now(), M = this.subAt || (this.subAt = {});
+      for (const x in M) if (now - M[x] > 600000) delete M[x]; if (k && M[k]) return; if (k) M[k] = now; }
     if (type === "channel.follow") add("follow", { name: who(ev.user_name, ev.user_login) });
     else if (type === "channel.subscribe") { if (!ev.is_gift) add("sub", { name: who(ev.user_name, ev.user_login), tier: ev.tier }); }  // gifted ones are counted by the gift event
     else if (type === "channel.subscription.gift") add("gift", { name: who(ev.user_name, ev.user_login, ev.is_anonymous), tier: ev.tier, count: ev.total || 1 });
@@ -878,7 +898,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html2", VERSION = "1157fec", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html2", VERSION = "d2ac11e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };

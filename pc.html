@@ -675,7 +675,10 @@ const Act = { KEY: "pc_activity", MAX: 300, list: [], seen: new Set(),
   load() { this.list = []; try { this.list = JSON.parse(localStorage.getItem(this.KEY) || "[]") || []; } catch (e) {} this.list.forEach(e => { if (e.id) this.seen.add(e.id); }); this.draw(); },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.list.slice(-this.MAX))); } catch (e) {} },
   // one thing that happened: { k: kind, name, text (after the name), msg (what they wrote, if anything), sm: a small line }
-  add(e) { if (e.id) { if (this.seen.has(e.id)) return; this.seen.add(e.id); } e.t = e.t || Date.now(); this.list.push(e); if (this.list.length > this.MAX) this.list.shift(); this.save();
+  add(e) { if (e.id) { if (this.seen.has(e.id)) return; this.seen.add(e.id); } e.t = e.t || Date.now();
+    // (the same thing told twice as two different messages, as with gift sub recipients: one line. The same person can't
+    // newly subscribe, get a gift sub, follow or raid twice within minutes)
+    if (["got", "sub", "follow", "raid"].includes(e.k) && this.list.some(x => x.k === e.k && x.name === e.name && x.text === e.text && Math.abs(e.t - (x.t || 0)) < 300000)) return; this.list.push(e); if (this.list.length > this.MAX) this.list.shift(); this.save();
     const log = $("#actLog"), em = log.querySelector(".empty"); if (em) em.remove(); const row = this.row(e); row.classList.add("new"); log.prepend(row); while (log.children.length > this.MAX) log.lastChild.remove(); log.scrollTop = 0; },
   row(e) { const L = this.LOOK[e.k] || this.LOOK.note, row = mk("div", "ev" + (e.sm ? " sm" : "")), bd = mk("div", "bd"), top = mk("div");
     const nm = mk("span", "nm", e.name || "Someone"); nm.style.color = L[1]; top.append(nm, mk("span", "wh", " " + (e.text || ""))); bd.append(top); if (e.msg) bd.append(mk("div", "ms", e.msg));
@@ -752,6 +755,10 @@ const Ev = { relay: null, key: "", ok: false, seenAt: 0, hide: [], hideWait: nul
   handle(type, e, id) { const who = e.user_name || e.user_login || "Anonymous";
     if (type === "channel.follow") Act.add({ k: "follow", name: who, text: "followed", id });
     else if (type === "channel.subscribe") { if (e.is_gift) Act.add({ k: "got", name: who, text: "received a gift sub (" + tier(e.tier) + ")", sm: 1, id }); else Act.add({ k: "sub", name: who, text: "subscribed (" + tier(e.tier) + ")", id }); }
+    // (someone who subscribes and shares their sub message is told about twice by Twitch, as a new sub and as a sub
+    // message: one line, their message added to the line that's already there)
+    else if (type === "channel.subscription.message" && Act.list.some(x => (x.k === "sub" || x.k === "resub") && x.name === who && Date.now() - (x.t || 0) < 600000)) { const x = Act.list.filter(y => (y.k === "sub" || y.k === "resub") && y.name === who).pop(), m = (e.message && e.message.text) || "";
+      if (id) Act.seen.add(id); if (m && !x.msg) { x.msg = m; Act.save(); Act.draw(); } }
     else if (type === "channel.subscription.message") Act.add({ k: "resub", name: who, text: "resubscribed (" + tier(e.tier) + ") · " + fmt(e.cumulative_months || 1) + " month" + ((e.cumulative_months || 1) === 1 ? "" : "s") + (e.streak_months > 1 ? ", " + fmt(e.streak_months) + " in a row" : ""), msg: (e.message && e.message.text) || "", id });
     else if (type === "channel.subscription.gift") Act.add({ k: "gift", name: e.is_anonymous ? "Anonymous" : who, text: "gifted " + fmt(e.total || 1) + " " + tier(e.tier) + " sub" + ((e.total || 1) === 1 ? "" : "s") + (!e.is_anonymous && e.cumulative_total ? " · " + fmt(e.cumulative_total) + " gifted in all" : ""), id });
     else if (type === "channel.cheer") Act.add({ k: "bits", name: e.is_anonymous ? "Anonymous" : who, text: "cheered " + fmt(e.bits) + " bit" + (e.bits === 1 ? "" : "s"), msg: e.message || "", id });
