@@ -8825,7 +8825,7 @@ const Tanks = {
     for (let i = 0; i < 14; i++) this.fx.push({ k: "flame", x: x + rand(-25, 25), y: y + rand(-20, 20), vx: rand(-210, 210), vy: rand(-320, -90), r: rand(14, 28), at: now, life: rand(600, 1100) });          // (half size)
     // (silent: no sound for the barrel)
     const t = by || this.slots[s]; if (t && t.barrelOut) { t.barrelOut = false; if (this.lone(t)) t.parkAt = now + 1800; }          // (it came out for the barrel: back to waiting, parked)
-    this.tankLoot(t, 2);          // (the loot shows over the tank, above its name; its salvage counts up under its win streak)
+    this.tankLoot(t, 2);          // (the loot shows over the tank, above its name; its salvage counts up under its win streak, or in the popup for a !crush)
     const B = this.sp("oil_barrel_boom"), D = B ? (B.frames || 1) * (B.ms || 90) * ((B.frames || 1) < 16 ? 1.15 : 1) + 450 : 1400;          // (it plays, then its last frame fades out)
     setTimeout(() => { if (this.barrel === b) { this.barrel = null; this.barrelNext = performance.now() + rand(60000, 300000); } }, D); },
   // how far the barrel itself reaches to the right of its middle, as drawn (measured from the art: the drum in the lower
@@ -8958,10 +8958,11 @@ const Tanks = {
   // what they have now, then fading out (cr: the tank driving across for !crush; wait: ms before it shows)
   salvShow(s, from, to, cr, wait) { const t = +cr ? this.crusher : this.slots[s]; if (t && !t.dead) { t.salv = { from: +from || 0, to: +to || 0, at: performance.now() + (+wait || 0), shown: 0, done: 0 }; this.start(); } },
   // a tank's loot (a battle won, an oil barrel): the reward pops up over it as for !flak, and its salvage counts up under
-  // its win streak (a test tank's counts up from 0)
+  // its win streak (a test tank's counts up from 0). A !crush tank drives on and off the screen, so its count is in the
+  // reward popup instead (which stays where the barrel was), under what it found, as for !flak
   tankLoot(t, mult, wait) { if (MIRROR || !t || t.dead) return; const test = /^test\d$/.test(t.k); Scrap.build(); const had = test ? 0 : (Scrap.all.users[String(t.k).toLowerCase()] || {}).pts || 0;
-    const got = Flak.loot({ login: test ? "test" : t.k, name: t.name, color: t.color }, this.cx(t), this.GY - this.H - 250, mult || 1, true) || 0, cr = t === this.crusher ? 1 : 0;
-    if (got > 0) { this.salvShow(t.s, had, had + got, cr, wait); Mirror.fwd("tank.salv", [t.s, had, had + got, cr, wait || 0]); } },
+    const got = Flak.loot({ login: test ? "test" : t.k, name: t.name, color: t.color }, this.cx(t), this.GY - this.H - 250, mult || 1, t !== this.crusher) || 0, cr = t === this.crusher ? 1 : 0;
+    if (got > 0 && !cr) { this.salvShow(t.s, had, had + got, cr, wait); Mirror.fwd("tank.salv", [t.s, had, had + got, cr, wait || 0]); } },
   // what's wrong with it, after its health: a tank's, or a fighter's own two
   // a fighter's own two troubles (a tank's "tracked" and "turret on fire"): l: its art loops' names, pop: what pops up,
   // st: after its health, c: the popup's colours
@@ -11484,7 +11485,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6d5b028", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "1157fec", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
