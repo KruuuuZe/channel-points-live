@@ -9263,7 +9263,7 @@ const Tanks = {
     // (🎄 the tree's: its branches shift and sway a little; a slight sway of the still picture until that's made)
     if ((snow || tree) && !t.dead) { if (!t.idleAt) t.idleAt = now + rand(60000, 180000);
       if (now >= t.idleAt) { const still = Math.abs(t.v || 0) < 5 && t.tracks && t.turret && !t.play && !t.leaving && now - (t.last || 0) > 1200;
-        if (!still) t.idleAt = now + 4000; else { t.idleAt = now + rand(60000, 180000); if (A("idle")) t.play = { n: "idle", at: now }; else t.idleB = now; if (tree) this.catOut(t, now); } } }          // (🎄 its branches rustle, and its cat leaps out for a run round the screen)
+        if (!still) t.idleAt = now + 4000; else { t.idleAt = now + rand(60000, 180000); if (A("idle")) t.play = { n: "idle", at: now }; else t.idleB = now; if (tree && t.park) this.catOut(t, now); } } }          // (🎄 its branches rustle; and waiting at the side (never mid-battle), its cat leaps out for a run round the screen)
     // 🎅 his idle, every 1 to 3 minutes while he waits at the side (standby): he walks forward a couple of steps, takes
     // his sack off his shoulder and swings it round above his head, puts it back, and walks backwards to his spot
     if (santa && !t.dead && !t.idle) { if (!t.idleAt) t.idleAt = now + rand(60000, 180000);
@@ -9288,8 +9288,9 @@ const Tanks = {
     else this.bunBody(g, t, now, a, w, H, snow);
     if (tr && !t.tracks && !legs) this.legsDrawn(g, t, now, w, H, snow, santa); if (tr && !t.turret && !hd) this.headDrawn(g, t, now, w, H, snow, santa);
     if (tree && t.dead && t.wasCat) this.catFlee(g, t, now, w, H); },
-  /* 🎄🐈 the tree's idle (every 1 to 3 minutes while it stands still and whole): its branches rustle and its ginger cat
-     leaps out and tears round the screen for 5 to 10 seconds, then jumps back into the tree. The cat keeps to the edges:
+  /* 🎄🐈 the tree's idle (every 1 to 3 minutes while it stands still and whole): its branches rustle and, when it's
+     waiting at the side with no battle on (standby: never mid-battle), its ginger cat leaps out and tears round the
+     screen for 5 to 10 seconds, then jumps back into the tree. A challenger turning up sends the cat straight home. The cat keeps to the edges:
      along the ground, up and down the two sides of the screen, and upside down across the top; it runs along an edge
      (turning the corners as it comes to them), now and then turns round, and every second or so may leap from wherever
      it is, straight across the screen, to a random spot on any edge. All of it is picked at random as it goes.
@@ -9312,10 +9313,11 @@ const Tanks = {
         if (L.home) { t.cat = null; if (!t.dead && t.tracks && t.turret && !t.play) { if (this.sp(this.pf(t) + "_idle")) t.play = { n: "idle", at: now }; else t.idleB = now; } return; }          // (back in the tree: its branches rustle again)
         c.s = L.s1; c.L = null; c.dir = Math.random() < .5 ? 1 : -1; c.sp = rand(.55, 1.05); c.next = now + rand(500, 1500); }
       if (!c.L) { const p = this.catAt(c.s);
-        if (!c.flee && (now >= c.until || !t.tracks)) this.catLeap(c, p.x, p.y, 0, now, this.catHome(t));          // (time's up: back into the tree, from wherever it is)
+        if (!c.flee && (now >= c.until || !t.tracks || !t.park)) this.catLeap(c, p.x, p.y, 0, now, this.catHome(t));          // (time's up, or a challenger has turned up: back into the tree, from wherever it is)
         else if (!c.flee && now >= c.next) { c.next = now + rand(500, 1500);
           if (Math.random() < .55) { for (let i = 0; i < 12; i++) { const s1 = Math.random() * P, q = this.catAt(s1); if (Math.hypot(q.x - p.x, q.y - p.y) > 520) { this.catLeap(c, p.x, p.y, s1, now); break; } } }          // (a leap to somewhere on any edge)
           else { if (Math.random() < .35) c.dir = -c.dir; c.sp = rand(.55, 1.05); } } }
+      if (c.L && c.L.home) { const h = this.catHome(t); c.L.x1 = h[0]; c.L.y1 = h[1]; }          // (the tree may be on the move, driving in to fight: the cat lands in it wherever it has got to)
       if (c.L) { const L = c.L, k = (now - L.t0) / L.dur; if (k < 0) return;          // (not out of the tree yet)
         const e = k * k * (3 - 2 * k), mx = (L.x0 + L.x1) / 2, my = (L.y0 + L.y1) / 2, vx = W / 2 - mx, vy = T / 2 - my, vl = Math.hypot(vx, vy) || 1, b = Math.sin(k * Math.PI) * Math.min(170, L.d * .2) * Math.min(1, vl / 200);
         x = L.x0 + (L.x1 - L.x0) * e + vx / vl * b; y = L.y0 + (L.y1 - L.y0) * e + vy / vl * b; jump = true; flip = L.x1 < L.x0; rot = flip ? Math.atan2(L.y1 - L.y0, L.x0 - L.x1) : Math.atan2(L.y1 - L.y0, L.x1 - L.x0); }
@@ -11605,7 +11607,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "057dce9", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "0e5747d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
