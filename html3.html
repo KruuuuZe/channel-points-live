@@ -6834,7 +6834,7 @@ const Eggs = {
       for (let k = cells.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [cells[k], cells[j]] = [cells[j], cells[k]]; }
       cells.forEach(([c, r], k) => shots.push({ li: i, x: X0 + (i * 6.3 + c + .5) * C, y: Y0 + (r + .5) * C, fire: tS + i * LETTER + k * (LETTER - 50) / cells.length, land: 0, crack: 0, tilt: (rnd() - .5) * .5, gone: false })); });
     const lastFire = Math.max(...shots.map(o => o.fire));
-    let plan = false, tC = 0, last = t0; const drops = [], dust = [];
+    let plan = false, tC = 0, last = t0, rollF = null, runF = null, feetY = null; const drops = [], dust = [];
     // a gunner's muzzle: marked on its art (Art screen), or the stand-in's; the gunners face the middle of the screen
     const muzzle = e => { const a = sp("egg_gun"), nz = a && a.nozzle || [.68, .06], w = a ? EH * dim(a)[0] / dim(a)[1] : EH * .9, f = e.x > W / 2 ? -1 : 1; return [e.x + f * (nz[0] - .5) * w, GY - EH + nz[1] * EH]; };
     const yolk = (x, y, r) => { const a = sp("egg_yolk"); if (a) return put(a, 0, x, y, r * 3.4);
@@ -6856,13 +6856,15 @@ const Eggs = {
       eggs.forEach(e => { if (t < e.at) return; const age = t - e.at, R = 62;
         if (age < 1250) { e.vy += .0024 * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > GY - R) { e.y = GY - R; e.vy = Math.abs(e.vy) > .25 ? -e.vy * .38 : 0; e.vx *= .82; } if (e.y >= GY - R - 1) e.vx *= Math.pow(.997, dt); e.x = Math.max(R, Math.min(W - R, e.x)); e.rot += e.vx * dt / (R * .8);
           // (it's already a soldier as it tumbles out: helmet on, gun in its arms)
-          const a = sp("egg_roll"); if (a) put(a, Math.floor(age / (a.ms || 70)), e.x, e.y, EH * .95, e.vx < 0);
+          const a = sp("egg_roll"); if (a) { const F = rollF || (rollF = this.fit(a, sp("egg_gun"), EH * .95)), fl = e.vx < 0; put(a, Math.floor(age / (a.ms || 70)), e.x - ((F.u.x0 + F.u.x1) / 2 - .5) * F.w * (fl ? -1 : 1), e.y - ((F.u.y0 + F.u.y1) / 2 - .5) * F.h, F.h, fl); }
           else { g.save(); g.translate(e.x, e.y); g.rotate(e.rot + e.spin); this.gunnerDrawn(g, 0, R * .98, R * 2.3, e.vx < 0, 0); g.restore(); } return; }
         // a gunner now (popping up out of its roll). Once the shooting is over it runs off the screen, to the left or the
         // right (each one's own way, picked at random), gun in its arms
         const pop = back((age - 1250) / 300), a = sp("egg_gun"), ra = t - (lastFire + 500 + e.wait);
         if (ra > 0) { const x = e.x + e.run * (Math.min(ra, 400) * ra / 800 + Math.max(0, ra - 400) * .5) * .9; if (x < -EH || x > W + EH) return; const r = sp("egg_run");
-          if (r) put(r, Math.floor(ra / (r.ms || 70)), x, GY - EH / 2, EH, e.run < 0);
+          // (its art at the firing soldier's size, its feet on the firing soldier's ground line)
+          if (r) { const F = runF || (runF = this.fit(r, a, EH)); if (feetY === null) { feetY = GY; try { if (a) feetY = GY - EH * (1 - Tanks.bunBox(a).f[0].y1); } catch (er) {} }
+            put(r, Math.floor(ra / (r.ms || 70)), x, feetY - (F.u.y1 - .5) * F.h, F.h, e.run < 0); }
           else { const hop = Math.abs(Math.sin(ra / 85)) * 22; g.save(); g.translate(x, GY - hop); g.rotate(e.run * .16); this.gunnerDrawn(g, 0, 0, EH, e.run < 0, 0, 1, ra / 85); g.restore(); } return; }
         const f = e.x > W / 2, shake = firing ? Math.sin(t / 22 + e.spin) * 2.5 : 0;
         if (a) put(a, firing ? Math.floor(t / (a.ms || 80)) : 0, e.x + shake, GY - EH * pop / 2, EH * pop, f); else this.gunnerDrawn(g, e.x + shake, GY, EH * pop, f, firing && Math.floor(t / 60) % 2); });
@@ -6888,6 +6890,20 @@ const Eggs = {
       if ((plan && !left && !drops.length && t > tOut && t > tC + 2500) || t > 60000) { g.clearRect(0, 0, W, H); this.busy = false; return; }
       requestAnimationFrame(frame); };
     requestAnimationFrame(frame); },
+  // how big the egg itself is drawn in a soldier's art, as a part of the frame's height: from how much white shell
+  // shows (averaged over its frames). The rolling and running soldiers are drawn smaller inside their frames than the
+  // firing one (so nothing of them is cut off at a frame's edge), and this is how they're put back at the same size.
+  lite(A) { if (A._ls !== undefined) return A._ls; let v = 0;
+    try { const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 200 / fh), cw = Math.max(1, Math.round(fw * S)) * n, ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw; c.height = ch;
+      const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, cw, ch); const d = z.getImageData(0, 0, cw, ch).data; let k = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const lo = Math.min(d[i], d[i + 1], d[i + 2]); if (lo > 185 && Math.max(d[i], d[i + 1], d[i + 2]) - lo < 50) k++; }
+      v = Math.sqrt(k / n) / ch; } catch (e) {}
+    return A._ls = v; },
+  // a soldier's art (a) at the firing soldier's (gun) scale: how tall to draw its frame (base: if it can't be told), and
+  // where the soldier is inside it (u: the box all its frames take up, as parts of the frame)
+  fit(a, gun, base) { let h = base, u = { x0: 0, x1: 1, y0: 0, y1: 1 }; try { u = Tanks.bunBox(a).u; } catch (e) {}
+    const la = this.lite(a), lg = gun ? this.lite(gun) : 0; if (la > .05 && lg > .05) h = base * Math.max(.7, Math.min(2.4, lg / la));
+    return { h, u, w: h * (a.w || a.img.naturalWidth / (a.frames || 1)) / (a.h || a.img.naturalHeight) }; },
   // an egg cracking: its art (played once), or drawn zigzag cracks
   crackOn(g, a, x, y, h, ms, put) { if (a) { const i = Math.min((a.frames || 1) - 1, Math.floor(ms / (a.ms || 70))); put(a, i, x, y, h); return; }
     g.save(); g.strokeStyle = "#3f2f1a"; g.lineWidth = Math.max(2, h * .05); g.lineJoin = "round"; g.globalAlpha = Math.min(1, ms / 120);
@@ -11468,7 +11484,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "7ca6585", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "6d5b028", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
