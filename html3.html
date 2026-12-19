@@ -9009,7 +9009,7 @@ const Tanks = {
     return [t.s, hit ? 1 : 0, Math.round(dmg * 100) / 100, brk, Math.random() < .5 ? "wide" : "over", kind, Math.round(rand(300, 600)), kind === "heavy" && !t.bonus && Math.random() < .01 ? 1 : 0, dmg && Math.round(e.hp * 100) - Math.round(dmg * 100) <= 0 ? Store.killFx(t.k) : ""]; },          // (last: 🛒 the shooter's kill effect, if this shot destroys)       // (…and whether this critical wins its shooter the extra repair: 1%, once a battle)       // (last: how far back a bounce skips off)
   fire(s, hit, dmg, brk, miss, kind, rico, bonus, kfx) { const t = this.slots[s], e = this.slots[1 - s]; if (!t || !e || t.dead) return; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1;
     // a tank round: dead straight and fast. A miss goes high over the top, or wide (past its side, off into the distance)
-    const wide = !+hit && miss !== "over", tx = this.cx(e) + (+hit ? rand(-60, 60) : 0), ty = +hit ? this.GY - this.H * rand(.35, .6) : wide ? this.GY - this.H * rand(.4, .65) : this.GY - this.H * rand(1.15, 1.5);
+    const wide = !+hit && miss !== "over", tx = this.cx(e) + (+hit ? rand(-60, 60) : 0), ty = (+hit ? this.GY - this.H * rand(.35, .6) : wide ? this.GY - this.H * rand(.4, .65) : this.GY - this.H * rand(1.15, 1.5)) + this.sideY(e);
     t.recoil = now; if (+bonus) t.bonus = true; { const thr = !t.bunny ? "fire" : t.skin === "santa" && !t.turret && this.sp(this.pf(t) + "_throwcoal") ? "throwcoal" : this.thrFor(t);          // (🎅 his sack full of coal: his coal throw, if it's made)
       if (thr && (t.bunny || (t.turret && t.tracks)) && this.sp(this.pf(t) + "_" + thr) && (!t.play || t.play.n === "idle")) t.play = { n: thr, at: now }; }          // (a throw cuts in on its idle fidget)
     if (t.bunny && !kfx) { this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / 2.4, hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: 0, carrot: this.ammo(t), gv: this.giftNo(t), rico: +rico || 0, bonus: +bonus || 0, kfx: "" }); return; }          // (🐰 a carrot, lobbed in an arc: no muzzle blast)
@@ -9136,7 +9136,8 @@ const Tanks = {
       const ac = (c.bx0 + c.bx1) / 2 * fw * k; g.drawImage(FI, bc - ac, gy - c.by1 * fh * k, FI.width * k, fh * k); return; }
     const k = this.H / ((c.y1 - c.y0) * fh), dw = (c.x1 - c.x0) * fw * k; g.drawImage(FI, (w - dw) / 2 - c.x0 * fw * k, top - c.y0 * fh * k, FI.width * k, fh * k); },
   size(t) { if (t.bunny) return this.bunSize(t); const a = this.sp("tank_" + t.team); if (!a) return { w: this.H * 1.75, h: this.H }; const c = this.cut(a), iw = a.img.naturalWidth, ih = a.img.naturalHeight, k = this.H / ((c.y1 - c.y0) * ih); return { w: (c.x1 - c.x0) * iw * k, h: this.H, k }; },
-  muzzle(t) { if (t.skin === "tree") { const w = this.size(t).w; return [t.s ? t.x - w * .6 : t.x + w * .6, this.GY - this.H * this.bun(t) * .86]; }          // (🎄 shaken loose from its upper front)
+  muzzle(t) { const m = this.muzzle0(t); m[1] += this.sideY(t); return m; },          // (the right-hand fighter stands a little lower)
+  muzzle0(t) { if (t.skin === "tree") { const w = this.size(t).w; return [t.s ? t.x - w * .6 : t.x + w * .6, this.GY - this.H * this.bun(t) * .86]; }          // (🎄 shaken loose from its upper front)
     if (t.bunny) { const w = this.size(t).w; return [t.s ? t.x - w * .78 : t.x + w * .78, this.GY - this.H * .78 * this.bun(t) / this.BUN]; }          // (🐰 its throwing paw)
     const dir = t.s ? -1 : 1, z = this.size(t), a = this.sp("tank_" + t.team), left = t.s ? t.x - z.w : t.x;
     if (t.tgone) return [this.cx(t) + dir * z.w * .45, this.GY - this.H * .45];
@@ -9643,7 +9644,7 @@ const Tanks = {
   // ---- 🛒 kill effects: how the destroyed tank looks while it goes (faded, lit up, tinted, melting), and the effect itself
   kfxs: [],
   KF: { banana: 2800, mango: 2800, zap: 2700, slime: 3600 },
-  kfxStart(t, now) { const z = this.size(t), x = this.cx(t), y = this.GY - this.H * .5, k = t.kfx, e = { k, x, y, w: z.w, at: now, bits: [], own: !!t.kfa };
+  kfxStart(t, now) { const z = this.size(t), x = this.cx(t), y = this.GY - this.H * .5 + this.sideY(t), k = t.kfx, e = { k, x, y, w: z.w, at: now, bits: [], own: !!t.kfa };
     if (k === "banana" || k === "mango") for (let i = 0; i < 34; i++) { const a = rand(-Math.PI * .95, -Math.PI * .05); const v = rand(500, 1500); e.bits.push({ x: x + rand(-z.w * .35, z.w * .35), y: y + rand(-40, 40), vx: Math.cos(a) * v, vy: Math.sin(a) * v - rand(100, 400), r: rand(0, 6.28), vr: rand(-9, 9), s: rand(60, 110) }); }
     if (k === "zap") for (let i = 0; i < 90; i++) e.bits.push({ x: x + rand(-z.w * .5, z.w * .5), y: this.GY - rand(5, this.H), vx: rand(-60, 60), vy: rand(-90, 30), s: rand(3, 7), c: ["#c4b5fd", "#9ca3af", "#e5e7eb", "#a78bfa"][i % 4] });
     if (k === "slime") for (let i = 0; i < 16; i++) e.bits.push({ x: x + rand(-z.w * .45, z.w * .45), t0: rand(0, 1500), s: rand(8, 16), sp: rand(220, 420) });
@@ -9655,7 +9656,12 @@ const Tanks = {
     if (k === "zap") return a > 900 ? { hide: 1 } : { a: 1, filter: Math.floor(a / 60) % 2 ? "brightness(2.4) saturate(0)" : "brightness(1.3) sepia(1) hue-rotate(205deg) saturate(5)" };
     if (k === "slime") { const f = "sepia(1) hue-rotate(48deg) saturate(4) brightness(.8)"; return a < 450 ? { a: 1, filter: f } : a < 1900 ? { a: 1, filter: f, sy: Math.max(.02, 1 - (a - 450) / 1450) } : { hide: 1 }; }
     return { a: 1 }; },
-  drawTank(g, t, now) { if (t.dead && t.kfx) { const K = this.kfxLook(t, now); if (K.hide) return; g.save(); g.globalAlpha *= K.a != null ? K.a : 1;
+  // (the fighter on the RIGHT side of the screen stands 10 px lower than the one on the left: everything drawn for it
+  // (itself, its name, health and counts) is moved down by that, and so are where its shots start and where shots at it land)
+  SIDE_DY: 10,
+  sideY(t) { return t && this.slots[1] === t ? this.SIDE_DY : 0; },
+  drawTank(g, t, now) { const dy = this.sideY(t); if (!dy) return this.drawTank1(g, t, now); g.save(); g.translate(0, dy); try { this.drawTank1(g, t, now); } finally { g.restore(); } },
+  drawTank1(g, t, now) { if (t.dead && t.kfx) { const K = this.kfxLook(t, now); if (K.hide) return; g.save(); g.globalAlpha *= K.a != null ? K.a : 1;
       if (K.sy && K.sy !== 1) { g.translate(0, this.GY); g.scale(1, K.sy); g.translate(0, -this.GY); } t._kf = K.filter || "none"; try { this.drawTank0(g, t, now); } finally { t._kf = null; g.restore(); } return; }
     this.drawTank0(g, t, now); },
   // the effects themselves, over the tanks
@@ -11660,7 +11666,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "e6eb596", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "0fa6e2c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
