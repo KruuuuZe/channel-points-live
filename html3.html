@@ -6785,14 +6785,14 @@ const ScrapHaul = {
 /* ================= 1EGGonHEAD1's first chat of the day =================
    An army truck drives in from the left or the right (picked at random) and all the way across and out the other
    side. As it passes the middle of the screen, three or four eggs (at random) roll out of its back, one after another
-   at random spots; each tumbles to a stop, pops up as a little egg soldier with a machine gun, and they start firing
-   into the air. What they shoot is eggs, and those very eggs spell his name: each one flies to its own spot and stays
+   at random spots: little egg soldiers already, helmets on and machine guns in their arms as they tumble; each rolls to
+   a stop, pops up onto its feet, and they start firing into the air. What they shoot is eggs, and those very eggs spell his name: each one flies to its own spot and stays
    there, and spot by spot the letters of 1EGGonHEAD1 build up across the top of the screen (a letter is 5 eggs wide
    and 7 tall; about 170 eggs in all). The name holds for a moment; then every egg cracks open and its yolk runs down
    the screen and off the bottom, and the gunners crack and run down too.
-   No sound. Art: 🎨 Art › 1EGGONHEAD1 EGG ART: egg_truck (driving loop), egg_roll (an egg rolling; its first frame is
-   also the egg sitting in a letter), egg_gun (the egg soldier firing, its muzzle marked), egg_bullet (an egg in
-   flight), egg_crack (an egg cracking open), egg_yolk (a drip). Until made, drawn stand-ins.
+   No sound. Art: 🎨 Art › 1EGGONHEAD1 EGG ART: egg_truck (driving loop), egg_gun (the egg soldier firing, its muzzle marked), egg_roll (that same
+   soldier, helmet and gun, tumbling out of the truck), egg_bullet (an egg in flight), egg_crack (an egg cracking open;
+   its first frame, the whole egg, is also the egg sitting in a letter), egg_yolk (a drip). Until made, drawn stand-ins.
    Which side it comes from, where the eggs drop and the order the letters' eggs are shot in are picked once (dir,
    seed), so the touchpad copy plays the same. */
 const Eggs = {
@@ -6854,7 +6854,9 @@ const Eggs = {
       // ---- the eggs out of the truck: a bounce, a roll to a stop, then up as gunners
       eggs.forEach(e => { if (t < e.at) return; const age = t - e.at, R = 62;
         if (age < 1250) { e.vy += .0024 * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > GY - R) { e.y = GY - R; e.vy = Math.abs(e.vy) > .25 ? -e.vy * .38 : 0; e.vx *= .82; } if (e.y >= GY - R - 1) e.vx *= Math.pow(.997, dt); e.x = Math.max(R, Math.min(W - R, e.x)); e.rot += e.vx * dt / (R * .8);
-          const a = sp("egg_roll"); if (a) put(a, Math.floor(age / (a.ms || 70)), e.x, e.y, R * 2.3, e.vx < 0); else eggShape(e.x, e.y, R, e.rot + e.spin); return; }
+          // (it's already a soldier as it tumbles out: helmet on, gun in its arms)
+          const a = sp("egg_roll"); if (a) put(a, Math.floor(age / (a.ms || 70)), e.x, e.y, EH * .95, e.vx < 0);
+          else { g.save(); g.translate(e.x, e.y); g.rotate(e.rot + e.spin); this.gunnerDrawn(g, 0, R * .98, R * 2.3, e.vx < 0, 0); g.restore(); } return; }
         // a gunner now (popping up out of its roll); at the end it cracks and runs down like the rest
         const f = e.x > W / 2, cA = cracking ? (t - tC - 150) / 1700 : 0; if (cA >= 1) return; const pop = back((age - 1250) / 300), a = sp("egg_gun"), shake = firing ? Math.sin(t / 22 + e.spin) * 2.5 : 0;
         g.save(); if (cA > 0) { g.globalAlpha = 1 - cl((cA - .5) / .5); g.translate(0, cA * cA * 260); }
@@ -6865,14 +6867,18 @@ const Eggs = {
         if (cracking && t - tC - 150 < 700) this.crackOn(g, sp("egg_crack"), e.x, GY - EH * .5, EH * 1.1, t - tC - 150, put); });
       // ---- the eggs they shoot: each flies to its own spot in a letter and stays there; later it cracks open and its yolk
       // runs down the screen
-      let left = false; const flyA = sp("egg_bullet"), sitA = sp("egg_roll"), crA = sp("egg_crack"), crMs = crA ? (crA.frames || 1) * (crA.ms || 70) : 420, EG = C * 1.12;
+      let left = false; const flyA = sp("egg_bullet"), crA = sp("egg_crack"), crMs = crA ? (crA.frames || 1) * (crA.ms || 70) : 420, EG = C * 1.12;
+      // (an egg in its spot is the first frame of the cracking art, the whole egg, sized so that egg is as tall as a spot;
+      // the crack then plays at that same size and place, so nothing jumps when it starts)
+      let cH = EG * 2.1, cDX = 0, cDY = EG * .25; if (crA) { let bb = null; try { bb = Tanks.bunBox(crA).f[0]; } catch (e) {} const eh = bb ? bb.y1 - bb.y0 : 0;
+        if (eh > .15 && eh < .98) { cH = EG / eh; cDX = -((bb.x0 + bb.x1) / 2 - .5) * cH * dim(crA)[0] / dim(crA)[1]; cDY = -((bb.y0 + bb.y1) / 2 - .5) * cH; } }
       shots.forEach(o => { if (o.gone) return; left = true; if (!plan || t < o.fire) return;
         if (t < o.land) { const k = (t - o.fire) / (o.land - o.fire), x = o.x0 + (o.x - o.x0) * k, y = o.y0 + (o.y - o.y0) * k, ang = Math.atan2(o.y - o.y0, o.x - o.x0);          // in flight
           if (flyA) put(flyA, 0, x, y, EG * 1.25, false, ang); else { g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(x - Math.cos(ang) * 40, y - Math.sin(ang) * 40); g.lineTo(x, y); g.stroke(); eggShape(x, y, EG / 2, ang + Math.PI / 2); } return; }
         if (t < o.crack) { const s = 1 + .35 * (1 - cl((t - o.land) / 160)), wob = Math.sin(t / 500 + o.x * .05) * .04;          // in its spot (it lands with a little bump)
-          if (sitA) put(sitA, 0, o.x, o.y, EG * s, false, o.tilt + wob); else eggShape(o.x, o.y, EG / 2 * s, o.tilt + wob); return; }
+          if (crA) put(crA, 0, o.x + cDX * s, o.y + cDY * s, cH * s); else eggShape(o.x, o.y, EG / 2 * s, o.tilt + wob); return; }
         const cr = t - o.crack;          // cracking open; then it's a drip of yolk running down
-        if (cr < crMs) { if (crA) put(crA, Math.min((crA.frames || 1) - 1, Math.floor(cr / (crA.ms || 70))), o.x, o.y + EG * .25, EG * 2.1); else { eggShape(o.x, o.y, EG / 2, o.tilt + (Math.random() - .5) * .2); this.crackOn(g, null, o.x, o.y, EG, cr, put); } return; }
+        if (cr < crMs) { if (crA) put(crA, Math.min((crA.frames || 1) - 1, Math.floor(cr / (crA.ms || 70))), o.x + cDX, o.y + cDY, cH); else { eggShape(o.x, o.y, EG / 2, o.tilt + (Math.random() - .5) * .2); this.crackOn(g, null, o.x, o.y, EG, cr, put); } return; }
         o.gone = true; drops.push({ x: o.x + (Math.random() - .5) * 6, y: o.y + EG * .3, y0: o.y, vy: .08 + Math.random() * .12, r: C * (.3 + Math.random() * .12) }); });
       // (each drip leaves a thin trail of egg white behind it as it runs down)
       for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.vy += .0011 * dt; d.y += d.vy * dt; if (d.y > H + 400) { drops.splice(i, 1); continue; }
@@ -11461,7 +11467,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "50c893d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "520aac5", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
