@@ -762,7 +762,7 @@ const TwShare = {
   welcome(sid) { this.sid = sid; if (this.bc) this.bc.postMessage({ k: "sid", sid }); },
   note(t, e, id) { if (this.bc) this.bc.postMessage({ k: "ev", t, e, id }); this.got(t, e, id); },
   got(t, e, id) { if (id) { if (this.seen.includes(id)) return; this.seen.push(id); if (this.seen.length > 300) this.seen.shift(); }
-    if (this.live.wants.has(t)) this.live.handle(t, e); }
+    if (this.live.wants.has(t)) this.live.handle(t, e, id); }
 };
 
 const Live = {
@@ -1066,7 +1066,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "f3c4a9c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "7e55346", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };

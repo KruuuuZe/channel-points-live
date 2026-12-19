@@ -47,6 +47,9 @@ input:focus{outline:2px solid #7c3aed;outline-offset:-1px}
 #actLog .ms{color:#b9b0d8;font-weight:600;font-size:13px;margin-top:1px} #actLog .tm{flex:none;color:#6f6690;font-size:11px;padding-top:3px}
 #actLog .ev.sm{opacity:.75;font-size:13px;padding:2px 4px}
 #actLog .empty{color:#a59cc4;font-size:13px;padding:8px 4px}
+#chatLog .ln.held{background:#2a2342;border-radius:8px} #chatLog .cf-nm{cursor:context-menu}
+#lpMenu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:#0d0b17f7;border:1px solid #a855f7;box-shadow:0 8px 30px #000a;min-width:240px}
+#lpMenu .who{font-weight:800;color:#c9a7ff;font-size:14px;padding:0 2px} #lpMenu button{text-align:left} #lpMenu .danger{background:#7f1d1d} #lpMenu .purple{background:#5b21b6}
 /* setup / settings */
 #setup{position:fixed;inset:0;background:#05040af2;z-index:50;overflow-y:auto;padding:16px}
 #setup .box{max-width:560px;margin:0 auto;background:#0d0b17;border:1px solid #2a2342;border-radius:16px;padding:16px}
@@ -76,9 +79,11 @@ input:focus{outline:2px solid #7c3aed;outline-offset:-1px}
   <div class="muted">In the Channel Points app: Control › CONNECT OBS TO THIS APP › <b>💻 Copy PC chat setup code</b>. Send it to this PC and paste it here: it fills in everything below.</div>
   <div class="row"><input id="code" type="password" placeholder="Paste the setup code (starts with KZPC1.)" autocomplete="off" spellcheck="false"><button class="go" id="codeGo">Use it</button></div>
   <h3>TWITCH</h3>
-  <div class="muted">Your Twitch token (the same one in your OBS links). You can paste a whole OBS link: the token is picked out of it. It lets you type in chat and fills the activity feed.</div>
+  <div class="muted">Your Twitch token (the same one in your OBS links). You can paste a whole OBS link: the token is picked out of it. It lets you type in chat and time people out.</div>
   <div class="row"><input id="tok" type="password" placeholder="Twitch token, or one of your OBS links" autocomplete="off" spellcheck="false"><button class="go" id="tokGo">Save</button></div>
   <div class="muted" id="tokNote"></div>
+  <div class="row"><span class="lab">Pairing key</span><input id="ctl" type="password" placeholder="the key from the app (the ctl= part of an OBS link)" autocomplete="off" spellcheck="false"></div>
+  <div class="muted" id="ctlNote">The pairing key links this program to HTML3 in OBS: that's where follows, bits and channel point redeems come from, and it's how hiding someone from the floating chat reaches the stream. Pasting an OBS link above fills it in too.</div>
   <div class="row"><span class="lab">Twitch channel</span><input id="twChan" type="text" placeholder="your Twitch name" spellcheck="false"></div>
   <h3>KICK</h3>
   <div class="row"><span class="lab">Kick channel</span><input id="kkChan" type="text" placeholder="your Kick name" spellcheck="false"><button id="kkFind">Find</button></div>
@@ -217,6 +222,160 @@ const ChatFeed = {
 
 </script>
 <script>
+/* ================= KZRelay: instant messages between the app and the overlays =================
+   A tiny MQTT client over WebSockets. It connects to two free public MQTT servers at once and sends every
+   message through both, so if one is slow or down the other still delivers; duplicates are dropped.
+   Connections stay open (with a ping every 25 s) and reconnect within a few seconds if they drop. */
+window.KZRelay = function (topic, onMessage, servers) {
+  const SERVERS = servers || ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const packet = (type, body) => {
+    const len = []; let n = body.length;
+    do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; len.push(d); } while (n > 0);
+    return new Uint8Array([type, ...len, ...body]);
+  };
+  const seen = new Set(), seenList = [];
+  const fresh = id => { if (!id || seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 500) seen.delete(seenList.shift()); return true; };
+  const conns = [], waiting = [];
+  let up = 0;
+  const openCount = () => conns.filter(c => c.ready).length;
+  function connect(url) {
+    const c = { url, ready: false, ws: null, back: 1000, ping: 0, buf: new Uint8Array(0) };
+    conns.push(c);
+    const start = () => {
+      let ws; try { ws = new WebSocket(url, "mqtt"); } catch (e) { return setTimeout(start, c.back); }
+      c.ws = ws; ws.binaryType = "arraybuffer";
+      ws.onopen = () => {
+        const id = "kz" + Math.random().toString(36).slice(2, 12);
+        ws.send(packet(0x10, [...str("MQTT"), 4, 0x02, 0, 180, ...str(id)]));          // CONNECT, clean session, keepalive 3 min (pages in the background only get to ping about once a minute)
+      };
+      ws.onmessage = e => {
+        let b = new Uint8Array(e.data);
+        if (c.buf.length) { const j = new Uint8Array(c.buf.length + b.length); j.set(c.buf); j.set(b, c.buf.length); b = j; c.buf = new Uint8Array(0); }
+        let i = 0;
+        while (i < b.length) {
+          const type = b[i] >> 4; let mult = 1, len = 0, k = i + 1, d;
+          do { if (k >= b.length) { c.buf = b.slice(i); return; } d = b[k++]; len += (d & 127) * mult; mult *= 128; } while (d & 128);
+          if (k + len > b.length) { c.buf = b.slice(i); return; }
+          const body = b.subarray(k, k + len);
+          if (type === 2) {                                                               // CONNACK: subscribe
+            ws.send(packet(0x82, [0, 1, ...str(topic), 0]));
+          } else if (type === 9) {                                                        // SUBACK: ready
+            c.ready = true; c.back = 1000; up++;
+            while (waiting.length) { const p = waiting.shift(); conns.forEach(x => x.ready && x.ws.send(p)); }
+            clearInterval(c.ping); c.ping = setInterval(() => { try { ws.send(new Uint8Array([0xC0, 0])); } catch (x) {} }, 25000);
+            if (typeof api.onUp === "function") api.onUp(openCount());
+          } else if (type === 3) {                                                        // PUBLISH
+            const tl = (body[0] << 8) | body[1], qos = (b[i] >> 1) & 3;
+            const msg = dec.decode(body.subarray(2 + tl + (qos ? 2 : 0)));
+            let o; try { o = JSON.parse(msg); } catch (x) { o = null; }
+            if (o && fresh(o._id)) { try { onMessage(o); } catch (x) { console.error(x); } }
+          }
+          i = k + len;
+        }
+      };
+      ws.onclose = ws.onerror = () => {
+        if (c.ws !== ws) return; c.ws = null;
+        if (c.ready) { c.ready = false; up--; } clearInterval(c.ping);
+        setTimeout(start, c.back); c.back = Math.min(8000, c.back * 2);                    // back within 1-8 seconds
+        if (typeof api.onDown === "function") api.onDown(openCount());
+      };
+    };
+    start();
+  }
+  const api = {
+    send(o) {
+      o = Object.assign({ _id: Math.random().toString(36).slice(2) + Date.now().toString(36) }, o);
+      fresh(o._id);                                                                      // don't hear our own message back
+      const p = packet(0x30, [...str(topic), ...enc.encode(JSON.stringify(o))]);
+      const live = conns.filter(c => c.ready);
+      if (live.length) live.forEach(c => { try { c.ws.send(p); } catch (x) {} });
+      else { waiting.push(p); setTimeout(() => { const i = waiting.indexOf(p); if (i >= 0) waiting.splice(i, 1); }, 15000); }
+      return o._id;
+    },
+    connected: () => openCount(),
+    onUp: null, onDown: null
+  };
+  SERVERS.forEach(connect);
+  return api;
+};
+
+/* ================= KZDirect: a direct link between the app and an overlay page =================
+   The relay above goes out to the internet and back. When the phone and the PC can reach each other directly (they
+   are on the same Wi-Fi), this opens a direct connection between the two pages (WebRTC data channels, the same thing
+   video calls use), set up by passing two short messages through the relay. Messages then take a few milliseconds.
+   If it can't connect, or drops, nothing is lost: everything simply keeps going through the relay, and the app tries
+   again now and then.
+   Two channels: "sure" (everything arrives, in order) and "fast" (for things sent many times a second where only the
+   newest matters: if one is lost it is simply skipped, so they can never pile up).
+     opt.role      "app" (asks for the link) or "overlay" (answers)
+     opt.signal    o => send a set-up message to the other side through the relay
+     opt.onMessage o => a message arrived over the direct link
+     opt.onState   (up, why) => the link came up or went down
+     opt.ips       () => this device's own network addresses, if the app knows them (see withIps) */
+window.KZDirect = function (opt) {
+  const RTC = window.RTCPeerConnection, app = opt.role === "app", me = Math.random().toString(36).slice(2, 10);   // (me: which open copy of the app this is)
+  const api = { up: false, ok: !!RTC, tries: 0, lastWhy: "", since: 0 };
+  let pc = null, sure = null, fast = null, sid = "", timer = 0, retry = 0, busy = false, lastIn = 0, beat = 0, peer = "";
+  const say = (up, why) => { if (up === api.up && !why) return; api.up = up; api.lastWhy = why || ""; api.since = Date.now(); try { opt.onState && opt.onState(up, why || ""); } catch (e) {} };
+  const close = () => { clearTimeout(timer); clearInterval(beat); const p = pc; pc = sure = fast = null; sid = "";
+    if (p) { try { p.onconnectionstatechange = p.ondatachannel = null; p.close(); } catch (e) {} } };
+  const fail = why => { const was = api.up; close(); say(false, why);
+    // try again: straight away if it had been working, otherwise after 8 s, 16 s, 32 s, then once a minute, and after a few of those every 5 minutes
+    if (app) { clearTimeout(retry); const wait = was ? 1500 : api.tries > 6 ? 300000 : Math.min(60000, 4000 * Math.pow(2, Math.min(4, api.tries))); retry = setTimeout(() => api.start(), wait); } };
+  const gathered = (p, ms) => new Promise(ok => { if (p.iceGatheringState === "complete") return ok(); const t = setTimeout(ok, ms);
+    p.addEventListener("icegatheringstatechange", () => { if (p.iceGatheringState === "complete") { clearTimeout(t); ok(); } }); });
+  // Browsers hide the device's own network address behind a made-up name (xxxx.local) that the other side often can't
+  // look up. Where the app knows the phone's real address, it is added alongside, so the PC can find the phone.
+  const withIps = sdp => { let ips = []; try { ips = (opt.ips && opt.ips()) || []; } catch (e) {} if (!ips.length) return sdp; let n = 0;
+    return sdp.split("\r\n").map(l => { const m = /^a=candidate:\S+ (\d) udp (\d+) (\S+\.local) (\d+) typ host(.*)$/i.exec(l); if (!m) return l;
+      return [l].concat(ips.filter(ip => /^\d+\.\d+\.\d+\.\d+$/.test(ip)).map(ip => "a=candidate:" + (9000 + (++n)) + " " + m[1] + " udp " + m[2] + " " + ip + " " + m[4] + " typ host" + m[5])).join("\r\n"); }).join("\r\n"); };
+  const wire = (p, mySid) => {
+    const check = () => { if (sid !== mySid || api.up || !sure || !fast || sure.readyState !== "open" || fast.readyState !== "open") return;
+      clearTimeout(timer); api.tries = 0; lastIn = Date.now(); say(true);
+      // the overlay side hangs up if the app has gone quiet (the app sends a little "are you there" every 2 seconds)
+      clearInterval(beat); if (!app) beat = setInterval(() => { if (api.up && Date.now() - lastIn > 12000) fail("the app went quiet"); }, 3000); };
+    const on = ch => { ch.onopen = check; ch.onclose = () => { if (sid === mySid && api.up) fail("closed"); };
+      ch.onmessage = e => { if (sid !== mySid) return; lastIn = Date.now(); let o; try { o = JSON.parse(e.data); } catch (x) { return; } try { opt.onMessage(o); } catch (x) { console.error(x); } }; if (ch.readyState === "open") check(); };
+    p.onconnectionstatechange = () => { if (sid !== mySid) return; const st = p.connectionState; if (st === "failed" || st === "closed") fail(st); };
+    if (sure) on(sure); if (fast) on(fast);
+    p.ondatachannel = e => { if (sid !== mySid) return; if (e.channel.label === "sure") sure = e.channel; else if (e.channel.label === "fast") fast = e.channel; else return; on(e.channel); };
+  };
+  // the app: ask the overlay for a direct link
+  api.start = async () => { if (!RTC || !app || busy) return; clearTimeout(retry); close(); busy = true; api.tries++; const mine = sid = Math.random().toString(36).slice(2, 10);
+    try { const p = pc = new RTC({ iceServers: [] });
+      sure = p.createDataChannel("sure"); fast = p.createDataChannel("fast", { ordered: false, maxRetransmits: 0 }); wire(p, mine);
+      await p.setLocalDescription(await p.createOffer()); await gathered(p, 1200); if (sid !== mine) return;
+      opt.signal({ rtc: "offer", sid: mine, cid: me, sdp: withIps(p.localDescription.sdp) });
+      timer = setTimeout(() => { if (sid === mine && !api.up) fail("no direct path"); }, 9000);
+    } catch (e) { if (sid === mine) fail("couldn't start: " + (e && e.message || e)); } finally { busy = false; } };
+  // a set-up message from the other side
+  api.signal = async m => { if (!RTC || !m) return;
+    try {
+      if (m.rtc === "answer" && app) { if (m.sid !== sid || !pc || pc.signalingState !== "have-local-offer") return; await pc.setRemoteDescription({ type: "answer", sdp: m.sdp }); }
+      else if (m.rtc === "busy" && app) { if (m.sid === sid) { api.tries = Math.max(api.tries, 4); fail("another phone or tab has the direct link"); } }
+      else if (m.rtc === "offer" && !app) {
+        // one direct link at a time: if another open copy of the app is using it right now, this one keeps to the relay
+        if (api.up && peer && m.cid && m.cid !== peer && Date.now() - lastIn < 6000) { opt.signal({ rtc: "busy", sid: m.sid }); return; }
+        close(); if (api.up) say(false, "new link"); peer = m.cid || ""; const mine = sid = m.sid, p = pc = new RTC({ iceServers: [] }); wire(p, mine);
+        await p.setRemoteDescription({ type: "offer", sdp: m.sdp }); await p.setLocalDescription(await p.createAnswer()); await gathered(p, 1200); if (sid !== mine) return;
+        opt.signal({ rtc: "answer", sid: mine, sdp: p.localDescription.sdp });
+        timer = setTimeout(() => { if (sid === mine && !api.up) { close(); say(false, "no direct path"); } }, 12000); }
+    } catch (e) { if (app) fail("set-up failed: " + (e && e.message || e)); else { close(); say(false, "set-up failed"); } } };
+  // send one message; false if the link isn't up (the caller then uses the relay)
+  api.send = (o, quick) => { const ch = quick ? fast : sure; if (!api.up || !ch || ch.readyState !== "open") return false;
+    try { if (quick && ch.bufferedAmount > 65536) return true;        // the fast channel never queues up: skip this one
+      ch.send(JSON.stringify(o)); return true; } catch (e) { return false; } };
+  api.heard = () => { lastIn = Date.now(); };
+  api.quiet = () => Date.now() - lastIn;                      // how long since anything arrived
+  api.drop = why => { if (pc) fail(why || "dropped"); };
+  api.stop = () => { clearTimeout(retry); close(); say(false, "stopped"); };
+  return api;
+};
+
+</script>
+<script>
 "use strict";
 const $ = s => document.querySelector(s);
 const store = { get(k, d) { try { const v = localStorage.getItem("pc_" + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("pc_" + k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem("pc_" + k); } catch (e) {} } };
@@ -231,21 +390,27 @@ const hhmm = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: 
 const fmt = n => Number(n || 0).toLocaleString("en-US");
 
 /* ---------------- settings ---------------- */
+const ctlOf = s => { const m = String(s || "").match(/[?&#]ctl=([a-z0-9]{6,40})/i); return m ? m[1] : ""; };
 const tokOf = s => { s = String(s || "").trim(); const m = s.match(/(?:access_token|token)=([a-z0-9]{20,})/i); return m ? m[1] : /^[a-z0-9]{20,}$/i.test(s) ? s : ""; };
 const chatCfg = () => ({ twitch: store.get("twChan", "kruuuuze"), kickRoom: store.get("kkRoom", ""), kickKey: store.get("kkKey", ""), kickCluster: store.get("kkCluster", "") });
 function fillSetup() { $("#twChan").value = store.get("twChan", "kruuuuze"); $("#kkChan").value = store.get("kkChan", "kruuuuze"); $("#kkRoom").value = store.get("kkRoom", "");
-  $("#kkId").value = store.get("kkId", ""); $("#kkSecret").value = store.get("kkSecret", ""); $("#tok").value = ""; $("#tok").placeholder = store.get("tok", "") ? "Token saved ✓ (paste a new one to replace it)" : "Twitch token, or one of your OBS links"; kkNote(); tokNote(); }
+  $("#kkId").value = store.get("kkId", ""); $("#kkSecret").value = store.get("kkSecret", ""); $("#tok").value = ""; $("#tok").placeholder = store.get("tok", "") ? "Token saved ✓ (paste a new one to replace it)" : "Twitch token, or one of your OBS links";
+  $("#ctl").value = ""; $("#ctl").placeholder = store.get("ctl", "") ? "Pairing key saved ✓ (paste a new one to replace it)" : "the key from the app (the ctl= part of an OBS link)"; kkNote(); tokNote(); }
 function openSetup() { fillSetup(); $("#setup").hidden = false; }
 $("#gear").onclick = openSetup; $("#setupDone").onclick = () => { $("#setup").hidden = true; };
-const NEED = { "user:write:chat": "type in chat", "moderator:read:followers": "see follows", "channel:read:subscriptions": "see subs and gift subs", "bits:read": "see bits", "channel:read:redemptions": "see channel point redeems" };
+const NEED = { "user:write:chat": "type in chat", "moderator:manage:banned_users": "time people out" };
 function tokNote() { const n = $("#tokNote");
-  if (!store.get("tok", "")) { n.innerHTML = '<span class="bad">No Twitch token yet:</span> chat still shows, but you can\'t type from here and follows and channel point redeems can\'t show in the activity feed.'; return; }
+  if (!store.get("tok", "")) { n.innerHTML = '<span class="bad">No Twitch token yet:</span> chat still shows, but you can\'t type or time people out from here.'; return; }
   if (!twMe) { n.textContent = twBad ? "" : "Checking the token with Twitch…"; if (twBad) n.innerHTML = '<span class="bad">Twitch says this token has expired or isn\'t valid.</span> Get a new one (Prediction overlay › Connect) and paste it here.'; return; }
   const miss = Object.keys(NEED).filter(s => !twMe.scopes.includes(s));
   n.innerHTML = '<span class="ok">✓ Logged in to Twitch as ' + twMe.login + "</span>" + (miss.length ? ' <span class="bad">This token can\'t ' + miss.map(s => NEED[s]).join(", ") + ".</span> Log in again in the Prediction overlay › Connect tab, approve everything, and paste the new token." : ""); }
-async function useToken(raw) { const t = tokOf(raw); if (!t) return toast("That doesn't look like a Twitch token or an OBS link");
+async function useToken(raw) { const t = tokOf(raw), key = ctlOf(raw); if (key) useKey(key, true); if (!t) return toast(key ? "Pairing key saved (no Twitch token in that)" : "That doesn't look like a Twitch token or an OBS link");
   store.set("tok", t); twMe = null; twBad = false; $("#tok").value = ""; tokNote(); const me = await twWho(); tokNote(); fillSetup();
-  if (me) { toast("Twitch token saved: logged in as " + me.login); if (!localStorage.getItem("pc_twChan")) { store.set("twChan", me.login); startChat(); } Ev.start(); } }
+  if (me) { toast("Twitch token saved: logged in as " + me.login + (key ? ", and the pairing key too" : "")); if (!localStorage.getItem("pc_twChan")) { store.set("twChan", me.login); startChat(); } } }
+// the pairing key (the link to HTML3 in OBS): a new one starts the link again
+function useKey(raw, quiet) { const k = ctlOf("?ctl=" + String(raw || "").trim()) || ctlOf(raw); if (!k) return quiet || toast("That doesn't look like a pairing key");
+  const was = store.get("ctl", ""); store.set("ctl", k); $("#ctl").value = ""; fillSetup(); if (!quiet) toast("Pairing key saved"); if (k !== was) Ev.start(); }
+$("#ctl").onchange = () => useKey($("#ctl").value); $("#ctl").onkeydown = e => { if (e.key === "Enter") useKey($("#ctl").value); };
 $("#tokGo").onclick = () => useToken($("#tok").value); $("#tok").onkeydown = e => { if (e.key === "Enter") useToken($("#tok").value); };
 const saveChans = () => { store.set("twChan", $("#twChan").value.trim().toLowerCase().replace(/^#/, "")); store.set("kkChan", $("#kkChan").value.trim().toLowerCase()); store.set("kkRoom", $("#kkRoom").value.trim()); startChat(); };
 $("#twChan").onchange = saveChans; $("#kkRoom").onchange = saveChans; $("#kkChan").onchange = () => { store.set("kkChan", $("#kkChan").value.trim().toLowerCase()); if (!$("#kkRoom").value.trim()) findKick(); };
@@ -253,7 +418,8 @@ $("#twChan").onchange = saveChans; $("#kkRoom").onchange = saveChans; $("#kkChan
 function useCode(raw) { const m = String(raw || "").trim().match(/KZPC1\.([A-Za-z0-9_-]+)/); if (!m) return toast("That isn't a setup code: it starts with KZPC1.");
   let j; try { j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return toast("That setup code is cut off or damaged: copy it again in the app"); }
   [["tw", "twChan"], ["kk", "kkChan"], ["room", "kkRoom"], ["key", "kkKey"], ["cl", "kkCluster"], ["kid", "kkId"], ["ksec", "kkSecret"]].forEach(([a, b]) => { if (j[a]) store.set(b, String(j[a]).trim()); });
-  $("#code").value = ""; fillSetup(); startChat(); if (j.tok) useToken(j.tok); else toast("Setup code used. It had no Twitch token in it: paste your token below.");
+  $("#code").value = ""; fillSetup(); startChat(); if (j.ctl) useKey(j.ctl, true); else toast("That setup code is from an older app: update the app (build 615 or newer) and copy the code again, so the activity feed can link to OBS", 9000);
+  if (j.tok) useToken(j.tok); else if (j.ctl) toast("Setup code used. It had no Twitch token in it: paste your token below.");
   if (j.kid && !store.get("kkTok", "")) $("#kkAuthNote").innerHTML = '<span class="muted">One step left for typing in Kick chat: press <b>Log in to Kick</b>.</span>'; }
 $("#codeGo").onclick = () => useCode($("#code").value); $("#code").onkeydown = e => { if (e.key === "Enter") useCode($("#code").value); };
 
@@ -268,7 +434,7 @@ function linkify(node) { const re = /\b((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,!
 function chatLine(m, quiet) { const log = $("#chatLog"); if (chatFirst) { log.innerHTML = ""; chatFirst = false; }
   if (m.id) { if (chatSeen.has(m.id)) return false; chatSeen.add(m.id); }
   const stick = quiet || log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
-  const d = mk("div", "ln"), tm = mk("span", "tm", hhmm(m.t || Date.now())); d.append(tm); ChatFeed.render(m, d); try { linkify(d.querySelector(".cf-tx") || d); } catch (e) {}
+  const d = mk("div", "ln"), tm = mk("span", "tm", hhmm(m.t || Date.now())); d._m = m; d.append(tm); ChatFeed.render(m, d); try { linkify(d.querySelector(".cf-tx") || d); } catch (e) {}
   log.append(d); while (log.children.length > 500) log.firstChild.remove(); if (stick) log.scrollTop = log.scrollHeight; return true; }
 // (the pills at the top stay short: ✓ connected, … connecting, ✕ not; hover one for the whole story)
 function chatPills(st) { const set = (el, name, v) => { el.textContent = name + (v === "live" ? " ✓" : v === "off" ? " off" : /bad|reconnect|refused/.test(v) ? " ✕" : " …"); el.className = "pill" + (v === "live" ? " live" : /bad|reconnect|refused/.test(v) ? " bad" : ""); el.title = name + " chat: " + (v === "live" ? "connected" : v); };
@@ -315,7 +481,7 @@ $("#kkId").onchange = () => store.set("kkId", $("#kkId").value.trim()); $("#kkSe
 $("#kkLogin").onclick = async () => { const id = $("#kkId").value.trim(); if (!id) return toast("Paste your Kick app's Client ID first"); store.set("kkId", id); store.set("kkSecret", $("#kkSecret").value.trim());
   const ver = b64u(crypto.getRandomValues(new Uint8Array(32))), chal = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver))), state = b64u(crypto.getRandomValues(new Uint8Array(12)));
   store.set("kkVer", ver); store.set("kkState", state);
-  window.open("https://id.kick.com/oauth/authorize?" + new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: KREDIR, scope: "user:read chat:write", code_challenge: chal, code_challenge_method: "S256", state }), "_blank", "noopener");
+  window.open("https://id.kick.com/oauth/authorize?" + new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: KREDIR, scope: "user:read chat:write moderation:ban", code_challenge: chal, code_challenge_method: "S256", state }), "_blank", "noopener");
   $("#kkAuthNote").innerHTML = "Kick's login opened in your browser. Log in there, copy the code it shows, paste it into <b>Kick login code</b> here and press OK."; };
 async function kkToken(form) {
   const body = new URLSearchParams(Object.assign({ client_id: store.get("kkId", ""), client_secret: store.get("kkSecret", "") }, form)).toString();
@@ -401,6 +567,42 @@ document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => Pick.ope
 $("#emoReset").onclick = () => { ["twitch", "kick"].forEach(s => { store.set("emoFav_" + s, "[]"); showEmos(s); }); toast("Favorite emotes emptied: the next 5 different ones you use become the buttons"); };
 $("#chatClear").onclick = () => { try { localStorage.removeItem(CHATKEY); } catch (e) {} $("#chatLog").innerHTML = ""; toast("Chat emptied here (nothing changes on Twitch or Kick)"); };
 
+/* ---------------- right-click a chat line (or a name): hide from / show in the floating chat on stream, and a
+   24-hour timeout / untimeout. The same two things the phone app's long-press menu does ---------------- */
+const ChatMod = {
+  key: m => m.src + ":" + String(m.login || m.name || "").toLowerCase(),
+  list() { const o = jget("chatTO", {}), now = Date.now(); Object.keys(o).forEach(k => { if (o[k] < now) delete o[k]; }); return o; },
+  timedOut(m) { return !!this.list()[this.key(m)]; },
+  close() { const el = $("#lpMenu"); if (el) el.remove(); document.querySelectorAll("#chatLog .ln.held").forEach(x => x.classList.remove("held")); },
+  menu(ln, x, y) { this.close(); const m = ln._m; if (!m) return; ln.classList.add("held");
+    const el = mk("div"); el.id = "lpMenu"; const hid = Ev.hidden(m), to = this.timedOut(m);
+    const b1 = mk("button", hid ? "go" : "purple", hid ? "👁 Show in floating chat again" : "🙈 Hide from floating chat"), b2 = mk("button", to ? "go" : "danger", to ? "✅ Untimeout" : "⏱ Timeout 24 hours");
+    b1.onclick = () => { this.close(); Ev.setHide(m, !hid); }; b2.onclick = () => { this.close(); this.toggleTimeout(m); };
+    el.append(mk("div", "who", (m.src === "kick" ? "Kick: " : "Twitch: ") + m.name), b1, b2); document.body.append(el);
+    const r = el.getBoundingClientRect(); el.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x)) + "px"; el.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y)) + "px";
+    setTimeout(() => { const off = e => { if (!el.contains(e.target)) { this.close(); document.removeEventListener("pointerdown", off, true); } }; document.addEventListener("pointerdown", off, true); }, 0); },
+  async toggleTimeout(m) { const was = this.timedOut(m);
+    try { if (m.src === "twitch") await this.twitch(m, !was); else await this.kick(m, !was); } catch (e) { return toast("❌ " + (e.message || e), 7000); }
+    const o = this.list(); if (was) delete o[this.key(m)]; else o[this.key(m)] = Date.now() + 86400000; store.set("chatTO", JSON.stringify(o));
+    toast(was ? "✅ " + m.name + " can chat again" : "⏱ " + m.name + " is timed out for 24 hours"); },
+  async twitch(m, on) { const me = await twWho(); if (!me) throw new Error("Paste your Twitch token in ⚙ Settings first");
+    if (!me.scopes.includes("moderator:manage:banned_users")) throw new Error("Your Twitch token can't time people out yet: log in again (Prediction overlay › Connect) and paste the new token in ⚙ Settings");
+    const h = { Authorization: "Bearer " + me.tok, "Client-Id": me.cid, "Content-Type": "application/json" };
+    let uid = m.uid; if (!uid) { const r = await fetch("https://api.twitch.tv/helix/users?login=" + encodeURIComponent(m.login || m.name), { headers: h }); const j = await r.json().catch(() => ({})); uid = j.data && j.data[0] && j.data[0].id; }
+    if (!uid) throw new Error("Couldn't find " + m.name + " on Twitch");
+    const q = "https://api.twitch.tv/helix/moderation/bans?broadcaster_id=" + me.id + "&moderator_id=" + me.id;
+    const r = on ? await fetch(q, { method: "POST", headers: h, body: JSON.stringify({ data: { user_id: uid, duration: 86400 } }) }) : await fetch(q + "&user_id=" + uid, { method: "DELETE", headers: h });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (!on && /not banned/i.test(j.message || "")) return; throw new Error("Twitch said: " + (j.message || r.status)); } },
+  async kick(m, on) { if (!store.get("kkTok", "")) throw new Error("Log in to Kick first (⚙ Settings)");
+    const me = store.get("kkUid", ""); if (!me) throw new Error("Log in to Kick again (⚙ Settings)");
+    let uid = m.uid; if (!uid) { const r = await kkApi("channels?slug=" + encodeURIComponent((m.login || m.name).toLowerCase())); const c = r.j && r.j.data && r.j.data[0]; uid = c && c.broadcaster_user_id; }
+    if (!uid) throw new Error("Couldn't find " + m.name + " on Kick");
+    const body = { broadcaster_user_id: +me, user_id: +uid }; if (on) { body.duration = 1440; body.reason = "Timed out from KZ Chat"; }   // Kick counts minutes
+    const r = await kkApi("moderation/bans", on ? "POST" : "DELETE", body);
+    if (r.status === 401 || r.status === 403) throw new Error("Kick won't let this login time people out: log in to Kick again (⚙ Settings), and tick moderation:ban on your Kick app");
+    if (!r.ok && on) throw new Error("Kick said: " + ((r.j && r.j.message) || r.status)); } };
+$("#chatLog").addEventListener("contextmenu", e => { const ln = e.target.closest(".ln"); if (!ln || e.target.closest("a")) return; e.preventDefault(); ChatMod.menu(ln, e.clientX, e.clientY); });
+
 /* ---------------- the activity feed ---------------- */
 const Act = { KEY: "pc_activity", MAX: 300, list: [], seen: new Set(),
   LOOK: { follow: ["💜", "#c4a5ff"], sub: ["⭐", "#a970ff"], resub: ["⭐", "#a970ff"], gift: ["🎁", "#ff8fc8"], got: ["🎁", "#ff8fc8"], bits: ["💎", "#67e8f9"], raid: ["🚀", "#fb923c"], redeem: ["🎟", "#a3e635"], streak: ["🔥", "#fbbf24"], note: ["📣", "#c9b8ff"] },
@@ -428,53 +630,38 @@ function onNotice(t, text) { const id = t["msg-id"], name = t["display-name"] ||
   else if (id === "submysterygift" || id === "anonsubmysterygift") Act.add({ k: "gift", name: /^anon/.test(id) ? "Anonymous" : name, text: "is gifting " + (t["msg-param-mass-gift-count"] || "some") + " " + tier(t["msg-param-sub-plan"]) + " subs", id: nid });
   else if (id === "raid") Act.add({ k: "raid", name: t["msg-param-displayName"] || name, text: "raided with " + fmt(t["msg-param-viewerCount"]) + " viewers", id: nid }); }
 
-/* ---------------- Twitch events for the feed (its own connection to Twitch, with your token) ---------------- */
-const Ev = { ws: null, sid: null, ok: false, seen: [], backoff: 2000, closing: new Set(), watchdog: 0, keepalive: 10, retryT: 0, on: false,
+/* ---------------- Twitch events for the feed: passed on by HTML3 in OBS ----------------
+   Twitch allows only a few live connections per channel and the overlays in OBS already use them, so this program opens
+   none of its own. HTML3 passes every event it gets to this program through the relay (the same one the phone app
+   uses, on your pairing key). The same link carries "hide from the floating chat" back to HTML3.
+   While HTML3 isn't open, subs, gifts, raids, bits and watch streaks still show (Twitch announces those in chat);
+   follows and channel point redeems can't. */
+const Ev = { relay: null, key: "", ok: false, seenAt: 0, hide: [], hideWait: null, tick: 0,
   pill(text, cls) { const p = $("#evPill"); p.textContent = "Activity" + (cls === "live" ? " ✓" : cls === "bad" ? " ✕" : " …"); p.className = "pill" + (cls ? " " + cls : ""); p.title = "Activity feed: " + text; },
   note(t) { $("#actNote").textContent = t || ""; },
-  async start() { const me = await twWho(); if (!me) { this.ok = false; this.pill(twBad ? "token expired" : "needs your Twitch token", "bad"); this.note(twBad ? "Your Twitch token has expired: ⚙ Settings" : "Subs, gifts, raids and watch streaks only, until your Twitch token is in ⚙ Settings"); return; }
-    this.me = me; this.note(""); if (this.on) { if (this.ws) { this.closing.add(this.ws); try { this.ws.close(); } catch (e) {} this.ws = null; } clearTimeout(this.retryT); }
-    this.on = true; this.pill("connecting…"); this.connect("wss://eventsub.wss.twitch.tv/ws", false);
-    if (!this.leaveOn) { this.leaveOn = true; const bye = () => { const w = this.ws; if (w) { this.closing.add(w); try { w.close(); } catch (e) {} } }; addEventListener("pagehide", bye); addEventListener("beforeunload", bye); } },
-  helix(path, opts = {}) { return fetch("https://api.twitch.tv/helix/" + path, { ...opts, headers: { Authorization: "Bearer " + this.me.tok, "Client-Id": this.me.cid, "Content-Type": "application/json" } }); },
-  kick() { clearTimeout(this.watchdog); this.watchdog = setTimeout(() => { if (this.ws) this.ws.close(); }, (this.keepalive + 10) * 1000); },
-  connect(url, isReconnect) { const ws = new WebSocket(url);
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      const type = m.metadata && m.metadata.message_type, id = m.metadata && m.metadata.message_id;
-      if (id) { if (this.seen.includes(id)) return; this.seen.push(id); if (this.seen.length > 300) this.seen.shift(); }
-      this.kick();
-      if (type === "session_welcome") { const old = this.ws; this.ws = ws; this.backoff = 2000; this.keepalive = m.payload.session.keepalive_timeout_seconds || 10; this.kick();
-        if (isReconnect && old && old !== ws) { this.closing.add(old); old.close(); this.sid = m.payload.session.id; } else this.subscribe(m.payload.session.id); }
-      else if (type === "session_reconnect") this.connect(m.payload.session.reconnect_url, true);
-      else if (type === "notification") { try { this.handle(m.metadata.subscription_type, m.payload.event || {}, id); } catch (x) { console.error(x); } }
-      else if (type === "revocation") { this.pill("Twitch stopped sending some events", "bad"); this.note("Twitch stopped sending " + ((m.payload && m.payload.subscription && m.payload.subscription.type) || "events") + ": get a new token"); } };
-    ws.onclose = () => { if (this.closing.has(ws)) { this.closing.delete(ws); return; } if (ws !== this.ws && this.ws) return;
-      this.ws = null; this.ok = false; clearTimeout(this.watchdog); this.pill("reconnecting…", "bad");
-      setTimeout(() => { if (this.on && !this.ws) this.connect("wss://eventsub.wss.twitch.tv/ws", false); }, this.backoff); this.backoff = Math.min(60000, this.backoff * 2); };
-    if (!isReconnect && !this.ws) this.ws = ws; },
-  // old connections of ours that Twitch still counts (after a restart) use up slots: clear the dead ones first
-  async cleanStale() { let after = "";
-    try { for (let page = 0; page < 10; page++) { const r = await this.helix("eventsub/subscriptions?first=100" + (after ? "&after=" + after : "")); if (!r.ok) return; const j = await r.json();
-        for (const sub of j.data || []) if (sub.transport && sub.transport.method === "websocket" && sub.status !== "enabled") await this.helix("eventsub/subscriptions?id=" + sub.id, { method: "DELETE" }).catch(() => {});
-        after = j.pagination && j.pagination.cursor; if (!after) break; } } catch (e) {} },
-  async subscribe(sessionId, retry) { if (sessionId !== this.sid) { this.sid = sessionId; clearTimeout(this.retryT); }
-    const uid = this.me.id, b = { broadcaster_user_id: uid };
-    const subs = [["channel.follow", "2", { broadcaster_user_id: uid, moderator_user_id: uid }, "follows"], ["channel.subscribe", "1", b, "subs"], ["channel.subscription.message", "1", b, "resubs"], ["channel.subscription.gift", "1", b, "gift subs"],
-      ["channel.cheer", "1", b, "bits"], ["channel.raid", "1", { to_broadcaster_user_id: uid }, "raids"], ["channel.channel_points_custom_reward_redemption.add", "1", b, "channel point redeems"]];
-    if (!retry) await this.cleanStale();
-    const failed = [], full = []; let good = 0;
-    for (const sub of retry || subs) { const [type, version, condition, label] = sub;
-      try { const r = await this.helix("eventsub/subscriptions", { method: "POST", body: JSON.stringify({ type, version, condition, transport: { method: "websocket", session_id: sessionId } }) });
-        if (r.ok || r.status === 409) good++;
-        else { let msg = ""; try { msg = (await r.json()).message || ""; } catch (x) {} if (r.status === 429 || /maximum|limit/i.test(msg)) full.push(sub); else failed.push(label); }
-      } catch (e) { full.push(sub); } }
-    if (sessionId !== this.sid) return;                                  // a newer connection took over
-    this.failed = retry ? (this.failed || []).filter(x => !(retry.map(s => s[3]).includes(x))).concat(failed) : failed;
-    if (full.length) { this.retryT = setTimeout(() => this.subscribe(sessionId, full), 30000);
-      this.pill("Twitch is full", "bad"); this.note("Twitch says too many copies are listening for " + full.map(s => s[3]).join(", ") + ": close any extra overlay tabs. Trying again every 30 s"); if (good) this.ok = true; return; }
-    this.ok = good > 0 || !!retry;
-    if (this.failed.length) { this.pill("connected (not everything)", "live"); this.note("Can't see " + this.failed.join(", ") + ": your Twitch token is missing a permission (⚙ Settings says which)"); }
-    else { this.pill("connected", "live"); this.note(""); } },
+  send(o) { if (this.relay) this.relay.send(Object.assign({ from: "pc", to: "html3", noack: true, t: Date.now(), _id: "p" + Math.random().toString(36).slice(2, 12) }, o)); },
+  start() { const key = store.get("ctl", "");
+    if (!key) { this.ok = false; this.pill("needs the setup code from the phone app", "bad"); this.note("Paste the setup code from the phone app in ⚙ Settings to see follows and redeems here"); return; }
+    if (this.relay && key !== this.key) { toast("Pairing key changed: restarting…"); return void setTimeout(() => location.reload(), 900); }
+    if (this.relay) return; this.key = key; this.state();
+    this.relay = KZRelay("kzctl/" + key, c => this.got(c)); this.relay.onUp = () => this.send({ cmd: "pcHi" }); this.relay.onDown = () => this.state();
+    setInterval(() => { this.send({ cmd: "pcHi" }); this.state(); }, 45000); },
+  // is HTML3 there? (it answers "pcHi" every 45 s; quiet for over 2 minutes = not open)
+  state() { const was = this.ok; this.ok = Date.now() - this.seenAt < 120000;
+    if (this.ok) { this.pill("connected through HTML3 in OBS", "live"); this.note(""); }
+    else if (this.relay && this.relay.connected && !this.relay.connected()) { this.pill("connecting to the relay…", ""); this.note(""); }
+    else { this.pill("waiting for HTML3 in OBS", ""); this.note("Waiting for HTML3 in OBS (follows and redeems come through it)"); }
+    return was; },
+  got(c) { if (!c || c.from !== "overlay" || c.page !== "html3") return; this.seenAt = Date.now(); if (!this.ok) this.state();
+    if (c.cmd === "act" && c.ty) { try { this.handle(String(c.ty), c.e || {}, c.id || c._id); } catch (x) { console.error(x); } }
+    else if ((c.cmd === "pcHi" || c.cmd === "chatHideList") && Array.isArray(c.list)) { this.hide = c.list.map(x => String(x).toLowerCase());
+      const w = this.hideWait; if (w && c.cmd === "chatHideList") { this.hideWait = null; clearTimeout(w.t); toast(w.on ? "🙈 " + w.name + " is hidden from the floating chat" : "👁 " + w.name + " is back in the floating chat"); } } },
+  hidden(m) { return [m.login, m.name].some(x => x && this.hide.includes(String(x).trim().toLowerCase())); },
+  setHide(m, on) { if (!store.get("ctl", "")) return toast("Paste the setup code from the phone app in ⚙ Settings first (it links this program to OBS)");
+    if (!this.ok) return toast("HTML3 in OBS isn't open right now, so the floating chat can't be changed");
+    const names = [m.login, m.name].filter(Boolean).map(x => String(x).trim().toLowerCase()).filter((x, i, a) => a.indexOf(x) === i);
+    if (this.hideWait) clearTimeout(this.hideWait.t); this.hideWait = { name: m.name, on, t: setTimeout(() => { this.hideWait = null; toast("OBS didn't answer: HTML3 may need a moment to update. Try again shortly."); }, 6000) };
+    this.send({ cmd: "chatHideSet", names, on }); },
   handle(type, e, id) { const who = e.user_name || e.user_login || "Anonymous";
     if (type === "channel.follow") Act.add({ k: "follow", name: who, text: "followed", id });
     else if (type === "channel.subscribe") { if (e.is_gift) Act.add({ k: "got", name: who, text: "received a gift sub (" + tier(e.tier) + ")", sm: 1, id }); else Act.add({ k: "sub", name: who, text: "subscribed (" + tier(e.tier) + ")", id }); }
@@ -494,8 +681,8 @@ if (BR && typeof BR.top === "function") { const pin = $("#pin"); pin.hidden = fa
 
 /* ---------------- go ---------------- */
 Act.load(); showEmos("twitch"); showEmos("kick"); chatPills({ twitch: "connecting", kick: store.get("kkRoom", "") ? "connecting" : "off" });
-(async () => { await loadChat(); startChat(); kickKey(); await Ev.start(); if (!store.get("tok", "")) openSetup();
+(async () => { await loadChat(); startChat(); kickKey(); Ev.start(); twWho().then(tokNote); if (!store.get("tok", "") || !store.get("ctl", "")) openSetup();
   setInterval(async () => { const t = store.get("tok", ""); if (!t) return;          // (an expired token is said so, once an hour)
-    try { const r = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + t } }); if (r.status === 401) { twMe = null; twBad = true; Ev.pill("token expired", "bad"); Ev.note("Your Twitch token has expired: ⚙ Settings"); } } catch (e) {} }, 3600 * 1000); })();
+    try { const r = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + t } }); if (r.status === 401) { twMe = null; twBad = true; toast("Your Twitch token has expired: paste a new one in ⚙ Settings", 9000); } } catch (e) {} }, 3600 * 1000); })();
 </script>
 </body></html>

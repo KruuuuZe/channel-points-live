@@ -7922,6 +7922,8 @@ window.onRemote = c => {
   else if (c.cmd === "customTouch") CustomFx.touch(+c.x, +c.y);
   else if (c.cmd === "bitGemsReset") { BitGems.reset(); toast("💎 Bit gems cleared for the next stream", false, 4000); }
   else if (c.cmd === "chatCfg") { ChatBox.cfg(c); if (c.show != null) ChatBox.show(c.show); ChatBox.tell(); }
+  else if (c.cmd === "pcHi") { const v = ChatBox.get(); if (window.remoteSend) window.remoteSend({ cmd: "pcHi", list: v.hide || [], at: +v.hideAt || 0 }); }       // (💻 KZ Chat asking whether HTML3 is here, and who's hidden from the floating chat)
+  else if (c.cmd === "chatHideSet") ChatBox.hideSet(c.names, !!c.on);                                                                                          // (💻 KZ Chat: hide someone from the floating chat, or show them again)
   else if (c.cmd === "chatShow") { ChatBox.show(!!c.on); ChatBox.tell(); }
   else if (c.cmd === "chatBg") { ChatBox.bg(!!c.on); ChatBox.tell(); }
   else if (c.cmd === "chatBadges") { ChatFeed.loadBadges(c.token, c.cid, c.bid); ChatFeed.loadExtra(c.bid); }
@@ -10454,7 +10456,7 @@ const TwShare = {
   welcome(sid) { this.sid = sid; if (this.bc) this.bc.postMessage({ k: "sid", sid }); },
   note(t, e, id) { if (this.bc) this.bc.postMessage({ k: "ev", t, e, id }); this.got(t, e, id); },
   got(t, e, id) { if (id) { if (this.seen.includes(id)) return; this.seen.push(id); if (this.seen.length > 300) this.seen.shift(); }
-    if (this.live.wants.has(t)) this.live.handle(t, e); }
+    if (this.live.wants.has(t)) this.live.handle(t, e, id); }
 };
 
 const Live = {
@@ -10569,7 +10571,10 @@ const Live = {
       ". Your token is missing permissions. Open overlay.html, go to the Connect tab, log in again and approve every permission, then put the new token in this browser source's link.", true, 600000);
     else if (!retry && !full.length) toast("⚡ Alerts connected to Twitch", false, 4000);
   },
-  async handle(type, ev) {
+  async handle(type, ev, id) {
+    // 💻 KZ Chat (the PC program) shows these in its activity feed: every one is passed on to it through the relay, so
+    // it needs no Twitch connection of its own (Twitch allows only a few)
+    if (id && !MIRROR && window.remoteSend) try { window.remoteSend({ cmd: "act", ty: type, e: ev, id }); } catch (x) {}
     const who = (n, l, anon) => anon ? "Anonymous" : (n || l || "someone");
     if (type === "channel.channel_points_custom_reward_redemption.add") { Personal.redeem(ev); return; }
     { const R = { "channel.follow": ["follow"], "channel.subscribe": ev.is_gift ? null : ["sub"], "channel.subscription.message": ["sub"], "channel.subscription.gift": ["gift", ev.total || 1], "channel.cheer": ["bits", ev.bits || 0], "channel.raid": ["raid"] }[type];
@@ -11074,7 +11079,14 @@ const ChatBox = {
     setTimeout(() => { d.classList.add("gone"); setTimeout(() => { d.remove(); if (--this.live <= 0) { this.live = 0; this.el.classList.add("idle"); } }, 1000); }, 10000); },
   // tells the app what the chat box is doing now (so the app can confirm a switch really happened in OBS)
   tell() { if (window.remoteSend) { const c = this.get(); window.remoteSend({ cmd: "chatState", show: c.show !== false, bg: c.bg !== false }); } },
-  cfg(c) { this.put({ twitch: c.twitch || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }); if (Array.isArray(c.hide)) this.put({ hide: c.hide.map(x => String(x).trim().replace(/^@/, "").toLowerCase()).filter(Boolean) }); if (c.bg != null) this.bg(c.bg); if (c.show != null && this.get().show == null) this.show(c.show); this.connect(); }
+  // (who's hidden can be changed from the app and from KZ Chat on the PC: whichever list was changed last wins. The
+  // app's comes with the time it was changed; if ours is newer, the app is told ours instead)
+  tellHide() { const v = this.get(); if (window.remoteSend) window.remoteSend({ cmd: "chatHideList", list: v.hide || [], at: +v.hideAt || 0 }); },
+  hideSet(names, on) { names = (Array.isArray(names) ? names : [names]).map(x => String(x || "").trim().replace(/^@/, "").toLowerCase()).filter(Boolean); if (!names.length) return;
+    let list = (this.get().hide || []).filter(x => !names.includes(x)); if (on) list.push(names[0]); this.put({ hide: list, hideAt: Date.now() }); this.tellHide(); },
+  cfg(c) { this.put({ twitch: c.twitch || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" });
+    if (Array.isArray(c.hide)) { const mine = +this.get().hideAt || 0, theirs = +c.hideAt || 0;
+      if (theirs >= mine) this.put({ hide: c.hide.map(x => String(x).trim().replace(/^@/, "").toLowerCase()).filter(Boolean), hideAt: theirs }); else this.tellHide(); } if (c.bg != null) this.bg(c.bg); if (c.show != null && this.get().show == null) this.show(c.show); this.connect(); }
 };
 /* ---- what OBS tells the touchpad copy about as it starts, and what the copy does when it hears ---- */
 // in OBS: these also happen in the copy (the ones marked true wait their turn in the alert line, and the copy plays
@@ -11288,7 +11300,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f3c4a9c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "7e55346", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
