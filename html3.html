@@ -10932,7 +10932,18 @@ const ChatFeed = {
       if (!line) return;
       if (line.startsWith("PING")) return ws.send("PONG :tmi.twitch.tv");
       if (/ 366 /.test(line) || / JOIN #/.test(line)) this.status("twitch", "live");
-      const m = line.match(/^@(\S+) :([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/); if (!m) return;
+      const msg = this.twLine(line); if (msg) this.emit(msg);
+    });
+    ws.onclose = () => { if (ws.dead) return; this.status("twitch", "reconnecting"); setTimeout(() => { if (this.tw === ws) this.twitch(); }, 4000); };
+  },
+  // one line of Twitch chat as a message (null if it isn't one). A notice (a sub, a gift, a raid, a shared watch streak…)
+  // goes to onNotice(tags, text) instead, for whoever wants those (the PC chat program's activity feed)
+  onNotice: null,
+  twLine(line) {
+      if (this.onNotice && line.indexOf(" USERNOTICE ") > 0) { const n = line.match(/^@(\S+) :\S+ USERNOTICE #\S+(?: :(.*))?$/);
+        if (n) { const t = {}; n[1].split(";").forEach(kv => { const i = kv.indexOf("="); t[kv.slice(0, i)] = kv.slice(i + 1).replace(/\\s/g, " ").replace(/\\:/g, ";").replace(/\\\\/g, "\\"); }); try { this.onNotice(t, n[2] || ""); } catch (e) { console.error(e); } }
+        return null; }
+      const m = line.match(/^@(\S+) :([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/); if (!m) return null;
       const tags = {}; m[1].split(";").forEach(kv => { const i = kv.indexOf("="); tags[kv.slice(0, i)] = kv.slice(i + 1); });
       let text = m[3]; const action = /^\u0001ACTION (.*)\u0001$/.exec(text); if (action) text = action[1];
       // emotes: "id:start-end,start-end/id:..." (positions count characters, not bytes)
@@ -10948,9 +10959,7 @@ const ChatFeed = {
       if (at < chars.length) parts.push({ text: chars.slice(at).join("") });
       gifs.forEach(u => parts.push({ img: u, alt: "GIF", gif: true }));
       const badges = (tags.badges || "").split(",").filter(Boolean).map(b => { const [set, v] = b.split("/"); return { set, v }; });
-      this.emit({ src: "twitch", login: m[2], uid: tags["user-id"] || "", name: (tags["display-name"] || m[2]).replace(/\\s/g, " "), color: tags.color || "", parts, badges, t: +tags["tmi-sent-ts"] || Date.now(), reply: (tags["reply-parent-display-name"] || "").replace(/\\s/g, " ") });
-    });
-    ws.onclose = () => { if (ws.dead) return; this.status("twitch", "reconnecting"); setTimeout(() => { if (this.tw === ws) this.twitch(); }, 4000); };
+      return { src: "twitch", id: tags.id || "", bits: +tags.bits || 0, login: m[2], uid: tags["user-id"] || "", name: (tags["display-name"] || m[2]).replace(/\\s/g, " "), color: tags.color || "", parts, badges, t: +tags["tmi-sent-ts"] || Date.now(), reply: (tags["reply-parent-display-name"] || "").replace(/\\s/g, " ") };
   },
   // ---------- Kick
   kick() {
@@ -11279,7 +11288,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b808030", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f3c4a9c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };

@@ -9,7 +9,7 @@ button{font:800 16px sans-serif;color:#000;background:#53fc18;border:0;border-ra
 const q = new URLSearchParams(location.search), code = q.get("code"), err = q.get("error"), out = document.getElementById("out");
 if (err) out.textContent = "Kick said: " + (q.get("error_description") || err) + ". Go back to the app and try Log in to Kick again.";
 else if (!code) out.textContent = "No login code here. Start from the app: Control › Chat settings › Log in to Kick.";
-else { out.innerHTML = "Copy this code, go back to the Channel Points app, and paste it into the <b>Kick login code</b> box:";
+else { out.innerHTML = "Copy this code, go back to where you started (the Channel Points app, or KZ Chat on your PC), and paste it into the <b>Kick login code</b> box:";
   const c = document.createElement("div"); c.className = "code"; c.textContent = code; const b = document.createElement("button"); b.textContent = "Copy code";
   b.onclick = async () => { try { await navigator.clipboard.writeText(code); b.textContent = "Copied ✓"; } catch (e) { const r = document.createRange(); r.selectNodeContents(c); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); b.textContent = "Copied ✓"; } };
   out.after(c, b); }
