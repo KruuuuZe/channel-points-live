@@ -9364,12 +9364,38 @@ const Tanks = {
   idleDraw(g, t, now, I, a, w, H) { const A = n => this.sp(this.pf(t) + "_" + n);
     if (I.ph === "out" || I.ph === "back") { const tr = A("travel") || A("hop"); if (!tr) return false; const n = tr.frames || 1, f = Math.floor(I.e / (tr.ms || 70)) % n;          // (no strolling loop made: the still, bouncing along, as usual)
       this.bunFrame(g, tr, I.ph === "back" ? n - 1 - f : f, w, H, true); return true; }
-    if (I.ph === "up" || I.ph === "down") { const up = A("idle_up"); if (!up) return false; const n = up.frames || 1, f = Math.min(n - 1, Math.floor(I.k * n)); this.redDraw(g, up, I.ph === "down" ? n - 1 - f : f, a, w, H); return true; }
-    const lp = A("idle"); if (lp) { this.redDraw(g, lp, Math.floor(I.e / (lp.ms || 75)) % (lp.frames || 1), a, w, H); return true; }
+    const up = A("idle_up"), lp = A("idle"), F = up ? this.idleFit(up, lp, w, H) : null;
+    if (I.ph === "up" || I.ph === "down") { if (!up) return false; const n = up.frames || 1, f = Math.min(n - 1, Math.floor(I.k * n)); g.drawImage(this.fr(up, I.ph === "down" ? n - 1 - f : f), F.up.x, F.up.y, F.up.w, F.up.h); return true; }
+    if (lp) { const i = Math.floor(I.e / (lp.ms || 75)) % (lp.frames || 1); if (F && F.lp) g.drawImage(this.fr(lp, i), F.lp.x, F.lp.y, F.lp.w, F.lp.h); else this.redDraw(g, lp, i, a, w, H); return true; }
     // no idle art made: he stands there while a drawn sack (his team's colour) circles over his head
     this.bunBody(g, t, now, a, w, H, false); const ang = I.e / 600 * 6.283, dz = Math.sin(ang), x = w / 2 + Math.cos(ang) * H * .42, y = this.GY - H * 1.1 + dz * H * .06, r = H * .13 * (1 + dz * .18), col = t.team === "blue" ? "#2563eb" : "#16a34a";
     g.save(); g.strokeStyle = "#7c2d12"; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, this.GY - H * .98); g.lineTo(x, y - r * .8); g.stroke();
     g.fillStyle = col; g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, r * .85, r, 0, 0, 6.283); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x - r * .3, y - r * .85); g.lineTo(x, y - r * 1.35); g.lineTo(x + r * .3, y - r * .85); g.closePath(); g.fill(); g.stroke(); g.restore(); return true; },
+  /* 🎅 his idle's two pieces at exactly his standing size, the whole way through:
+     - the lift (idle_up) starts from him standing, arms down, like his standby picture: it's sized so that first frame
+       is as tall as he stands (the way a throw is), its boots on the ground, and every frame of it is drawn at that;
+     - the swing (idle) has no standing frame to measure, so it's matched to the END of the lift, the same pose (sack up
+       over his head): the same amount of red suit showing, its boots where the lift's boots are, on the ground. If the
+       red can't be told, or the answer is far from what the two pictures' own sizes say, the pictures' sizes are used.
+     (Sizing them from his standing picture's red suit, as before, made him shrink: with his arms up more red shows.) */
+  frStats(A) { if (A._fs !== undefined) return A._fs; let out = null;
+    try { const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 240 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch;
+      const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data; out = [];
+      for (let f = 0; f < n; f++) { let k = 0, top = -1, bot = -1; const rows = [];
+        for (let y = 0; y < ch; y++) { let any = 0, sx = 0; for (let x = 0; x < cw; x++) { const i = (y * c.width + f * cw + x) * 4; if (d[i + 3] < 120) continue; any++; sx += x; if (d[i] > 150 && d[i + 1] < 110 && d[i + 2] < 110 && d[i] - Math.max(d[i + 1], d[i + 2]) > 70) k++; }
+          rows.push([any, sx]); if (any) { if (top < 0) top = y; bot = y; } }
+        if (bot < 0) { out.push(null); continue; } let K = 0, SX = 0; for (let y = Math.max(top, Math.round(bot - (bot - top) * .07)); y <= bot; y++) { K += rows[y][0]; SX += rows[y][1]; }          // (its boots: the lowest rows)
+        out.push({ red: Math.sqrt(k) / S, bot: (bot + 1) / S, bx: K ? SX / K / S : fw / 2 }); } } catch (e) { out = null; }
+    return A._fs = out; },
+  idleFit(up, lp, w, H) { const key = (lp ? lp.img.src.length : 0) + "|" + Math.round(H) + "|" + Math.round(w); if (up._if && up._if.key === key) return up._if;
+    const med = v => v.slice().sort((p, q) => p - q)[Math.floor(v.length / 2)], bU = this.bunBox(up), f0 = bU.f[0], kU = H / Math.max(1, (f0.y1 - f0.y0) * bU.fh), xU = w / 2 - (f0.x0 + f0.x1) / 2 * bU.fw * kU, yU = this.GY - f0.y1 * bU.fh * kU;
+    const F = { key, up: { x: xU, y: yU, w: bU.fw * kU, h: bU.fh * kU }, lp: null };
+    if (lp) { const sU = this.frStats(up), sL = this.frStats(lp), last = sU && sU[sU.length - 1], okL = sL ? sL.filter(Boolean) : [], fwL = lp.img.naturalWidth / (lp.frames || 1), fhL = lp.img.naturalHeight;
+      const base = kU * bU.fh / fhL; let kL = base;          // (the two pictures are made the same way, at the same size: by default, the same scale)
+      if (last && okL.length) { const rU = last.red, rL = med(okL.map(o => o.red)); if (rU > 8 && rL > 8) { const q = kU * rU / rL; if (q > base * .75 && q < base * 1.33) kL = q; }
+        F.lp = { x: xU + last.bx * kU - med(okL.map(o => o.bx)) * kL, y: this.GY - med(okL.map(o => o.bot)) * kL, w: fwL * kL, h: fhL * kL }; }
+      else F.lp = { x: w / 2 - fwL * kL / 2, y: yU + bU.fh * kU - fhL * kL, w: fwL * kL, h: fhL * kL }; }
+    return up._if = F; },
   /* 🎅 an animation in which his outline changes a lot (his sack held up over his head) drawn at the still's size and
      place: matched on how much red suit shows (which stays about the same whatever he's doing with the sack), on where
      the middle of that red is, and with his boots on the ground. (Matching on his height, as for the other loops, would
@@ -11607,7 +11633,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0e5747d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "30e16d2", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
