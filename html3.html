@@ -5043,7 +5043,13 @@ const Face = {
   // snowman somewhere along the top, then drifts up off the top of the screen and is gone. Out by hand: it stays out)
   chatSnow(name, color) { if (this.snowQ.length >= 4) return;
     if (!this.on) { if (MIRROR) return; this.toggle(true); } else if (this.leaving) return;          // (being put away by hand: too late)
-    this.snowQ.push({ name, color: color || "#ffffff" }); },
+    this.snowQ.push({ name, color: color || "#ffffff", T: rand(10000, 15000) }); },          // (T: how long this one takes from start to finish, see SNOW_PARTS)
+  /* How long a !snow takes, start to finish: 10 to 15 seconds, picked at random each time (T). The whole thing fits in
+     that: the cloud getting to its spot (floating up, across), the first flakes falling to the ground, the snow piling
+     up and rolling into the snowman, and the cloud floating away (up off the top if it came out just for this; on to
+     its next spot if it was out already). These are the shares of T each part gets. (The snowman's hat, face, arms and
+     nose pop on just as the cloud starts to leave; it then stands and melts at its usual pace.) */
+  SNOW_PARTS: { go: .32, fall: .10, build: .40, leave: .18 },
   chatRain() { if (!this.on) return; this.rainTill = Math.max(this.rainTill, performance.now() + rand(5000, 15000)); },
   /* a sound spike on the video capture device: the eyes look toward the middle of the screen for a while */
   attendUntil: 0, lookTo: [0, 0],
@@ -5105,7 +5111,7 @@ const Face = {
     // Every so often it goes down to the bottom, but only down the left or right edge (never through the middle),
     // stays there a while, then goes back up the same edge.
     let SC = this.SC; const MX = 195, TOP = [205, 228], LOW = H - 180, CORNER = [W - 430, H - 200];
-    let route = [], snowing = null, snowTo = null, goingHome = false, wasTank = false, nextFlash = 2000, nextStormBolt = 4000;
+    let route = [], snowing = null, snowTo = null, snowGo = null, fastLeg = 0, goingHome = false, wasTank = false, nextFlash = 2000, nextStormBolt = 4000;
     const flashes = [], storms = [];
     // the big poof of smoke the cloud appears in (and vanishes in when it's turned off)
     const poof = (px, py, t) => {
@@ -5161,10 +5167,10 @@ const Face = {
             if (this.tank) { this.angTo = m.ang; this.speed = m.spd; this.walk = (this.walk || 0) + this.speed * .028 * s; } }
           // snow: where and when OBS's cloud snows, with the same name on the snowman
           if (this.snowIn) { const q = this.snowIn; this.snowIn = null; if (snowing && snowing.at > 1e14) this.snowmen = this.snowmen.filter(x => x !== snowing);
-            snowing = { x: q[0], at: 1e15, start: t, name: q[1], color: q[2] }; this.snowmen.push(snowing); }
+            snowing = { x: q[0], at: 1e15, start: t, name: q[1], color: q[2], q: +q[3] || 1, fv: +q[4] || 1 }; this.snowmen.push(snowing); }
           if (this.snowAt) { const q = this.snowAt; this.snowAt = null; const sm = this.snowmen.find(x => x.name === q[1] && Math.abs(x.x - q[0]) < 8); if (sm) sm.at = t; }   // OBS's first flake has landed: the pile starts now here too
           if (snowing && !m.sn && t - snowing.start > 1500) { if (snowing.at > 1e14) this.snowmen = this.snowmen.filter(x => x !== snowing); snowing = null; }
-          if (snowing && snowing.at < 1e14 && t - snowing.at > Snowman.FORMED) snowing = null;
+          if (snowing && snowing.at < 1e14 && Snowman.T(snowing, t) > Snowman.FORMED) snowing = null;
           // snowmen that were already standing when the touchpad opened
           if (Mirror.snowmen) { const S = Mirror.snowmen; Mirror.snowmen = null;
             S.list.forEach(([x, name, color, born]) => { if (!born || this.snowmen.some(q => q.name === name && Math.abs(q.x - x) < 8)) return;
@@ -5188,7 +5194,7 @@ const Face = {
       // ---- tank: drives toward wherever you touch the touchpad in the app (anywhere on screen); when it turns back into
       // a cloud it goes back to its usual wandering (along the bottom to the nearest edge first if it's down low)
       if (this.tank && !this.leaving) {
-        if (snowing && snowing.at > 1e14) { this.snowmen = this.snowmen.filter(m => m !== snowing); this.snowQ.unshift({ name: snowing.name, color: snowing.color }); snowing = null; }
+        if (snowing && snowing.at > 1e14) { this.snowmen = this.snowmen.filter(m => m !== snowing); this.snowQ.unshift({ name: snowing.name, color: snowing.color, T: snowing.T || rand(10000, 15000) }); snowing = null; }
         route = []; snowTo = null; moveAt = 0; hoverUntil = Infinity; wasTank = true;
         if (this.tankTo) { const tx = Math.max(300, Math.min(W - 300, this.tankTo[0])), ty = Math.max(170, Math.min(H - 140, this.tankTo[1])), s = dt / 16;
           const vx = Math.max(-13, Math.min(13, (tx - px) * .05)), vy = Math.max(-10, Math.min(10, (ty - py) * .05));
@@ -5211,18 +5217,24 @@ const Face = {
       if (this.snowQ.length && !snowing && snowTo === null && !this.leaving && !this.tank && !wasTank) {
         const free = sx => this.snowmen.every(m => Math.abs(m.x - sx) > 220);
         let tx = null; for (let i = 0; i < 80 && tx === null; i++) { const c = rand(280, W - 280); if (free(c)) tx = c; }
-        if (tx !== null) { this.driftOff = false; snowTo = tx; route = py > H / 2 ? [[px, rand(...TOP)], [tx, rand(...TOP)]] : [[tx, rand(...TOP)]]; moveAt = 0; hoverUntil = t; }
+        if (tx !== null) { this.driftOff = false; snowTo = tx; route = py > H / 2 ? [[px, rand(...TOP)], [tx, rand(...TOP)]] : [[tx, rand(...TOP)]]; moveAt = 0; hoverUntil = t;
+          // (how far it has to go in all: each leg of the way then takes its share of this !snow's "go" time)
+          let len = 0, ax = px, ay = py; route.forEach(([bx, by]) => { len += Math.hypot(bx - ax, by - ay); ax = bx; ay = by; }); snowGo = { ms: (this.snowQ[0].T || 12000) * this.SNOW_PARTS.go, len: Math.max(1, len) }; }
       }
       if (snowTo !== null && !route.length && moveAt <= hoverUntil && Math.abs(px - snowTo) < 2) {
         const q = this.snowQ.shift(); snowTo = null;
-        snowing = { x: px, at: 1e15, start: t, name: q.name, color: q.color }; this.snowmen.push(snowing); hoverUntil = Infinity;   // `at` is set when the first flake lands
-        Mirror.fwd("snow", [Math.round(px), q.name, q.color]);
+        // (q: how much faster than usual this snowman builds, so the piling up and rolling take their share of T; fv: how
+        // much faster the flakes fall, so the first ones reach the ground in theirs)
+        const T = q.T || 12000, P = this.SNOW_PARTS, bq = Snowman.FORMED / (T * P.build), fv = Math.max(1, (H - 6 - (py + 40)) / (T * P.fall) * 16 / 3);
+        snowing = { x: px, at: 1e15, start: t, name: q.name, color: q.color, T, q: bq, fv }; this.snowmen.push(snowing); hoverUntil = Infinity; snowGo = null;   // `at` is set when the first flake lands
+        Mirror.fwd("snow", [Math.round(px), q.name, q.color, +bq.toFixed(3), +fv.toFixed(3)]);
       }
-      if (snowing && snowing.at < 1e14 && t - snowing.at > Snowman.FORMED) {                      // the snowman is formed: stop snowing and move on
-        const from = snowing.x; snowing = null; let nx = rand(MX, W - MX); if (Math.abs(nx - from) < 600) nx = from < W / 2 ? rand(from + 600, W - MX) : rand(MX, from - 600);
-        route = [[Math.max(MX, Math.min(W - MX, nx)), rand(...TOP)]]; hoverUntil = t + 700;
+      if (snowing && snowing.at < 1e14 && Snowman.T(snowing, t) > Snowman.FORMED) {                      // the snowman is formed: stop snowing and move on
+        const from = snowing.x, lv = (snowing.T || 12000) * this.SNOW_PARTS.leave; snowing = null; let nx = rand(MX, W - MX); if (Math.abs(nx - from) < 600) nx = from < W / 2 ? rand(from + 600, W - MX) : rand(MX, from - 600);
+        route = [[Math.max(MX, Math.min(W - MX, nx)), rand(...TOP)]]; hoverUntil = t + 200; fastLeg = lv - 200;          // (it floats away in its share of the time)
         // (it came out by itself for a !snow and nobody else is waiting: it drifts up off the top of the screen instead)
-        if (this.autoSnow && !this.snowQ.length) { this.driftOff = true; route = [[Math.max(MX, Math.min(W - MX, from + rand(-300, 300))), -480]]; hoverUntil = t + 900; }
+        if (this.autoSnow && !this.snowQ.length) { this.driftOff = true; route = [[Math.max(MX, Math.min(W - MX, from + rand(-300, 300))), -480]]; hoverUntil = t + 200; fastLeg = lv - 200; }
+        if (this.snowQ.length) fastLeg = 0;          // (someone else is waiting: it's off to their spot instead, on their time)
       }
       if (this.driftOff && !this.autoSnow) { this.driftOff = false; route = [[Math.max(MX, Math.min(W - MX, px)), rand(...TOP)]]; moveAt = 0; hoverUntil = t; }       // (switched on by hand meanwhile: it comes back and stays)
       // ---- movement: hover a while, then glide (eased) to a new spot
@@ -5235,6 +5247,9 @@ const Face = {
         }
         fromX = px; fromY = py; [toX, toY] = route.shift(); wasLow = toY > H / 2;
         moveAt = t; moveDur = snowTo !== null || goingHome ? Math.max(1200, Math.hypot(toX - fromX, toY - fromY) / .34) : Math.max(1800, Math.min(9000, Math.hypot(toX - fromX, toY - fromY) / .14));   // hurries when someone typed !snow
+        // (a !snow: each leg of the way to its spot takes its share of that !snow's time; and floating away afterwards, the rest of it)
+        if (snowTo !== null && snowGo && !goingHome) moveDur = Math.max(200, snowGo.ms * Math.hypot(toX - fromX, toY - fromY) / snowGo.len - 60);
+        else if (fastLeg > 0 && !goingHome && snowTo === null) { moveDur = Math.max(400, fastLeg); fastLeg = 0; }
       }
       if (moveAt > hoverUntil) { const k = Math.min(1, (t - moveAt) / moveDur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         px = fromX + (toX - fromX) * e; py = fromY + (toY - fromY) * e; moving = k < 1 ? 1 : 0;
@@ -5326,7 +5341,7 @@ const Face = {
       // each flake has its own size (bigger ones are "closer": brighter and a bit faster), its own gentle sway, and the
       // snow spreads out a little as it falls, like real snowfall
       if (snowing && this.on) for (let i = 0; i < 3; i++) { const r = Math.pow(Math.random(), 1.6) * 4.5 + 1.4;
-        this.flakes.push({ x: x + rand(-120, 120), y: y + rand(25, 50), vy: .9 + r * .38 + rand(-.15, .15), vx: rand(-.25, .25), ph: rand(0, 6.3), sw: rand(.25, .8), fq: rand(600, 1300), r, al: .45 + r * .1, to: snowing,
+        this.flakes.push({ x: x + rand(-120, 120), y: y + rand(25, 50), vy: (.9 + r * .38 + rand(-.15, .15)) * (snowing.fv || 1), vx: rand(-.25, .25), ph: rand(0, 6.3), sw: rand(.25, .8), fq: rand(600, 1300), r, al: .45 + r * .1, to: snowing,
           rot: rand(0, 6.3), spin: rand(-.02, .02), crystal: r > 5.1 }); }
       this.snowmen = this.snowmen.filter(m => Snowman.draw(g, m, t, ChefArt.sprites, H));
       g.fillStyle = "#fff";
@@ -5964,6 +5979,11 @@ const RealCloud = {
    and everything slumps into slush and puddles before fading away. */
 const Snowman = {
   PILE: 9000, FORMED: 12500, ACC: 12800, STAY: 45000, MELT: 18000,
+  // a snowman's own clock: how far along it is (ms on the usual timetable above). One made by a !snow builds faster (m.q
+  // times: its piling up, rolling into balls and its hat, face, arms and nose popping on are squeezed to fit that !snow's
+  // time); once it's built, its clock runs at the usual rate again, so it stands and melts as long as ever.
+  BUILT: 15000,
+  T(m, t) { const raw = t - m.at, q = m.q || 1; return raw * q <= this.BUILT ? raw * q : this.BUILT + (raw - this.BUILT / q); },
   e: k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3),
   back: k => { k = Math.max(0, Math.min(1, k)); const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
   cl: k => Math.max(0, Math.min(1, k)),
@@ -5978,7 +5998,7 @@ const Snowman = {
     for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.lineWidth = 3.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -38); g.stroke();
       g.lineWidth = 2.2; [[-14, 9], [-25, 7]].forEach(([y, l]) => { g.beginPath(); g.moveTo(0, y); g.lineTo(-l, y - l); g.moveTo(0, y); g.lineTo(l, y - l); g.stroke(); }); g.restore(); }
     g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 4, 0, 6.283); g.fill(); return this._cr = c; },
-  surface(m, x, t, H) { const T = t - m.at, h = 170 * this.SC * this.e(T / this.PILE), d = Math.abs(x - m.x) / (160 * this.SC); return H - 6 - (d < 1 ? h * Math.cos(d * Math.PI / 2) : 0); },
+  surface(m, x, t, H) { const T = this.T(m, t), h = 170 * this.SC * this.e(T / this.PILE), d = Math.abs(x - m.x) / (160 * this.SC); return H - 6 - (d < 1 ? h * Math.cos(d * Math.PI / 2) : 0); },
   pop(A, at) { const k = (A - at) / 350; return k <= 0 ? 0 : k >= 1 ? 1 : this.back(k); },
   // a picture centred on the current origin
   pic(g, sp, w, flip) { const h = w * sp.h / sp.w; g.save(); if (flip) g.scale(-1, 1); g.drawImage(sp.img, 0, 0, sp.w, sp.h, -w / 2, -h / 2, w, h); g.restore(); return h; },
@@ -6017,7 +6037,7 @@ const Snowman = {
   /* a part falling from (x0, y0) to (x1, y1) over k (0..1): a small hop, then gravity */
   fall(k, x0, y0, x1, y1) { k = this.cl(k); return [x0 + (x1 - x0) * (1 - Math.pow(1 - k, 1.6)), y0 + (y1 - y0) * k * k - Math.sin(k * Math.PI) * 50]; },
   draw(g, m, t, S, H) {
-    const T = t - m.at, END = this.ACC + this.STAY; if (T > END + this.MELT) return false; if (T < 0) return true;
+    const T = this.T(m, t), END = this.ACC + this.STAY; if (T > END + this.MELT) return false; if (T < 0) return true;
     const X = m.x, G = H - 6, M = T > END ? T - END : -1;           // M: how far into melting (ms), -1 while it stands
     if (m.dir === undefined) { m.dir = Math.random() < .5 ? -1 : 1; m.hatDir = Math.random() < .5 ? -1 : 1; }
     const dh = m.dir, all = M < 0 ? 1 : 1 - this.cl((M - this.MELT + 3500) / 3500);   // everything fades at the very end
@@ -11585,7 +11605,7 @@ Mirror.ON = {
   "Gifts.gift": (...a) => Gifts.gift(...a), "Gifts.recipient": n => Gifts.recipient(n),
   "Lurk.join": (...a) => Lurk.join(...a), "Lurk.leave": k => Lurk.leave(k, true), "balloon.bump": id => Balloons.bumpIn(id), "balloon.pop": id => Balloons.popIn(id), "Wanted.set": n => Wanted.set(n),
   "Face.fire": () => Face.fire(), "Face.bark": () => Face.bark(), "Face.doAction": () => Face.doAction(),
-  snow: (x, name, color) => { Face.snowIn = [x, name, color]; }, "snow.at": (x, name) => { Face.snowAt = [x, name]; },
+  snow: (x, name, color, q, fv) => { Face.snowIn = [x, name, color, q, fv]; }, "snow.at": (x, name) => { Face.snowAt = [x, name]; },
   "Scrap.spawn": (x, i) => { const a = []; a[+i || 0] = [1, x]; Scrap.sync(a); },
   "Scrap.run": (i, x, job) => { Scrap.build(); const p = Scrap.piles[i]; if (!p) return; if (p.state === "none") Scrap.spawn(x, i); if (p.state !== "up") return; p.state = "claimed"; Scrap.run(p, job); },
   "Scrap.board": html => Scrap.showBoard(html),
@@ -11780,7 +11800,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "02b1ea9", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e6e7b68", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
