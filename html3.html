@@ -2771,6 +2771,7 @@ const Scrap = {
   },
   /* !scroopleaderboard: show the board for 10 seconds */
   // a leaderboard asked for in chat shows at most once a minute (each board on its own)
+  boardLeft(name) { return Math.max(0, 60000 - (Date.now() - ((this.boardAts || {})[name] || 0))); },          // (how long, in ms, until it can be asked for again)
   boardOk(name) { const now = Date.now(), at = (this.boardAts || (this.boardAts = {}))[name] || 0; if (now - at < 60000) return false; this.boardAts[name] = now; return true; },
   showBoard(html) { this.build(); const b = $("#scrapboard"); if (html != null) b.innerHTML = html; else this.board(); b.classList.add("on");   // (the touchpad copy shows OBS's board)
     Mirror.began2("Scrap.board", [b.innerHTML], (e, now) => now - e.at < 10000);
@@ -3117,6 +3118,15 @@ const Store = {
     u.pts -= it.cost; const d = Scrap.data && Scrap.data.users[k]; if (d) d.pts = Math.max(0, (d.pts || 0) - it.cost); Scrap.save();
     me.own.push(it.id); me[it.kind] = it.id; if (it.kind === "kill") me.rk = false; else if (it.kind === "scroop") me.rs = false; this.save(D);          // (bought: switched on straight away)
     Scrap.note(name, color, "🛒 bought " + it.emo + " " + it.name + "! −" + fmt(it.cost) + " salvage"); if (it.kind === "skin") this.reskin(k); },
+  // !store asked for again inside its minute: a bubble along the top (like !salvage's, with their name) says how many
+  // seconds until the store can open, counting down for 5 seconds, and then goes away. One at a time: more asks while
+  // it's showing don't add more bubbles.
+  wait(name, color, left) { if (this.waitEl && this.waitEl.isConnected) return; color = color || TWITCH_DEFAULTS[(name || "").length % TWITCH_DEFAULTS.length]; if (!MIRROR) Mirror.fwd("store.wait", [name, color, left]);
+    const box = $("#salvbar"); if (!box) return; const b = this.waitEl = el("div", "sb"), tx = el("span"), end = Date.now() + (+left || 0); b.style.setProperty("--uc", css(bright(color)));
+    const say = () => { const s = Math.ceil((end - Date.now()) / 1000); tx.textContent = s > 0 ? "🛒 the store can open again in " + s + (s === 1 ? " second" : " seconds") : "🛒 the store can open again now: !store"; };
+    say(); b.append(el("b", null, name), tx); box.append(b); const iv = setInterval(say, 250);
+    b.animate([{ transform: "translateY(-40px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1, offset: .06 }, { transform: "none", opacity: 1, offset: .92 }, { transform: "translateY(-20px)", opacity: 0 }], { duration: 5000, easing: "ease-out", fill: "forwards" });
+    setTimeout(() => { clearInterval(iv); b.remove(); }, 5050); },
   // !store: a still banner drops in along the very top: row 1 the tank kill effects, row 2 the scroop effects (numbered,
   // icon, price), with how to buy / use at the end of each row; after 10 seconds it turns to sand and falls away
   show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []);
@@ -11024,7 +11034,7 @@ const Chat = {
       else if (/^!repair\b/i.test(msg) || msg.includes("kruuuuWrench1")) Tanks.repairCmd(login);          // (the wrench emote counts as !repair)
       else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
       else if (/^!fla(c)?kleaderboard\b/i.test(msg)) { if (Scrap.boardOk("flak")) Flak.board(); }
-      else if (/^!store\b/i.test(msg)) { if (Scrap.boardOk("store")) Store.show(); }                                   // 🛒 the store (once a minute at most)
+      else if (/^!store\b/i.test(msg)) { if (Scrap.boardOk("store")) Store.show(); else Store.wait(tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], Scrap.boardLeft("store")); }          // 🛒 the store (once a minute at most; asked for sooner: a bubble says how long till it can open)
       else if (/^!use\s+#?\d+/i.test(msg)) Store.use(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!use\s+#?(\d+)/i)[1]);
       else if (/^!off\b/i.test(msg)) Store.off(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!off\s+(\S+)/i) || [])[1]);
       else if (/^!random\b/i.test(msg)) Store.random(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!random\s+(\S+)/i) || [])[1]);
@@ -11492,7 +11502,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -11676,7 +11686,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "751c014", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b0f7b5a", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
