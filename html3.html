@@ -11543,7 +11543,14 @@ const ChatBox = {
   connect() { const c = this.get(); ChatFeed.start({ twitch: c.twitch || (Live && Live.login) || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }, m => this.add(m)); },
   // names the app's Chat settings says to keep off the floating chat (their emotes don't float up either)
   hidden(m) { const h = this.get().hide || []; return h.length > 0 && [m.login, m.name].some(x => x && h.includes(String(x).trim().toLowerCase())); },
-  add(m) { if (!m || this.hidden(m)) return; try { Emotes.chat(m); } catch (e) {}                                 // (its emotes also float up onto the stream)
+  // the streamer's own messages that are kept off the floating chat: any that contain "has won" (the winner lines their
+  // account posts), or any word or phrase from the app's Chat settings list (case doesn't matter). Other people's
+  // messages are never held to this.
+  MUTE: ["has won"],
+  muted(m) { const own = String(this.get().twitch || (typeof Live !== "undefined" && Live && Live.login) || "kruuuuze").trim().toLowerCase(), who = [m.login, m.name].map(x => String(x || "").trim().toLowerCase());
+    if (!who.includes(own) && !who.includes("kruuuuze")) return false; const text = (m.parts || []).map(p => p.text || p.alt || "").join("").toLowerCase(); if (!text) return false;
+    return this.MUTE.concat(this.get().mute || []).some(w => w && text.includes(w)); },
+  add(m) { if (!m || this.hidden(m) || this.muted(m)) return; try { Emotes.chat(m); } catch (e) {}                                 // (its emotes also float up onto the stream)
     const d = document.createElement("div"); d.className = "ln"; ChatFeed.render(m, d); this.lines.append(d); while (this.lines.children.length > 12) this.lines.firstChild.remove();
     this.el.classList.remove("idle"); this.live = (this.live || 0) + 1;
     setTimeout(() => { d.classList.add("gone"); setTimeout(() => { d.remove(); if (--this.live <= 0) { this.live = 0; this.el.classList.add("idle"); } }, 1000); }, 10000); },
@@ -11555,6 +11562,7 @@ const ChatBox = {
   hideSet(names, on) { names = (Array.isArray(names) ? names : [names]).map(x => String(x || "").trim().replace(/^@/, "").toLowerCase()).filter(Boolean); if (!names.length) return;
     let list = (this.get().hide || []).filter(x => !names.includes(x)); if (on) list.push(names[0]); this.put({ hide: list, hideAt: Date.now() }); this.tellHide(); },
   cfg(c) { this.put({ twitch: c.twitch || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" });
+    if (Array.isArray(c.mute)) this.put({ mute: c.mute.map(x => String(x).trim().toLowerCase()).filter(Boolean) });          // (words that keep the streamer's own messages off the floating chat)
     if (Array.isArray(c.hide)) { const mine = +this.get().hideAt || 0, theirs = +c.hideAt || 0;
       if (theirs >= mine) this.put({ hide: c.hide.map(x => String(x).trim().replace(/^@/, "").toLowerCase()).filter(Boolean), hideAt: theirs }); else this.tellHide(); } if (c.bg != null) this.bg(c.bg); if (c.show != null && this.get().show == null) this.show(c.show); this.connect(); }
 };
@@ -11770,7 +11778,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "10958fa", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e532794", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
