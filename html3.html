@@ -9038,7 +9038,7 @@ const Tanks = {
   recolor(k, team, now2) { const t = this.slots.find(x => x && x.k === k && !x.dead); if (!t) return; if (t.team === team) { t.wantTeam = null; return; }
     const e = this.slots[1 - t.s]; if (!MIRROR && !now2 && e && !e.dead && !e.leaving) { t.wantTeam = team; this.say(t, "switching to " + team + " after this battle"); Mirror.fwd("tank.say", [t.s, "switching to " + team + " after this battle"]); return; }
     t.team = team; t.wantTeam = null; t.play = null;
-    for (let i = 0; i < 14; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-100, 100), y: this.GY - rand(20, this.H), vx: rand(-150, 150), vy: rand(-300, -60), at: performance.now(), life: rand(400, 800), c: team === "blue" ? "#60a5fa" : "#4ade80" });
+    for (let i = 0; i < 14; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-100, 100), y: this.sideY(t) + this.GY - rand(20, this.H), vx: rand(-150, 150), vy: rand(-300, -60), at: performance.now(), life: rand(400, 800), c: team === "blue" ? "#60a5fa" : "#4ade80" });
     if (!MIRROR) Mirror.fwd("tank.team", [k, team]); },
   // ---- what happens (in OBS and the copy alike)
   add(s, k, name, color, team, streak, bunny) { this.prep(team); const now = performance.now(), o = this.slots[1 - s]; if (o) { o.rep = this.REPAIRS; o.bonus = false; o.park = false; o.parkAt = 0; o.intro = now + 5000; o.nextShot = Math.max(o.nextShot, now + 5200); }           // (a parked winner drives back in to fight)
@@ -9050,7 +9050,7 @@ const Tanks = {
     { const b = this.barrel, t = this.slots[s]; if (b && !b.boomAt && b.shot < 0 && (!o || o.dead) && !this.crusher && (s ? b.x > 1280 : b.x < 1280)) t.crushB = true; }       // (alone: it drives all the way out, then backs up to wait)
     this.saveOut(); this.start(); },
   fix(s, rep) { const t = this.slots[s]; if (!t || t.dead) return; if (rep != null) t.rep = +rep; t.hp = 1; t.tracks = t.turret = true; t.tgone = false; t.parts = []; t.play = null; t.last = performance.now(); this.say(t, "🔧 repaired! −" + fmt(this.COST) + " salvage");
-    for (let i = 0; i < 18; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-120, 120), y: this.GY - rand(40, 220), vx: rand(-200, 200), vy: rand(-320, -60), at: performance.now(), life: rand(500, 900), c: "#a3e635" }); },
+    for (let i = 0; i < 18; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-120, 120), y: this.sideY(t) + this.GY - rand(40, 220), vx: rand(-200, 200), vy: rand(-320, -60), at: performance.now(), life: rand(500, 900), c: "#a3e635" }); },
   // wins, kept for the !tankleaderboard (All Time)
   wins: (() => { try { return JSON.parse(localStorage.getItem("tankWins")) || {}; } catch (e) { return {}; } })(),
   win(t) { const u = this.wins[t.k] || (this.wins[t.k] = { name: t.name, color: t.color, w: 0 }); u.name = t.name; u.color = t.color; u.w++;
@@ -9117,7 +9117,7 @@ const Tanks = {
       if (this.sp(this.pf(t) + "_" + own)) { t.play = { n: own, at: now }; return; } if (this.loopOf(t)) { t.jolt = now; return; } }
     if ((t.bunny || (t.tracks && t.turret)) && this.sp(this.pf(t) + "_" + n)) t.play = { n, at: now }; },       // (made from the whole tank: not once it's broken)
   pop(t, text, color, now) { const n = now - (t.popAt || 0) < 700 ? (t.popN || 0) + 1 : 0; t.popAt = now; t.popN = n;           // (two at once: the second above the first)
-    this.fx.push({ k: "label", x: this.cx(t), y: this.GY - this.H - 175 - n * 56, text, color, at: now, life: 1600, big: /CRIT|BOUNCE/.test(text) }); },
+    this.fx.push({ k: "label", x: this.cx(t), y: this.sideY(t) + this.GY - this.H - 175 - n * 56, text, color, at: now, life: 1600, big: /CRIT|BOUNCE/.test(text) }); },
   say(t, text) { if (!t) return; t.say = text; t.sayAt = performance.now(); },
   // how likely its shot is to hit: best at full health, lower as it's worn, lower with no tracks, far lower with no turret
   aim(t) { return .85 * (.45 + .55 * t.hp) * (t.tracks ? 1 : .7) * (t.turret ? 1 : .7); },          // (tracked, or turret on fire: each takes 30% off its chance to hit)
@@ -9172,7 +9172,7 @@ const Tanks = {
       // the winner's loot, as for !flak: over the winning tank. And their salvage counts up under their win streak (once
       // they're back to 100% and waiting, their win streak showing)
       if (w && !w.dead) this.tankLoot(w, 1, 1900); }
-    if (t.bunny) { if (t.kfx) this.kfxStart(t, now); else for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-50, 50), y: this.GY - this.H * .4, vx: rand(-40, 40), vy: rand(-70, -20), r: rand(30, 50), at: now, life: rand(600, 900) }); this.say(t, t.skin === "snowman" ? "💧 melted" : t.skin === "santa" ? "💤 nap time" : t.skin === "tree" ? "🔥 burnt out" : t.skin === "bananaf" ? "🍌 squished" : t.skin === "mangof" ? "🥭 splattered" : "😵 knocked out"); }          // (🐰 a soft poof, not an explosion)
+    if (t.bunny) { if (t.kfx) this.kfxStart(t, now); else for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-50, 50), y: this.sideY(t) + this.GY - this.H * .4, vx: rand(-40, 40), vy: rand(-70, -20), r: rand(30, 50), at: now, life: rand(600, 900) }); this.say(t, t.skin === "snowman" ? "💧 melted" : t.skin === "santa" ? "💤 nap time" : t.skin === "tree" ? "🔥 burnt out" : t.skin === "bananaf" ? "🍌 squished" : t.skin === "mangof" ? "🥭 splattered" : "😵 knocked out"); }          // (🐰 a soft poof, not an explosion)
     else { if (t.turret) { t.turret = false; this.part(t, "turret", now); } if (t.kfx) this.kfxStart(t, now); else this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed"); }
     if (!MIRROR) setTimeout(() => Scrap.fromTank(t.s), 1200);                     // its scrap pile, on its side (as the blast clears)
     const D = t.kfa ? this.sp(this.pf(t) + "_" + t.kfa) : t.obl && this.sp(this.pf(t) + (t.bunny ? "_defeat" : "_destroyed")); setTimeout(() => { if (this.slots[t.s] === t) { this.slots[t.s] = null; this.saveOut(); } }, Math.max(4500, D ? (D.frames || 1) * (D.ms || 90) + 2500 : 0)); },
@@ -9460,7 +9460,7 @@ const Tanks = {
      (clinging to the edge, sliding down), tree_cat_spin (chasing its tail); all facing right, flipped as needed. What
      isn't made falls back on what is (the run for the walk, and so on), and with none made, the drawn cat. It ends
      early (the cat fades out) if the tree is destroyed or leaves. */
-  catHome(t) { return [Math.max(40, Math.min(2520, this.cx(t))), this.GY - this.H * this.bun(t) * .5]; },
+  catHome(t) { return [Math.max(40, Math.min(2520, this.cx(t))), this.GY - this.H * this.bun(t) * .5 + this.sideY(t)]; },
   catLeap(c, x1, y1, to, now, wait) { const d = Math.hypot(x1 - c.x, y1 - c.y); c.st = "leap"; c.L = { x0: c.x, y0: c.y, x1, y1, to, t0: now + (wait || 0), dur: Math.max(300, Math.min(900, d / 1.5)), d }; },
   catOut(t, now) { if (t.cat) return; const h = this.catHome(t), dir = t.s ? -1 : 1, c = t.cat = { at: now, until: now + rand(10000, 20000), last: now, x: h[0], y: h[1], f: dir, st: "leap", L: null, next: 0, odo: 0, did: "", mark: null };
     this.catLeap(c, Math.max(150, Math.min(2410, h[0] + dir * rand(260, 420))), this.GY, "ground", now, 280); },
@@ -9531,7 +9531,7 @@ const Tanks = {
     g.fillStyle = "#1c1917"; for (const dx of [.55, 1]) { g.beginPath(); g.ellipse(x + r * dx, y - r * .6, r * .09, r * .15, 0, 0, 6.283); g.fill(); }                                                // eyes
     g.strokeStyle = o; g.lineWidth = r * .36; g.beginPath(); g.moveTo(x + r * .7, y + r * .3); g.lineTo(x + r * (1.7 + sw * .25), y + r * (.05 - Math.abs(sw) * .5)); g.stroke();                       // a paw, batting
     g.restore(); },
-  treeHead(t, now, w, H) { if (Math.random() < .5) this.fx.push({ k: "spark", x: this.cx(t) + rand(-w * .4, w * .4), y: this.GY - H * rand(.25, .85), vx: rand(-30, 30), vy: rand(-20, 60), at: now, life: rand(500, 900), c: Math.random() < .5 ? "#15803d" : "#4d7c0f" }); },          // (its needles dropping off)
+  treeHead(t, now, w, H) { if (Math.random() < .5) this.fx.push({ k: "spark", x: this.cx(t) + rand(-w * .4, w * .4), y: this.sideY(t) + this.GY - H * rand(.25, .85), vx: rand(-30, 30), vy: rand(-20, 60), at: now, life: rand(500, 900), c: Math.random() < .5 ? "#15803d" : "#4d7c0f" }); },          // (its needles dropping off)
   /* 🎅 Santa's idle (standby only). In order: "out" he walks forward a couple of steps (his strolling loop, one cycle);
      "up" he takes his sack off his shoulder and lifts it over his head (idle_up, played once); "swing" he whirls it
      round above his head (idle, a perfect loop, played a few times); "down" he puts it back (idle_up backwards); "back"
@@ -9645,7 +9645,7 @@ const Tanks = {
     // (🎄 throwing with no throw animation made: a quick little shake as the ornament pops off)
     const tk = tree && !t.dead && t.recoil ? (now - t.recoil) / 380 : 9, tsh = tk >= 0 && tk < 1 ? Math.sin(tk * Math.PI * 6) * 6 * (1 - tk) : 0;
     const ib = snow && t.idleB && !t.dead && now - t.idleB < 1000 ? (now - t.idleB) / 1000 : -1, iy = ib < 0 ? 0 : -Math.abs(Math.sin(ib * Math.PI * 2)) * H * .05 * (1 - ib * .4), isq = ib < 0 ? 1 : 1 + (Math.abs(Math.sin(ib * Math.PI * 2)) < .3 ? -.03 : .015);
-    if (tree && t.dead && now - t.dead < 2200 && Math.random() < .9) this.fx.push({ k: "flame", x: this.cx(t) + rand(-w * .3, w * .3), y: this.GY - H * rand(.1, .8), vx: rand(-20, 20), vy: rand(-220, -90), r: rand(16, 34), at: now, life: rand(350, 650) });          // (🎄 no burning-up animation made: it goes up in flames and fades)
+    if (tree && t.dead && now - t.dead < 2200 && Math.random() < .9) this.fx.push({ k: "flame", x: this.cx(t) + rand(-w * .3, w * .3), y: this.sideY(t) + this.GY - H * rand(.1, .8), vx: rand(-20, 20), vy: rand(-220, -90), r: rand(16, 34), at: now, life: rand(350, 650) });          // (🎄 no burning-up animation made: it goes up in flames and fades)
     // (🍌 🥭 throwing with no throw animation made: the banana rocks forward and back on its bottom tip; the mango
     // squeezes in thin and puffs back out)
     const fk = (ban || mgo) && !t.dead && t.recoil ? (now - t.recoil) / 520 : 9, fo = fk >= 0 && fk < 1 ? Math.sin(fk * Math.PI * 3) * (1 - fk) : 0, rock = ban ? fo * .34 : 0, puff = mgo ? 1 - fo * .2 : 1;
@@ -9709,8 +9709,8 @@ const Tanks = {
     g.restore(); },
   headDrawn(g, t, now, w, H, snow, santa) { if (t.skin === "tree") return this.treeHead(t, now, w, H); if (t.skin === "bananaf" || t.skin === "mangof") return this.fruitHead(g, t, now, w, H);
     if (santa) { [[.02, .5, .2], [.2, .42, 1.1], [.74, .62, -.3], [.94, .46, .5], [1.1, .38, -.6]].forEach(([x, sc, r], i) => this.coalDrawn(g, w * x, this.GY - 60 * sc * .42, r, sc));       // his sack is full of coal: lumps of it on the ground round him, a little coal dust drifting off
-      if (Math.random() < .12) this.fx.push({ k: "smoke", x: this.cx(t) - (t.s ? -1 : 1) * w * .3, y: this.GY - H * .6, vx: rand(-20, 20), vy: rand(-50, -20), r: rand(10, 18), at: now, life: rand(500, 800) }); return; }
-    if (snow) { if (Math.random() < .8) this.fx.push({ k: "flame", x: this.cx(t) + rand(-w * .1, w * .1), y: this.GY - H * .97, vx: rand(-12, 12), vy: rand(-150, -80), r: rand(12, 22), at: now, life: rand(300, 550) }); return; }       // its hat burning
+      if (Math.random() < .12) this.fx.push({ k: "smoke", x: this.cx(t) - (t.s ? -1 : 1) * w * .3, y: this.sideY(t) + this.GY - H * .6, vx: rand(-20, 20), vy: rand(-50, -20), r: rand(10, 18), at: now, life: rand(500, 800) }); return; }
+    if (snow) { if (Math.random() < .8) this.fx.push({ k: "flame", x: this.cx(t) + rand(-w * .1, w * .1), y: this.sideY(t) + this.GY - H * .97, vx: rand(-12, 12), vy: rand(-150, -80), r: rand(12, 22), at: now, life: rand(300, 550) }); return; }       // its hat burning
     for (let i = 0; i < 3; i++) { const ang = now / 260 + i * 2.09, x = w * .6 + Math.cos(ang) * w * .3, y = this.GY - H * .82 + Math.sin(ang) * H * .06;                                                                        // stars circling its head
       g.save(); g.globalAlpha *= .6 + .4 * Math.sin(ang); g.font = "30px 'Segoe UI Emoji','Apple Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("⭐", x, y); g.restore(); } },
   // 😴 knocked out: little z's float up from its head one after another, drifting, swaying, growing and fading (a loop)
@@ -9776,7 +9776,7 @@ const Tanks = {
     else { const pk = Math.max(0, Math.sin(now / 130)) * (Math.sin(now / 900) > -.3 ? 1 : 0), bx = w * .56, by = GY - H * .95, r = H * .07;
       g.fillStyle = "#7c2d12"; [[.66, .84], [.72, .78], [.62, .78]].forEach(([x, y]) => { g.beginPath(); g.ellipse(w * x, GY - H * y, 4, 5, 0, 0, 6.283); g.fill(); });          // the holes it has pecked
       this.birdDrawn(g, bx, by, r, pk, null);
-      if (pk > .9 && Math.random() < .3) this.fx.push({ k: "spark", x: this.cx(t) + (t.s ? -1 : 1) * w * .18, y: GY - H * .82, vx: rand(-120, 120), vy: rand(-220, -60), at: now, life: rand(250, 450), c: "#fbbf24" }); }
+      if (pk > .9 && Math.random() < .3) this.fx.push({ k: "spark", x: this.cx(t) + (t.s ? -1 : 1) * w * .18, y: this.sideY(t) + GY - H * .82, vx: rand(-120, 120), vy: rand(-220, -60), at: now, life: rand(250, 450), c: "#fbbf24" }); }
     g.restore(); },
   // the little yellow bird, drawn (until its art is made): at bx, by (its body's middle), r its body's half-height,
   // facing right. pk: 0 … 1 its head dipping to peck. flap: null = standing (legs down, wing folded), else its wingbeat's phase
@@ -10018,8 +10018,10 @@ const Tanks = {
   // (which moves the name up) and, 🎅, for his name lifting clear of his sack in his idle
   nameTop(t) { const top = this.GY - this.H * (t.bunny ? this.bun(t) : 1) + this.sideY(t);
     return top - 70 - (t.bunny ? this.H * .3 - (t.skin !== "snowman" ? 50 : 0) : 0) - (t.skin === "santa" ? this.H * this.bun(t) * .42 : t.skin === "bunny" ? this.H * this.bun(t) * .55 : 0) - 36 - 22; },
-  SIDE_DY: 10,
-  sideY(t) { return t && this.slots[1] === t ? this.SIDE_DY : 0; },
+  // (how far off the ground line each side's fighter stands: the right-hand one 10 px lower, the left-hand one 25 px
+  // higher. Everything of theirs goes with them: their name, troubles, throws, where shots land on them, their effects.)
+  SIDE_DY: 10, SIDE_UP: 25,
+  sideY(t) { return !t ? 0 : this.slots[1] === t ? this.SIDE_DY : this.slots[0] === t ? -this.SIDE_UP : 0; },
   drawTank(g, t, now) { const dy = this.sideY(t); if (!dy) return this.drawTank1(g, t, now); g.save(); g.translate(0, dy); try { this.drawTank1(g, t, now); } finally { g.restore(); } },
   drawTank1(g, t, now) { if (t.dead && t.kfx) { const K = this.kfxLook(t, now); if (K.hide) return; g.save(); g.globalAlpha *= K.a != null ? K.a : 1;
       if (K.sy && K.sy !== 1) { g.translate(0, this.GY); g.scale(1, K.sy); g.translate(0, -this.GY); } t._kf = K.filter || "none"; try { this.drawTank0(g, t, now); } finally { t._kf = null; g.restore(); } return; }
@@ -12035,7 +12037,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "499bfbb", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "c26a1d9", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
