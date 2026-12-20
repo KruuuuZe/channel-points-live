@@ -2899,9 +2899,12 @@ const Scrap = {
     let p = this.piles.filter(x => x.state === "up" && onSide(x)).sort((a, b) => a.at - b.at)[0];    // the pile that's been waiting longest
     if (!p && test) { p = this.spawn(side === "left" ? Math.round(rand(25, 100)) : null); if (!p) return; setTimeout(() => this.dig(name, login, color, true, opts), 1100); return; }
     if (!p) return;                                   // no pile waiting (or they're all being scrooped): too late
-    p.state = "claimed";
-    if (Date.now() - (this.data.t || 0) > this.RESET) this.data = { t: Date.now(), users: {} };
     const k = (login || name).toLowerCase(), asked = Date.now();
+    // one pile at a time: while they're still scrooping a pile, they can't take another (it stays up for someone else, or
+    // for them once they've finished). The test bar's !scroop isn't held to this, so both sides can be tried at once.
+    if (!test && this.piles.some(x => x.state === "claimed" && x.by === k)) return;
+    p.state = "claimed"; p.by = k;
+    if (Date.now() - (this.data.t || 0) > this.RESET) this.data = { t: Date.now(), users: {} };
     // the name shows in the team color (Colonial green, BlueWarden blue); no team: their Twitch color
     const go = () => { const team = this.picked[k] || this.teams[k] || "";
       const job = { name, k, team, color: this.TEAMCOL[team] || color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length], twitch: color || TWITCH_DEFAULTS[k.length % TWITCH_DEFAULTS.length] };
@@ -3043,6 +3046,7 @@ const Scrap = {
     setTimeout(() => o.remove(), l.rare ? 4300 : 3100);
     if (l.gold) this.goldenFind(l, ox);
     else if (l.rare) fireworks(l.c, 5, 1800, M ? ox + 90 : ox - 700, M ? ox + 890 : ox + 100);
+    p.by = "";          // (they've finished this pile: they can take another)
     setTimeout(() => { p.state = "none"; this.next(); }, 3000);
   }
 };
@@ -11715,7 +11719,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "8dd1f68", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "6938925", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
