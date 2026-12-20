@@ -502,7 +502,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
 #salvbar .sb,#minebar .sb,.sbsh .sb{display:flex;align-items:center;gap:12px;padding:10px 22px;border-radius:999px;background:#0d0b17e6;border:3px solid var(--uc);box-shadow:0 0 18px var(--uc);font:900 30px/1 "Segoe UI",sans-serif;color:#f5f2ff;white-space:nowrap}
 #salvbar .sb b,#minebar .sb b,.sbsh .sb b{color:var(--uc);text-shadow:0 0 10px var(--uc)} #salvbar .sb svg{width:40px;height:40px} #salvbar .sb small,#minebar .sb small,.sbsh .sb small{font-size:22px;color:#cfc59a;font-weight:800}
 /* !mine: the same bubbles stacked down the left side, one for each item owned (.hd: the small one on top with their name); .sbsh: a bubble breaking into pieces */
-#minebar{position:absolute;left:30px;top:150px;transition:top .4s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:365px}
+#minebar{position:absolute;left:30px;top:175px;transition:top .4s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:390px}
 #minebar .sb .ic,.sbsh .sb .ic{font-size:34px;line-height:1;display:flex;align-items:center} #minebar .sb .ic img,.sbsh .sb .ic img{height:42px;width:auto;display:block}
 #minebar .sb.hd,.sbsh .sb.hd{font-size:24px;padding:7px 18px} .sbsh{position:absolute;pointer-events:none;z-index:11}
 #flakloot{position:absolute;inset:0;pointer-events:none;z-index:10} #flakloot .loot .who{margin-right:6px}
@@ -11754,7 +11754,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a0433a1", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2f52860", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
