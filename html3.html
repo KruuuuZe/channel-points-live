@@ -502,7 +502,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
 #salvbar .sb,#minebar .sb,.sbsh .sb{display:flex;align-items:center;gap:12px;padding:10px 22px;border-radius:999px;background:#0d0b17e6;border:3px solid var(--uc);box-shadow:0 0 18px var(--uc);font:900 30px/1 "Segoe UI",sans-serif;color:#f5f2ff;white-space:nowrap}
 #salvbar .sb b,#minebar .sb b,.sbsh .sb b{color:var(--uc);text-shadow:0 0 10px var(--uc)} #salvbar .sb svg{width:40px;height:40px} #salvbar .sb small,#minebar .sb small,.sbsh .sb small{font-size:22px;color:#cfc59a;font-weight:800}
 /* !mine: the same bubbles stacked down the left side, one for each item owned (.hd: the small one on top with their name); .sbsh: a bubble breaking into pieces */
-#minebar{position:absolute;left:30px;top:175px;transition:top .4s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:390px}
+#minebar{position:absolute;left:30px;top:175px;transform-origin:0 0;transition:top .4s,transform .3s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:390px}
 #minebar .sb .ic,.sbsh .sb .ic{font-size:34px;line-height:1;display:flex;align-items:center} #minebar .sb .ic img,.sbsh .sb .ic img{height:42px;width:auto;display:block}
 #minebar .sb.hd,.sbsh .sb.hd{font-size:24px;padding:7px 18px} .sbsh{position:absolute;pointer-events:none;z-index:11}
 #flakloot{position:absolute;inset:0;pointer-events:none;z-index:10} #flakloot .loot .who{margin-right:6px}
@@ -3132,15 +3132,22 @@ const Store = {
       pages[pi].forEach(it => { const b = el("div", "sb"); b.style.setProperty("--uc", uc); const ic = el("span", "ic"), a = ok(it.icon); if (a) { const im = new Image(); im.src = a.img.src; ic.append(im); } else ic.textContent = it.emo;
         b.append(el("b", null, it.no + "."), ic, el("span", null, it.name)); if (it.tag) b.append(el("small", null, it.tag)); box.append(b); });
       [...box.children].forEach((b, i) => b.animate([{ transform: "translateX(-120px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, delay: i * 45, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "both" }));
-      pi++; this.mineT = setTimeout(() => { const t = this.sbBreak(box); this.mineT = setTimeout(page, t); }, 5000); };
+      this.mineFit(box, true); clearInterval(this.mineIv); this.mineIv = setInterval(() => this.mineFit(box), 250);
+      pi++; this.mineT = setTimeout(() => { clearInterval(this.mineIv); const t = this.sbBreak(box); this.mineT = setTimeout(page, t); }, 5000); };
     page(); },
+  // the stack is sized to stay clear of the name over the fighter on the left side of the screen: if it would reach down
+  // to that name, the whole stack is drawn smaller (from its top left corner) so its lowest bubble ends above it. Checked
+  // again a few times a second while it shows (a fighter arriving or changing, the store banner pushing the stack down).
+  mineFit(box, now) { const h = box.offsetHeight; if (!h) return; let lim = 1420; try { const t = Tanks.slots[0]; if (t && !t.dead) lim = Math.min(lim, Tanks.nameTop(t) - 16); } catch (e) {}
+    const k = Math.max(.45, Math.min(1, (lim - box.offsetTop) / h)); if (box._k === k) return; box._k = k; box.style.transition = now ? "none" : ""; box.style.transform = k < 1 ? "scale(" + k.toFixed(3) + ")" : ""; },
   // the bubbles in a box break apart like the countdown timer: each becomes glass-like pieces (copies of the bubble, each
   // cut to its own shard's shape) that drop away, the top bubble first. Returns how long it takes (ms).
   sbBreak(box) { const R = (a, b) => a + Math.random() * (b - a), host = box.parentNode, kids = [...box.children]; let last = 0;
-    kids.forEach((b, bi) => { const W = b.offsetWidth, H = b.offsetHeight, X = box.offsetLeft + b.offsetLeft, Y = box.offsetTop + b.offsetTop; if (!W || !H) return;
+    const K = box._k || 1;          // (the stack may be drawn smaller, to stay clear of a fighter's name: its pieces are too)
+    kids.forEach((b, bi) => { const W = b.offsetWidth, H = b.offsetHeight, X = box.offsetLeft + b.offsetLeft * K, Y = box.offsetTop + b.offsetTop * K; if (!W || !H) return;
       const C = Math.max(3, Math.round(W / 85)), cw = W / C, G = [[], []]; for (let c = 0; c <= C; c++) { const nx = c > 0 && c < C ? R(-.3, .3) * cw : 0; G[0][c] = [c * cw + nx, 0]; G[1][c] = [c * cw + (c > 0 && c < C ? R(-.3, .3) * cw : 0), H]; }
       const polys = []; for (let c = 0; c < C; c++) { const p = G[0][c], q = G[0][c + 1], d = G[1][c + 1], e = G[1][c]; if (Math.random() < .5) polys.push([p, q, d], [p, d, e]); else polys.push([p, q, e], [q, d, e]); }
-      const wrap = el("div", "sbsh"); wrap.style.cssText = "left:" + X + "px;top:" + Y + "px;width:" + W + "px;height:" + H + "px"; host.append(wrap); const fall = 1440 - Y + 80;
+      const wrap = el("div", "sbsh"); wrap.style.cssText = "left:" + X + "px;top:" + Y + "px;width:" + W + "px;height:" + H + "px;transform-origin:0 0;transform:scale(" + K + ")"; host.append(wrap); const fall = (1440 - Y + 80) / K;
       polys.forEach(poly => { const cx = poly.reduce((t, v) => t + v[0], 0) / 3, cy = poly.reduce((t, v) => t + v[1], 0) / 3, d = b.cloneNode(true); d.getAnimations && d.getAnimations().forEach(a => a.cancel());
         d.style.cssText += ";position:absolute;left:0;top:0;margin:0;width:" + W + "px;height:" + H + "px;box-sizing:border-box;clip-path:polygon(" + poly.map(v => v[0].toFixed(1) + "px " + v[1].toFixed(1) + "px").join(",") + ");transform-origin:" + cx.toFixed(1) + "px " + cy.toFixed(1) + "px";
         wrap.append(d); const delay = bi * 55 + (W - cx) * .5 + R(0, 120), dx = R(-70, 70), rot = R(-80, 80), dur = R(1000, 1400); last = Math.max(last, delay + dur);
@@ -9746,6 +9753,10 @@ const Tanks = {
     return { a: 1 }; },
   // (the fighter on the RIGHT side of the screen stands 10 px lower than the one on the left: everything drawn for it
   // (itself, its name, health and counts) is moved down by that, and so are where its shots start and where shots at it land)
+  // the highest the top of its name can get (for things that mustn't cover it): with room for its salvage count line
+  // (which moves the name up) and, 🎅, for his name lifting clear of his sack in his idle
+  nameTop(t) { const top = this.GY - this.H * (t.bunny ? this.bun(t) : 1) + this.sideY(t);
+    return top - 70 - (t.bunny ? this.H * .3 - (t.skin !== "snowman" ? 50 : 0) : 0) - (t.skin === "santa" ? this.H * this.bun(t) * .42 : 0) - 36 - 22; },
   SIDE_DY: 10,
   sideY(t) { return t && this.slots[1] === t ? this.SIDE_DY : 0; },
   drawTank(g, t, now) { const dy = this.sideY(t); if (!dy) return this.drawTank1(g, t, now); g.save(); g.translate(0, dy); try { this.drawTank1(g, t, now); } finally { g.restore(); } },
@@ -11754,7 +11765,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2f52860", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "d0a200c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
