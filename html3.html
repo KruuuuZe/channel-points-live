@@ -8089,7 +8089,7 @@ window.onRemote = c => {
   else if (c.cmd === "effect" && c.name === "scrap") { if (c.shout != null) { try { localStorage.setItem("scrapShout", String(c.shout).trim()); } catch (e) {} } ScrapHaul.run(); }
   else if (c.cmd === "scrapShout") { try { localStorage.setItem("scrapShout", (c.text || "").trim()); } catch (e) {}
     if (window.remoteSend) window.remoteSend({ cmd: "scrapShoutOk", text: ScrapHaul.shout() }); }        // tell the app which word OBS will use
-  else if (c.cmd === "effect" && c.name === "sound3") { if (!MySounds.urls.sound3 && !(typeof BUNDLED_SOUNDS !== "undefined" && BUNDLED_SOUNDS.sound3)) MySounds.report("sound3", "no sound saved for it in OBS yet"); else { const cur = MySounds.playing.sound3; if (cur) { cur.pause(); cur.currentTime = 0; } const au = MySounds.play("sound3"); if (au) au.volume = .5; } }          // (50%: half volume)     // 🔊 Sound 3 button: plays the clip sent from YouTube Sounds for "Sound 3"
+  else if (c.cmd === "effect" && c.name === "sound3") { if (!MySounds.urls.sound3 && !(typeof BUNDLED_SOUNDS !== "undefined" && BUNDLED_SOUNDS.sound3)) MySounds.report("sound3", "no sound saved for it in OBS yet"); else { const cur = MySounds.playing.sound3; if (cur) { cur.pause(); cur.currentTime = 0; } const au = MySounds.play("sound3"); if (au) au.volume = .3; } }          // (30% volume)     // 🔊 Sound 3 button: plays the clip sent from YouTube Sounds for "Sound 3"
   else if (c.cmd === "effect" && c.name === "mango") Mango.run();
   else if (c.cmd === "effect" && c.name === "banana") Banana.run();
   else if (c.cmd === "effect" && c.name === "turkey") Turkey.run();
@@ -11676,7 +11676,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b8f88db", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "751c014", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
