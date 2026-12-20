@@ -9426,7 +9426,7 @@ const Tanks = {
       const L = this.trb(t).l, own = thr.indexOf("throw_") === 0 || (!t.dead && t.play && /^(hit|shellhit)_/.test(t.play.n)) || (tree && t.dead && !!t.dfn && t.dfn !== "defeat" && an === A(t.dfn));          // (a throw made for a trouble: placed like that trouble's loop; and so are the tree's burning-ups made for its troubles)
       // (🐰 ⛄ stuck to the ground: an animation made for that state keeps its peg / ice exactly where the stuck loop has it)
       const pin = own && !t.dead && t.play && t.play.n.indexOf("_" + L[0]) > 0 ? this.pinX(t, w, H) : null;
-      if (own) this.bunState(g, an, fi, w, H, a, santa, true, pin); else this.bunFrame(g, an, fi, w, H);
+      if (own) this.bunState(g, an, fi, w, H, a, santa || ban || mgo, true, pin); else this.bunFrame(g, an, fi, w, H);
       // (hit while in a trouble that has no art: the ordinary hit plays, and the drawn trouble stays on top of it)
       if (!t.dead && t.play && (t.play.n === "hit" || t.play.n === "shellhit") && !(t.tracks && t.turret)) { if (!t.tracks) this.legsDrawn(g, t, now, w, H, snow, santa); if (!t.turret) this.headDrawn(g, t, now, w, H, snow, santa); }
       if (!santa && thr) { if (!t.tracks && thr.indexOf("_" + L[0]) < 0) this.legsDrawn(g, t, now, w, H, snow); if (!t.turret && thr.indexOf("_" + L[1]) < 0) this.headDrawn(g, t, now, w, H, snow); }
@@ -9441,8 +9441,8 @@ const Tanks = {
       // tugged a little away from the peg and back (stretched from the peg's spot, squashed onto the ground), so the peg
       // itself doesn't move)
       const pin = legs ? this.pinX(t, w, H) : null, fi2 = Math.floor(now / (S.ms || 110)) % (S.frames || 1);
-      if (jx && pin != null) { const e = jx / 10 * .04; g.save(); g.translate(pin, this.GY); g.scale(1 + e, 1 - e * .6); g.translate(-pin, -this.GY); this.bunState(g, S, fi2, w, H, a, santa, false, pin); g.restore(); }
-      else { if (jx) { g.save(); g.translate(jx, 0); } this.bunState(g, S, fi2, w, H, a, santa, false, pin); if (jx) g.restore(); } }
+      if (jx && pin != null) { const e = jx / 10 * .04; g.save(); g.translate(pin, this.GY); g.scale(1 + e, 1 - e * .6); g.translate(-pin, -this.GY); this.bunState(g, S, fi2, w, H, a, santa || ban || mgo, false, pin); g.restore(); }
+      else { if (jx) { g.save(); g.translate(jx, 0); } this.bunState(g, S, fi2, w, H, a, santa || ban || mgo, false, pin); if (jx) g.restore(); } }
     else this.bunBody(g, t, now, a, w, H, snow);
     if (tr && !t.tracks && !legs) this.legsDrawn(g, t, now, w, H, snow, santa); if (tr && !t.turret && !hd) this.headDrawn(g, t, now, w, H, snow, santa);
     if (tree && t.dead && t.wasCat) this.catFlee(g, t, now, w, H); },
@@ -9778,29 +9778,43 @@ const Tanks = {
       this.birdDrawn(g, bx, by, r, pk, null);
       if (pk > .9 && Math.random() < .3) this.fx.push({ k: "spark", x: this.cx(t) + (t.s ? -1 : 1) * w * .18, y: GY - H * .82, vx: rand(-120, 120), vy: rand(-220, -60), at: now, life: rand(250, 450), c: "#fbbf24" }); }
     g.restore(); },
-  // the little sky-blue bird, drawn (until its art is made): at bx, by (its body's middle), r its body's half-height,
+  // the little yellow bird, drawn (until its art is made): at bx, by (its body's middle), r its body's half-height,
   // facing right. pk: 0 … 1 its head dipping to peck. flap: null = standing (legs down, wing folded), else its wingbeat's phase
   birdDrawn(g, bx, by, r, pk, flap) { g.save(); g.lineJoin = g.lineCap = "round";
     if (flap == null) { g.strokeStyle = "#92400e"; g.lineWidth = Math.max(2, r * .22); g.beginPath(); g.moveTo(bx - r * .3, by + r * .8); g.lineTo(bx - r * .3, by + r * 1.5); g.moveTo(bx + r * .3, by + r * .8); g.lineTo(bx + r * .3, by + r * 1.5); g.stroke(); }
-    g.fillStyle = "#38bdf8"; g.strokeStyle = "#075985"; g.lineWidth = Math.max(1.5, r * .15); g.beginPath(); g.ellipse(bx, by, r * 1.25, r, -.2, 0, 6.283); g.fill(); g.stroke();          // its body, tail, head and beak (head dipping as it pecks)
+    g.fillStyle = "#fde047"; g.strokeStyle = "#a16207"; g.lineWidth = Math.max(1.5, r * .15); g.beginPath(); g.ellipse(bx, by, r * 1.25, r, -.2, 0, 6.283); g.fill(); g.stroke();          // its body, tail, head and beak (head dipping as it pecks)
     g.beginPath(); g.moveTo(bx - r * 1.1, by - r * .2); g.lineTo(bx - r * 2.1, by - r * .7); g.lineTo(bx - r * 1.9, by + r * .1); g.closePath(); g.fill(); g.stroke();
     const hx = bx + r * 1.1 + pk * r * .5, hy = by - r * .7 + pk * r * 1.1; g.beginPath(); g.arc(hx, hy, r * .68, 0, 6.283); g.fill(); g.stroke();
-    g.fillStyle = "#f59e0b"; g.beginPath(); g.moveTo(hx + r * .5, hy - r * .2 + pk * r * .3); g.lineTo(hx + r * 1.3, hy + r * .2 + pk * r * .7); g.lineTo(hx + r * .4, hy + r * .4 + pk * r * .3); g.closePath(); g.fill();
+    g.fillStyle = "#f97316"; g.beginPath(); g.moveTo(hx + r * .5, hy - r * .2 + pk * r * .3); g.lineTo(hx + r * 1.3, hy + r * .2 + pk * r * .7); g.lineTo(hx + r * .4, hy + r * .4 + pk * r * .3); g.closePath(); g.fill();
     g.fillStyle = "#0c0a09"; g.beginPath(); g.arc(hx + r * .2, hy - r * .15, Math.max(2, r * .17), 0, 6.283); g.fill();
-    g.fillStyle = "#0ea5e9"; g.strokeStyle = "#075985"; g.save(); g.translate(bx + r * .1, by - r * .25);          // its wing: folded along its side, or beating up and down
+    g.fillStyle = "#facc15"; g.strokeStyle = "#a16207"; g.save(); g.translate(bx + r * .1, by - r * .25);          // its wing: folded along its side, or beating up and down
     if (flap == null) { g.rotate(.25); g.beginPath(); g.ellipse(-r * .35, r * .15, r * .8, r * .42, 0, 0, 6.283); g.fill(); g.stroke(); }
     else { g.rotate(-.5 - Math.sin(flap) * 1.05); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-r * 1.4, -r * .5, -r * 1.9, r * .2); g.quadraticCurveTo(-r * .8, r * .5, 0, 0); g.closePath(); g.fill(); g.stroke(); }
     g.restore(); g.restore(); },
   /* 🥭🐦 the mango's idle (every 1 to 3 minutes while it waits at the side, whole; standby only, never mid-battle): as its
-     leaf spins up and it hovers, its little bird pops out of it and spends about 20 seconds flying about along the bottom
+     leaf spins up and it hovers, its little yellow bird pops out of it and spends about 20 seconds flying about along the bottom
      of the screen, down at the mango's own level: back and forth across the whole width, and landing on the bit gems
-     for a rest (on a gem that's standing still and upright; it rides the gem's top, and takes off again after a moment,
-     or at once if the gem moves off). Then it flies back and goes into the mango. A challenger turning up (or one of
+     for a rest (it picks a gem that's standing still and upright, and then stays on its top for as long as it likes: if
+     the gem walks, rolls, tips over or is thrown about, the bird holds on and rides it; it only leaves when it chooses to).
+     It is exactly the size it is on the mango when it's pecking at it (see opLite). Then it flies back and goes into the mango. A challenger turning up (or one of
      its troubles) sends it straight back in; it fades out if the mango is destroyed or leaves.
      Art (MANGO FIGHTER ART): the bird flying (a flapping loop) and the bird perched (a loop); a drawn bird until made. */
   birdHome(t) { return [Math.max(40, Math.min(2520, this.cx(t))), this.GY - this.H * this.bun(t) * .62 - this.flyNow(t) + this.sideY(t)]; },
   birdGems() { try { return BitGems.list.filter(c => !(c.held || c.air || c.topSpin || c.walk || c.lie || Math.abs(c.vx || 0) > .3) && Math.abs(c.tilt || 0) < .3 && c.x > 60 && c.x < 2500); } catch (e) { return []; } },
-  gemTop(c) { const d = BitGems.dims(c), a = c.tilt || 0; return [c.x + Math.sin(a) * d.H, c.y - Math.cos(a) * d.H - 2]; },
+  // (the top of a gem, wherever it is and whichever way it's leaning or lying: over its middle, at its highest corner)
+  gemTop(c) { const d = BitGems.dims(c), a = c.tilt || 0, ca = Math.cos(a), sa = Math.sin(a); let top = 0; for (const [x, y] of BitGems.corners(c)) top = Math.min(top, x * sa + y * ca);
+    return [c.x + sa * d.H * .6, c.y + top - 2]; },
+  /* how big the bird is: exactly as big as it is when it's on the mango, pecking: a fifth as tall as the mango, standing
+     (its body's half-height r = the mango's height × .07: what the drawn bird on the mango is, and what the art's
+     "bird pecking at it" pictures are told to draw). Its flying and perched pictures are separate drawings, each at its
+     own size in its frame, so they're sized by how much bird there is in them (the square root of the picture's solid
+     area, its middling frame's: much the same whatever the pose) to match the drawn bird's. */
+  opLite(A) { if (A._ol !== undefined) return A._ol; let out = 0;
+    try { const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 240 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch;
+      const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data, v = [];
+      for (let f = 0; f < n; f++) { let k = 0; for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (d[(y * c.width + f * cw + x) * 4 + 3] > 120) k++; v.push(Math.sqrt(k) / S); }
+      v.sort((p, q) => p - q); out = v[Math.floor(v.length / 2)] || 0; } catch (e) { out = 0; }
+    return A._ol = out; },
   birdOut(t, now) { if (t.bird) return; const h = this.birdHome(t), dir = t.s ? -1 : 1;
     const b = t.bird = { born: now + 650, until: now + 650 + rand(18000, 22000), last: now, x: h[0], y: h[1], vx: dir * .3, vy: -.15, f: dir, st: "fly", tx: h[0] + dir * rand(300, 500), ty: this.GY - rand(150, 240), gem: null, was: null, sp: .5 }; },
   // where it flies next: to a resting gem (not the one it just left) for a sit, or right across to the other side
@@ -9810,12 +9824,12 @@ const Tanks = {
   birdsDraw(g, now) { this.slots.forEach(t => { const b = t && t.bird; if (!b) return;
       if ((t.dead || t.leaving || t.skin !== "mangof") && !b.flee) b.flee = now; if (b.flee && now - b.flee > 400) { t.bird = null; return; }
       const dt = Math.min(60, now - b.last); b.last = now; if (now < b.born) return;          // (not out of the mango yet)
-      const BH = 24, ok = c => c && this.birdGems().includes(c);
+      const BH = this.H * this.bun(t) * .07, ok = c => c && BitGems.list.includes(c);          // (BH: its body's half-height, as the drawn bird goes. ok: the gem is still there: it may be moving, the bird rides it)
       // ---- what it's up to
       if (!b.flee && b.st !== "in") {
         if ((!t.park || !t.tracks || !t.turret) && b.st !== "home") { if (b.st === "perch") b.y -= BH * 1.5; b.st = "home"; b.sp = 1.1; b.gem = null; }          // (a challenger: straight back in, from wherever it is)
         else if (now >= b.until && b.st !== "home") { if (b.st === "perch") b.y -= BH * 1.5; b.st = "home"; b.sp = .6; b.gem = null; } }          // (time's up: back to the mango)
-      if (b.st === "perch") { if (!ok(b.gem)) { b.was = b.gem; b.vy = -.3; b.y -= BH * 1.5; this.birdNext(b, now); }          // (the gem's off: so is the bird)
+      if (b.st === "perch") { if (!ok(b.gem)) { b.was = b.gem; b.vy = -.3; b.y -= BH * 1.5; this.birdNext(b, now); }          // (the gem is gone altogether: so is the bird. A gem that only moves, rolls, walks or is thrown: it holds on)
         else { const q = this.gemTop(b.gem); b.x = q[0]; b.y = q[1]; if (now >= b.next) { b.was = b.gem; b.vx = b.f * .2; b.vy = -.35; b.y -= BH * 1.5; this.birdNext(b, now); } else if (now >= (b.turn || 0)) { b.turn = now + rand(900, 2200); if (Math.random() < .45) b.f = -b.f; } } }
       if (b.st === "fly" || b.st === "home") { let tx = b.tx, ty = b.ty, land = false;
         if (b.st === "home") { const h = this.birdHome(t); tx = h[0]; ty = h[1]; }
@@ -9825,7 +9839,7 @@ const Tanks = {
         b.y = Math.min(b.y, this.GY - 24); if (Math.abs(b.vx) > .06) b.f = Math.sign(b.vx);
         if (d < (land ? 16 : b.st === "home" ? 26 : 60)) {
           if (b.st === "home") { b.st = "in"; b.t0 = now; }
-          else if (land) { b.st = "perch"; b.next = now + rand(1600, 4200); b.turn = now + rand(700, 1500); b.vx = b.vy = 0; }
+          else if (land) { b.st = "perch"; b.next = now + rand(2000, 6500); b.turn = now + rand(700, 1500); b.vx = b.vy = 0; }
           else this.birdNext(b, now); } }
       if (b.st === "in") { const h = this.birdHome(t); b.x += (h[0] - b.x) * .3; b.y += (h[1] - b.y) * .3;
         if (now - b.t0 > 320) { t.bird = null; t.idleAt = now + rand(60000, 180000); return; } }
@@ -9833,10 +9847,10 @@ const Tanks = {
       const sc = Math.min(1, (now - b.born) / 300) * (b.st === "in" ? Math.max(0, 1 - (now - b.t0) / 320) : 1), S = n => this.sp("mangof_bird_" + n);
       g.save(); if (b.flee) g.globalAlpha *= Math.max(0, 1 - (now - b.flee) / 400);
       if (b.st === "perch") { const A = S("perch"), hop = Math.max(0, Math.sin((now - b.next) / 520)) > .97 ? -5 : 0; g.translate(b.x, b.y + hop); g.scale(b.f * sc, sc);
-        if (A) { const bb = this.bunBox(A), u = bb.u, k = BH * 2.9 / Math.max(1, (u.y1 - u.y0) * bb.fh), i = Math.floor(now / (A.ms || 90)) % (A.frames || 1); g.drawImage(this.fr(A, i), 0, 0, bb.fw, bb.fh, -(u.x0 + u.x1) / 2 * bb.fw * k, -u.y1 * bb.fh * k, bb.fw * k, bb.fh * k); }
+        if (A) { const bb = this.bunBox(A), u = bb.u, la = this.opLite(A), k = la > 2 ? BH * 2.6 / la : BH * 2.9 / Math.max(1, (u.y1 - u.y0) * bb.fh), i = Math.floor(now / (A.ms || 90)) % (A.frames || 1); g.drawImage(this.fr(A, i), 0, 0, bb.fw, bb.fh, -(u.x0 + u.x1) / 2 * bb.fw * k, -u.y1 * bb.fh * k, bb.fw * k, bb.fh * k); }
         else this.birdDrawn(g, 0, -BH * 1.5, BH, Math.max(0, Math.sin(now / 150)) * (Math.sin(now / 1100 + b.born) > .55 ? 1 : 0), null); }
       else { const A = S("fly"), bob = Math.sin(now / 170) * 7, tip = Math.max(-.5, Math.min(.5, b.vy * 1.1)) ; g.translate(b.x, b.y + bob); g.scale(b.f * sc, sc); g.rotate(tip);
-        if (A) { const bb = this.bunBox(A), u = bb.u, k = BH * 4.5 / Math.max(1, (u.x1 - u.x0) * bb.fw), i = Math.floor(now / (A.ms || 60)) % (A.frames || 1); g.drawImage(this.fr(A, i), 0, 0, bb.fw, bb.fh, -(u.x0 + u.x1) / 2 * bb.fw * k, -(u.y0 + u.y1) / 2 * bb.fh * k, bb.fw * k, bb.fh * k); }
+        if (A) { const bb = this.bunBox(A), u = bb.u, la = this.opLite(A), k = la > 2 ? BH * 2.8 / la : BH * 4.5 / Math.max(1, (u.x1 - u.x0) * bb.fw), i = Math.floor(now / (A.ms || 60)) % (A.frames || 1); g.drawImage(this.fr(A, i), 0, 0, bb.fw, bb.fh, -(u.x0 + u.x1) / 2 * bb.fw * k, -(u.y0 + u.y1) / 2 * bb.fh * k, bb.fw * k, bb.fh * k); }
         else this.birdDrawn(g, 0, 0, BH, 0, now / 42); }
       g.restore(); }); },
   bunDrawn(g, t, w, H) { const GY = this.GY, col = t.team === "blue" ? "#2563eb" : "#4d7c0f", cx = w / 2;
@@ -12021,7 +12035,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "8974519", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "499bfbb", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
