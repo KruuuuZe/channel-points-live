@@ -8787,6 +8787,12 @@ window.Emotes = Emotes;
 const Tanks = {
   slots: [null, null], running: false, fx: [], shells: [], COST: 300, REPAIRS: 3, H: 175, GY: 1440 - 14, PLANE_R: 130,
   busy() { return !!(this.crusher || this.slots[0] || this.slots[1] || this.shells.length || this.fx.length || this.barrel || this.kfxs.length); },
+  // (for the overlay updating itself) a fighter that's only waiting at the side in standby doesn't hold an update back:
+  // it's remembered, and drives back in after the reload. (It used to: with a winner always waiting, the overlay could
+  // go a whole stream without picking up a new version.) A battle, anything moving, an oil barrel or an idle in
+  // progress still does.
+  updBusy() { const calm = t => !t || (t.park && !t.dead && !t.leaving && !t.idle && !t.cat && !t.play && Math.abs(t.v || 0) < 5);
+    return !!(this.crusher || this.shells.length || this.fx.length || this.barrel || this.kfxs.length || (this.slots[0] && this.slots[1]) || !calm(this.slots[0]) || !calm(this.slots[1])); },
   // ---- 🛢 the oil barrel: now and then, while there's no tank battle, a burning oil barrel turns up on the ground
   // somewhere between the two tanks' places. The first tank out (or the one already out) shoots it: it explodes, and
   // that tank's viewer gets double the loot of a scrap pile
@@ -11500,7 +11506,7 @@ BitGems.load();
 Dice.load();
 CustomFx.load();
 // (for updating itself: nothing is on screen that a reload would cut short)
-window.kzBusy = () => Plane.on || Flak.busy || Tanks.busy() || LiveLook.st.on || SharedVid.st.on || Queue.busy || FxLine.running || FxLine.playing() || CustomFx.busy || Mountain.up || Lurk.busy || Gifts.sessions.some(x => x.started && !(x.head && x.head.out)) || Scrap.piles.some(p => p.state === "claimed") || (Dice.list || []).some(c => c.st && c.st !== "rest") || document.querySelector("#scrapboard.on") != null;
+window.kzBusy = () => Plane.on || Flak.busy || Tanks.updBusy() || LiveLook.st.on || SharedVid.st.on || Queue.busy || FxLine.running || FxLine.playing() || CustomFx.busy || Mountain.up || Lurk.busy || Gifts.sessions.some(x => x.started && !(x.head && x.head.out)) || Scrap.piles.some(p => p.state === "claimed") || (Dice.list || []).some(c => c.st && c.st !== "rest") || document.querySelector("#scrapboard.on") != null;
 // one-off: thebigyin's 100 bits from before the gems existed (drops in once, the first time this version loads)
 if (!MIRROR) try { if (!localStorage.getItem("kzGemSeed1")) { localStorage.setItem("kzGemSeed1", "1"); setTimeout(() => BitGems.add("thebigyin", 100), 1500); } } catch (e) {}
 if (LIVE) Live.init();
@@ -11670,7 +11676,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "72bb630", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b8f88db", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
