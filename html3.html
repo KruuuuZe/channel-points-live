@@ -499,8 +499,12 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
 #salvboard.on{opacity:1} #salvboard h4{margin:0 0 8px;font-size:22px;letter-spacing:.14em;color:#e2b26b}
 #salvboard .r{display:flex;justify-content:space-between;gap:22px;line-height:1.3} #salvboard .r b{color:var(--uc);text-shadow:0 0 10px var(--uc);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #salvboard .r span{color:#e2b26b} #salvboard .none{color:#7d7699}
 #salvbar{position:absolute;left:0;right:0;top:24px;transition:top .4s;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:0 60px;pointer-events:none;z-index:11}
-#salvbar .sb{display:flex;align-items:center;gap:12px;padding:10px 22px;border-radius:999px;background:#0d0b17e6;border:3px solid var(--uc);box-shadow:0 0 18px var(--uc);font:900 30px/1 "Segoe UI",sans-serif;color:#f5f2ff;white-space:nowrap}
-#salvbar .sb b{color:var(--uc);text-shadow:0 0 10px var(--uc)} #salvbar .sb svg{width:40px;height:40px} #salvbar .sb small{font-size:22px;color:#cfc59a;font-weight:800}
+#salvbar .sb,#minebar .sb,.sbsh .sb{display:flex;align-items:center;gap:12px;padding:10px 22px;border-radius:999px;background:#0d0b17e6;border:3px solid var(--uc);box-shadow:0 0 18px var(--uc);font:900 30px/1 "Segoe UI",sans-serif;color:#f5f2ff;white-space:nowrap}
+#salvbar .sb b,#minebar .sb b,.sbsh .sb b{color:var(--uc);text-shadow:0 0 10px var(--uc)} #salvbar .sb svg{width:40px;height:40px} #salvbar .sb small,#minebar .sb small,.sbsh .sb small{font-size:22px;color:#cfc59a;font-weight:800}
+/* !mine: the same bubbles stacked down the left side, one for each item owned (.hd: the small one on top with their name); .sbsh: a bubble breaking into pieces */
+#minebar{position:absolute;left:30px;top:150px;transition:top .4s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:365px}
+#minebar .sb .ic,.sbsh .sb .ic{font-size:34px;line-height:1;display:flex;align-items:center} #minebar .sb .ic img,.sbsh .sb .ic img{height:42px;width:auto;display:block}
+#minebar .sb.hd,.sbsh .sb.hd{font-size:24px;padding:7px 18px} .sbsh{position:absolute;pointer-events:none;z-index:11}
 #flakloot{position:absolute;inset:0;pointer-events:none;z-index:10} #flakloot .loot .who{margin-right:6px}
 #flakcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:9}
 /* 😀 floating emotes (under the plane and its bullets): each one a picture, so animated ones keep moving; .emoX: one that's been shot, in shards */
@@ -3108,11 +3112,42 @@ const Store = {
     if (!own.length) return Scrap.note(name, color, "🎲 you don't own any " + (sl === "kill" ? "tank kill" : "scroop") + " effects yet (!store)");
     if (sl === "kill") me.rk = true; else me.rs = true; this.save(D); Scrap.note(name, color, "🎲 random " + (sl === "kill" ? "tank kill" : "scroop") + " effect on: " + own.map(it => it.emo).join(" ")); },
   // !mine: what they own and what's on
+  /* !mine: what they own, as bubbles like !salvage's, stacked down the left side of the screen: a small one with their
+     name at the top, then one bubble for each item they own (its number in the store, its icon, its name; "in use" on
+     the ones that are on, "🎲 random" where they've set random), in their Twitch colour. 12 items at a time: each set
+     shows for 5 seconds, then breaks apart like the countdown timer (glass-like pieces that drop away), and the next set
+     comes in, until they've all been shown. One player's list at a time: others asking meanwhile wait their turn. */
   mine(login, name, color) { if (MIRROR) return; const [k, D, me] = this.me(login); if (!k) return; if (!me.own.length) return Scrap.note(name, color, "🛒 nothing bought yet (type !store)");
-    const part = (kind, lbl) => { const own = this.ITEMS.filter(it => it.kind === kind && me.own.includes(it.id)); if (!own.length) return "";
-      const on = (kind === "kill" ? me.rk : kind === "scroop" ? me.rs : false) ? "🎲 random" : (this.ITEMS.find(it => it.id === me[kind] && me.own.includes(it.id)) || {}).name || "off";
-      return lbl + ": " + on + " (owns " + own.map(it => it.emo).join(" ") + ")"; };
-    Scrap.note(name, color, [part("kill", "Tank"), part("scroop", "Scroop"), part("skin", "Skin")].filter(Boolean).join(" · ")); },
+    const tag = it => it.kind === "kill" ? (me.rk ? "🎲 random" : me.kill === it.id ? "in use" : "") : it.kind === "scroop" ? (me.rs ? "🎲 random" : me.scroop === it.id ? "in use" : "") : me[it.kind] === it.id ? "in use" : "";
+    const items = this.ITEMS.map((it, i) => me.own.includes(it.id) ? { no: i + 1, emo: it.emo, icon: it.icon, name: it.name, tag: tag(it) } : null).filter(Boolean);
+    this.mineShow(name, color || TWITCH_DEFAULTS[(name || "").length % TWITCH_DEFAULTS.length], items); },
+  mineQ: [], mineNow: "", PER: 12,
+  mineShow(name, color, items) { if (!MIRROR) Mirror.fwd("store.mine", [name, color, items]); if (!items || !items.length) return;
+    if (this.mineNow === name || this.mineQ.some(q => q.name === name) || this.mineQ.length >= 6) return; this.mineQ.push({ name, color, items }); if (!this.mineNow) this.mineNext(); },
+  mineNext() { const q = this.mineQ.shift(); if (!q) { this.mineNow = ""; return; } this.mineNow = q.name; let box = $("#minebar"); if (!box) { box = el("div"); box.id = "minebar"; $("#salvbar").after(box); }
+    const pages = []; for (let i = 0; i < q.items.length; i += this.PER) pages.push(q.items.slice(i, i + this.PER)); let pi = 0;
+    const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
+    const page = () => { if (pi >= pages.length) return this.mineNext(); box.innerHTML = ""; const uc = css(bright(q.color));
+      const head = el("div", "sb hd"); head.style.setProperty("--uc", uc); head.append(el("b", null, q.name), el("span", null, "owns " + q.items.length + (pages.length > 1 ? " · " + (pi + 1) + " of " + pages.length : ""))); box.append(head);
+      pages[pi].forEach(it => { const b = el("div", "sb"); b.style.setProperty("--uc", uc); const ic = el("span", "ic"), a = ok(it.icon); if (a) { const im = new Image(); im.src = a.img.src; ic.append(im); } else ic.textContent = it.emo;
+        b.append(el("b", null, it.no + "."), ic, el("span", null, it.name)); if (it.tag) b.append(el("small", null, it.tag)); box.append(b); });
+      [...box.children].forEach((b, i) => b.animate([{ transform: "translateX(-120px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, delay: i * 45, easing: "cubic-bezier(.2,1.3,.4,1)", fill: "both" }));
+      pi++; this.mineT = setTimeout(() => { const t = this.sbBreak(box); this.mineT = setTimeout(page, t); }, 5000); };
+    page(); },
+  // the bubbles in a box break apart like the countdown timer: each becomes glass-like pieces (copies of the bubble, each
+  // cut to its own shard's shape) that drop away, the top bubble first. Returns how long it takes (ms).
+  sbBreak(box) { const R = (a, b) => a + Math.random() * (b - a), host = box.parentNode, kids = [...box.children]; let last = 0;
+    kids.forEach((b, bi) => { const W = b.offsetWidth, H = b.offsetHeight, X = box.offsetLeft + b.offsetLeft, Y = box.offsetTop + b.offsetTop; if (!W || !H) return;
+      const C = Math.max(3, Math.round(W / 85)), cw = W / C, G = [[], []]; for (let c = 0; c <= C; c++) { const nx = c > 0 && c < C ? R(-.3, .3) * cw : 0; G[0][c] = [c * cw + nx, 0]; G[1][c] = [c * cw + (c > 0 && c < C ? R(-.3, .3) * cw : 0), H]; }
+      const polys = []; for (let c = 0; c < C; c++) { const p = G[0][c], q = G[0][c + 1], d = G[1][c + 1], e = G[1][c]; if (Math.random() < .5) polys.push([p, q, d], [p, d, e]); else polys.push([p, q, e], [q, d, e]); }
+      const wrap = el("div", "sbsh"); wrap.style.cssText = "left:" + X + "px;top:" + Y + "px;width:" + W + "px;height:" + H + "px"; host.append(wrap); const fall = 1440 - Y + 80;
+      polys.forEach(poly => { const cx = poly.reduce((t, v) => t + v[0], 0) / 3, cy = poly.reduce((t, v) => t + v[1], 0) / 3, d = b.cloneNode(true); d.getAnimations && d.getAnimations().forEach(a => a.cancel());
+        d.style.cssText += ";position:absolute;left:0;top:0;margin:0;width:" + W + "px;height:" + H + "px;box-sizing:border-box;clip-path:polygon(" + poly.map(v => v[0].toFixed(1) + "px " + v[1].toFixed(1) + "px").join(",") + ");transform-origin:" + cx.toFixed(1) + "px " + cy.toFixed(1) + "px";
+        wrap.append(d); const delay = bi * 55 + (W - cx) * .5 + R(0, 120), dx = R(-70, 70), rot = R(-80, 80), dur = R(1000, 1400); last = Math.max(last, delay + dur);
+        d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,5px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
+          { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: dur, delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
+      setTimeout(() => wrap.remove(), bi * 55 + W * .5 + 1700); });
+    box.innerHTML = ""; return Math.round(last) + 150; },
   buy(login, name, color, n) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; const it = this.ITEMS[(+n || 0) - 1];
     if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
     const D = this.data(), me = D[k] || (D[k] = { own: [] });
@@ -11535,7 +11570,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.mine": (n, c, l) => Store.mineShow(n, c, l), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -11719,7 +11754,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0b45d0b", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a0433a1", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
