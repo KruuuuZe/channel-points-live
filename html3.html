@@ -2865,6 +2865,24 @@ const Scrap = {
     b.append(el("b", null, name), el("span", null, text)); box.append(b);
     b.animate([{ transform: "translateY(-40px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1, offset: .06 }, { transform: "none", opacity: 1, offset: .92 }, { transform: "translateY(-20px)", opacity: 0 }], { duration: 5000, easing: "ease-out", fill: "forwards" });
     setTimeout(() => b.remove(), 5050); },
+  /* 🎁 !give <name> <amount>: a viewer sends some of their own salvage to another viewer (!give Bob 500, !give @Bob 1,500,
+     !give Bob 2k, !give Bob all; the amount first works too). It comes off the giver's salvage (the All Time salvage
+     that !salvage shows and !repair / !buy spend) and goes onto the other's. Only to someone the overlay knows (they've
+     chatted lately or have ever scrooped), so a typo can't send it nowhere; not to themselves, not to a bot, and never
+     more than they have. Two bubbles along the top say what happened: the giver's and the receiver's. */
+  give(login, name, color, text) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; this.build();
+    const tok = String(text || "").trim().split(/\s+/).filter(Boolean), isN = v => /^(all|\d[\d,]*(\.\d+)?k?)$/i.test(v || ""), how = "🎁 type !give, their name, and how much · e.g. !give @theirname 100";
+    let who = "", amt = ""; if (tok.length >= 2 && isN(tok[1])) { who = tok[0]; amt = tok[1]; } else if (tok.length >= 2 && isN(tok[0])) { who = tok[1]; amt = tok[0]; } else return this.note(name, color, how);
+    who = who.replace(/^@+/, "").replace(/[^\w]/g, ""); const rk = who.toLowerCase(); if (!rk) return this.note(name, color, how);
+    if (rk === k) return this.note(name, color, "🎁 can't give salvage to yourself");
+    const me = this.all.users[k], have = me ? me.pts || 0 : 0, chat = this.chatters()[rk];
+    let to = this.all.users[rk]; if ((!to && !chat) || this.BOTS.test(rk)) return this.note(name, color, "🎁 can't find " + who + " (they need to have chatted or scrooped here)");
+    let n = /^all$/i.test(amt) ? have : Math.floor(parseFloat(amt.replace(/,/g, "")) * (/k$/i.test(amt) ? 1000 : 1)); if (!(n >= 1)) return this.note(name, color, have ? how : "🎁 has no salvage to give");
+    if (n > have) return this.note(name, color, "🎁 can't give " + fmt(n) + " salvage (has " + fmt(have) + ")");
+    if (!to) to = this.all.users[rk] = { name: chat.name || who, color: chat.color || TWITCH_DEFAULTS[rk.length % TWITCH_DEFAULTS.length], pts: 0, salv: 0, comp: 0, sulf: 0, rare: 0 };
+    me.pts = have - n; to.pts = (to.pts || 0) + n; this.saveAll();
+    const tn = to.name || who, tc = to.color || (chat && chat.color) || TWITCH_DEFAULTS[rk.length % TWITCH_DEFAULTS.length];
+    this.note(name, color, "🎁 gave " + fmt(n) + " salvage to " + tn + " · " + fmt(me.pts) + " left"); this.note(tn, tc, "🎁 got " + fmt(n) + " salvage from " + name + " · now " + fmt(to.pts)); },
   sharePer(l) { return l.gold || l.rare ? 3 : l.k === "comp" || l.k === "sulf" ? 2 : 1; },
   // pays it out (as Salvage) and says how much went out in all
   shareOut(l) { const per = this.sharePer(l), c = this.chatters(), ks = Object.keys(c); if (!ks.length) return 0;
@@ -11346,6 +11364,7 @@ const Chat = {
       else if (/^!use\s+#?\d+/i.test(msg)) Store.use(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!use\s+#?(\d+)/i)[1]);
       else if (/^!off\b/i.test(msg)) Store.off(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!off\s+(\S+)/i) || [])[1]);
       else if (/^!random\b/i.test(msg)) Store.random(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!random\s+(\S+)/i) || [])[1]);
+      else if (/^!give\b/i.test(msg)) Scrap.give(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.replace(/^!give\b/i, ""));          // 🎁 send some of their salvage to another viewer
       else if (/^!mine\b/i.test(msg)) Store.mine(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       else if (/^!buy\s+#?\d+/i.test(msg)) Store.buy(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!buy\s+#?(\d+)/i)[1]);
       else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
@@ -12002,7 +12021,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "35cc240", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8974519", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
