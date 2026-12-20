@@ -9294,7 +9294,9 @@ const Tanks = {
       // that, placed like the trouble's loop; or the drawn ice / cat until that's made), and its hat goes on burning / its
       // lights go on sparking)
       const L = this.trb(t).l, own = thr.indexOf("throw_") === 0 || (!t.dead && t.play && /^(hit|shellhit)_/.test(t.play.n)) || (tree && t.dead && !!t.dfn && t.dfn !== "defeat" && an === A(t.dfn));          // (a throw made for a trouble: placed like that trouble's loop; and so are the tree's burning-ups made for its troubles)
-      if (own) this.bunState(g, an, fi, w, H, a, santa, true); else this.bunFrame(g, an, fi, w, H);
+      // (🐰 ⛄ stuck to the ground: an animation made for that state keeps its peg / ice exactly where the stuck loop has it)
+      const pin = own && !t.dead && t.play && t.play.n.indexOf("_" + L[0]) > 0 ? this.pinX(t, w, H) : null;
+      if (own) this.bunState(g, an, fi, w, H, a, santa, true, pin); else this.bunFrame(g, an, fi, w, H);
       // (hit while in a trouble that has no art: the ordinary hit plays, and the drawn trouble stays on top of it)
       if (!t.dead && t.play && (t.play.n === "hit" || t.play.n === "shellhit") && !(t.tracks && t.turret)) { if (!t.tracks) this.legsDrawn(g, t, now, w, H, snow, santa); if (!t.turret) this.headDrawn(g, t, now, w, H, snow, santa); }
       if (!santa && thr) { if (!t.tracks && thr.indexOf("_" + L[0]) < 0) this.legsDrawn(g, t, now, w, H, snow); if (!t.turret && thr.indexOf("_" + L[1]) < 0) this.headDrawn(g, t, now, w, H, snow); }
@@ -9305,7 +9307,12 @@ const Tanks = {
     const tr = !t.dead && (!t.tracks || !t.turret), L = this.trb(t).l; let S = null, legs = false, hd = false;
     if (tr) { const both = !t.tracks && !t.turret && A(L[0] + "_" + L[1]); if (both) { S = both; legs = hd = true; } else if (!t.turret && A(L[1])) { S = A(L[1]); hd = true; } else if (!t.tracks && A(L[0])) { S = A(L[0]); legs = true; } }
     if (S) { const jk = t.jolt ? (now - t.jolt) / 420 : 9, jx = jk >= 0 && jk < 1 ? Math.sin(jk * Math.PI * 7) * 10 * (1 - jk) : 0;          // (just hit: the loop jolts)
-      if (jx) { g.save(); g.translate(jx, 0); } this.bunState(g, S, Math.floor(now / (S.ms || 110)) % (S.frames || 1), w, H, a, santa); if (jx) g.restore(); }
+      // (🐰 ⛄ stuck to the ground: the peg / the ice stays put. Instead of the whole picture shaking, the fighter is
+      // tugged a little away from the peg and back (stretched from the peg's spot, squashed onto the ground), so the peg
+      // itself doesn't move)
+      const pin = legs ? this.pinX(t, w, H) : null, fi2 = Math.floor(now / (S.ms || 110)) % (S.frames || 1);
+      if (jx && pin != null) { const e = jx / 10 * .04; g.save(); g.translate(pin, this.GY); g.scale(1 + e, 1 - e * .6); g.translate(-pin, -this.GY); this.bunState(g, S, fi2, w, H, a, santa, false, pin); g.restore(); }
+      else { if (jx) { g.save(); g.translate(jx, 0); } this.bunState(g, S, fi2, w, H, a, santa, false, pin); if (jx) g.restore(); } }
     else this.bunBody(g, t, now, a, w, H, snow);
     if (tr && !t.tracks && !legs) this.legsDrawn(g, t, now, w, H, snow, santa); if (tr && !t.turret && !hd) this.headDrawn(g, t, now, w, H, snow, santa);
     if (tree && t.dead && t.wasCat) this.catFlee(g, t, now, w, H); },
@@ -9496,10 +9503,32 @@ const Tanks = {
     const ok = out.filter(Boolean); if (!ok.length) return A[key] = null; const med = fn => { const v = ok.map(fn).sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
     return A[key] = { f: out, h: med(o => o.bot - o.top), bot: med(o => o.bot), ux: med(o => o.ux), fw, fh }; },
   // (first: an animation played once from a standing start (a throw): matched on its first frame, not its middling one)
-  bunState(g, S, i, w, H, a, all, first) { const st = a && this.bunAnchor(a, all), lp0 = this.bunAnchor(S, all); if (!st || !lp0 || !st.f[0] || !(lp0.h > 0)) return this.bunFrame(g, S, i, w, H, true);
+  bunPlace(S, w, H, a, all, first) { const st = a && this.bunAnchor(a, all), lp0 = this.bunAnchor(S, all); if (!st || !lp0 || !st.f[0] || !(lp0.h > 0)) return null;
     const q = first && lp0.f[0], lp = q ? { h: q.bot - q.top, bot: q.bot, ux: q.ux, fw: lp0.fw, fh: lp0.fh } : lp0;
     const bb = this.bunBox(a), f0 = bb.f[0], ks = H / ((f0.y1 - f0.y0) * bb.fh), s0 = st.f[0], kl = (s0.bot - s0.top) * st.fh * ks / (lp.h * lp.fh), ux = w / 2 + (s0.ux * st.fw - (f0.x0 + f0.x1) / 2 * bb.fw) * ks;
-    g.drawImage(this.fr(S, i), ux - lp.ux * lp.fw * kl, this.GY - lp.bot * lp.fh * kl, lp.fw * kl, lp.fh * kl); },
+    return { x: ux - lp.ux * lp.fw * kl, y: this.GY - lp.bot * lp.fh * kl, k: kl, fw: lp.fw, fh: lp.fh }; },
+  bunState(g, S, i, w, H, a, all, first, pin) { const P = this.bunPlace(S, w, H, a, all, first); if (!P) return this.bunFrame(g, S, i, w, H, true);
+    let dx = 0; if (pin != null) { const pg = this.pegOf(S); if (pg) { const v = pg.f[i], use = v != null && Math.abs(v - pg.med) < P.fw * .05 ? v : pg.med, d = pin - (P.x + use * P.k); if (Math.abs(d) < H * .6) dx = d; } }
+    g.drawImage(this.fr(S, i), P.x + dx, P.y, P.fw * P.k, P.fh * P.k); },
+  /* 🐰 its snare's peg (⛄ the ice round its base) is stuck in the ground: it must not move at all, whatever the fighter
+     does. But each picture (the stuck loop, the throw while stuck, the hits while stuck, stuck-and-dizzy…) is its own
+     drawing, with the peg in a slightly different place relative to the fighter, so going from one to another the peg
+     used to jump; and a jolt shook the whole picture, peg and all.
+     So the peg is found in each picture (the leftmost thing at ground level, behind the fighter) and every one of them is
+     put so its peg sits exactly where the stuck loop's peg is, frame by frame. (If a frame's leftmost ground-level thing
+     is far from where that picture's peg usually is (a speck of soot, say), the usual place is used for that frame.) */
+  pegOf(A) { if (A._peg !== undefined) return A._peg; let out = null;
+    try { const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 240 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch;
+      const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data, f = [];
+      for (let k = 0; k < n; k++) { let top = -1, bot = -1; for (let y = 0; y < ch; y++) { let any = 0; for (let x = 0; x < cw && any < 3; x++) if (d[(y * c.width + k * cw + x) * 4 + 3] >= 120) any++; if (any >= 3) { if (top < 0) top = y; bot = y; } }
+        if (bot <= top) { f.push(null); continue; } const y0 = Math.round(bot - (bot - top) * .14); let px = null;
+        for (let x = 0; x < cw && px === null; x++) { let cnt = 0; for (let y = y0; y <= bot; y++) if (d[(y * c.width + k * cw + x) * 4 + 3] >= 120) cnt++; if (cnt >= 2) px = x; }
+        f.push(px === null ? null : px / S); }
+      const ok = f.filter(v => v != null).sort((p, q) => p - q); if (ok.length) out = { f, med: ok[Math.floor(ok.length / 2)] }; } catch (e) {}
+    return A._peg = out; },
+  // where the peg stands on screen for this fighter (its own drawing space), from its stuck loop; null if there's nothing to pin to
+  pinX(t, w, H) { if (t.tracks || t.dead || !(t.skin === "bunny" || t.skin === "snowman")) return null; const L = this.trb(t).l, A = n => this.sp(this.pf(t) + "_" + n), M = A(L[0]) || A(L[0] + "_" + L[1]), a = this.sp(this.pf(t));
+    if (!M || !a) return null; const P = this.bunPlace(M, w, H, a, false, false), pg = this.pegOf(M); return P && pg ? P.x + pg.med * P.k : null; },
   // ---- no art for a trouble yet: drawn on top of the fighter (facing right)
   legsDrawn(g, t, now, w, H, snow, santa) { const GY = this.GY; if (t.skin === "tree") return this.treeLegs(g, now, w, H); g.save();
     if (santa) { g.strokeStyle = "#14532d"; g.lineWidth = 4; g.lineCap = "round"; g.lineJoin = "round"; const pts = []; for (let i = 0; i <= 8; i++) pts.push([w * (.14 + .09 * i), GY - H * (i % 2 ? .3 : .07) + Math.sin(now / 300 + i) * 3]);       // a string of Christmas lights wound round his legs, its bulbs blinking in turn
@@ -9507,7 +9536,7 @@ const Tanks = {
       pts.forEach((q, i) => { const on = (Math.floor(now / 280) + i) % 3 !== 0, c = ["#ef4444", "#fde047", "#3b82f6", "#22c55e", "#f97316"][i % 5]; g.save(); g.globalAlpha *= on ? 1 : .35; if (on) { g.shadowColor = c; g.shadowBlur = 14; } g.fillStyle = c; g.beginPath(); g.ellipse(q[0], q[1] + 7, 6, 9, 0, 0, 6.283); g.fill(); g.restore(); }); }
     else if (snow) { for (let i = 0; i < 6; i++) { const x = w * (.1 + .16 * i), h = H * (.1 + .07 * ((i * 7) % 3)), gr = g.createLinearGradient(0, GY - h, 0, GY); gr.addColorStop(0, "rgba(224,242,254,.95)"); gr.addColorStop(1, "rgba(125,211,252,.75)");      // ice gripping its base
         g.fillStyle = gr; g.beginPath(); g.moveTo(x - w * .07, GY); g.lineTo(x + Math.sin(i * 2.1) * w * .03, GY - h); g.lineTo(x + w * .07, GY); g.closePath(); g.fill(); g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.5; g.stroke(); } }
-    else { const pull = Math.sin(now / 260) * 4, fx = w * .42, fy = GY - H * .05, px = w * -.12, py = GY;                                                                            // a rope from its foot to a peg
+    else { const pin = this.pinX(t, w, H), pull = Math.sin(now / 260) * 4, fx = w * .42, fy = GY - H * .05, px = pin != null ? pin + 5 : w * -.12, py = GY;          // (its peg where the stuck loop's peg is, if that's made)                                                                            // a rope from its foot to a peg
       g.strokeStyle = "#8b5a2b"; g.lineWidth = 5; g.lineCap = "round"; g.beginPath(); g.ellipse(fx + pull, fy, w * .09, H * .035, 0, 0, 6.283); g.stroke();
       g.beginPath(); g.moveTo(fx + pull - w * .09, fy); g.quadraticCurveTo((fx + px) / 2, fy + 6 - pull, px, py - H * .06); g.stroke(); g.fillStyle = "#6b4423"; g.fillRect(px - 5, py - H * .1, 10, H * .1); }
     g.restore(); },
@@ -11686,7 +11715,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b0f7b5a", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8dd1f68", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
