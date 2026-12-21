@@ -385,7 +385,7 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 @keyframes wpop{0%{transform:scale(.3)}100%{transform:none}}
 
 /* ---------- lightning lap: a bolt runs around the screen edge and writes the channel name ---------- */
-#boltcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:5}
+#boltcv,#thxcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:5}
 #treecv,#banacv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:4}
 
 /* ---------- flying pig ---------- */
@@ -603,6 +603,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
   <canvas id="boltcv" width="2560" height="1440"></canvas>
+  <canvas id="thxcv" width="2560" height="1440"></canvas>
   <canvas id="fishcv" width="2560" height="1440"></canvas>
   <canvas id="chefcv" width="2560" height="1440"></canvas>
   <div id="redtint"></div>
@@ -1457,7 +1458,10 @@ function doFollow(name, color) {
   fireworks([163, 230, 53], 4, 2600, 300, 1100); fireworks([168, 85, 247], 4, 2600, 1460, 2260);   // in the logo colors
   return 7600;
 }
-function doBits(name, amount, color) {
+// (⚡ the bits alert is the electric thank-you now (BitThanks, further down). What it was before, the gem cannon firing
+// a gem for every bit and the name and THANK YOU spelled in gems, is kept below as doBitsGems, unused.)
+function doBits(name, amount, color) { return BitThanks.run(name, amount, color); }
+function doBitsGems(name, amount, color) {
   const now = performance.now();
   const shootMs = fireCannon(amount);                         // the real gems: one per bit, all over the screen
   const nameHex = toHex(bright(color || "#b26bff")), bitHex = bitColor(amount);
@@ -6674,6 +6678,114 @@ const Bolt = {
   }
 };
 
+/* ================= ⚡ bits: the electric thank-you =================
+   The bits alert. Electricity starts at the bottom middle and splits into two branches, one running left along the
+   bottom and one right. The left one climbs the left edge of the screen and writes THANK down it (stacked letters,
+   read from the top down, centred on that side); the right one climbs the right edge and writes YOU at the middle of
+   that side. Both then run along the top edge and meet in the top middle at the same moment: they collide, purple
+   fireworks shoot out of the collision and burst, and the cheerer's name appears in electricity in their own name
+   colour, with how many bits under it. It holds for 5 seconds, then the name and the amount shock their way off the
+   screen (each letter shakes, flashes and is zapped away along a bolt), and THANK / YOU fade.
+   The electricity is purple, with a second strand in the cheerer's name colour woven through it (forks and sparks
+   in both). No sound of its own: the bits alert sound plays as before, and their bit gem drops in at the end. */
+const BitThanks = {
+  W: 2560, H: 1440, M: 18, SPEED: 1750, TAIL: 800, SIZE: 150, HOLD: 5000, busy: false, PURPLE: [168, 85, 247],
+  // single-stroke capitals in a box 1 tall (y 0 = top), like the lightning lap's
+  FONT: {
+    T: { w: .6, p: [[.3, 1], [.3, 0], [0, 0], [.6, 0]] },
+    H: { w: .6, p: [[0, 1], [0, 0], [0, .5], [.6, .5], [.6, 1], [.6, 0]] },
+    A: { w: .66, p: [[0, 1], [.33, 0], [.66, 1], [.5, .55], [.16, .55]] },
+    N: { w: .6, p: [[0, 1], [0, 0], [.6, 1], [.6, 0]] },
+    K: { w: .62, p: [[0, 1], [0, 0], [0, .56], [.6, 0], [.22, .38], [.62, 1]] },
+    Y: { w: .62, p: [[.31, 1], [.31, .5], [0, 0], [.31, .5], [.62, 0]] },
+    O: { w: .6, p: [[.3, 1], [.08, .88], [0, .5], [.08, .12], [.3, 0], [.52, .12], [.6, .5], [.52, .88], [.3, 1]] },
+    U: { w: .6, p: [[0, 0], [0, .78], [.12, .95], [.3, 1], [.48, .95], [.6, .78], [.6, 0]] }
+  },
+  // one branch's way: along the bottom to its corner, up its edge (stepping in to write each letter of its word, the
+  // bottom letter first, so the word reads from the top down when it's done), and along the top to the middle
+  side(dir, word) { const { W, H, M, SIZE } = this, segs = [], ex = dir < 0 ? M : W - M, gap = SIZE * .22, n = word.length, top = (H - (n * SIZE + (n - 1) * gap)) / 2;
+    let at = [W / 2, H - M]; const go = (pt, kind) => { segs.push({ a: at, b: pt, kind }); at = pt; };
+    go([ex, H - M], "edge");
+    for (let i = n - 1; i >= 0; i--) { const f = this.FONT[word[i]], ly = top + i * (SIZE + gap), lx = dir < 0 ? M + 46 : W - M - 46 - f.w * SIZE, pts = f.p.map(([u, v]) => [lx + u * SIZE, ly + v * SIZE]);
+      go([ex, ly + SIZE], "edge"); go(pts[0], "jump"); for (let k = 1; k < pts.length; k++) go(pts[k], "letter"); go([ex, ly], "jump"); }
+    go([ex, M], "edge"); go([W / 2, M], "edge");
+    let d = 0; segs.forEach(q => { q.len = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]); q.cost = q.kind === "jump" ? q.len * .25 : q.len; q.start = d; d += q.cost; q.end = d; });
+    return { segs, total: d }; },
+  rgba(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + Math.max(0, Math.min(1, a)) + ")"; },
+  // the purple bolt (deep purple glow, bright purple body, white-lilac core), and the thinner strand in the name colour
+  stroke(g, paths, alpha, w) {
+    [["rgba(124,58,237," + (.6 * alpha) + ")", 26 * w, 30, "source-over"], ["rgba(178,107,255," + alpha + ")", 11 * w, 18, "source-over"], ["rgba(243,232,255," + (.95 * alpha) + ")", 2.6 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
+      g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
+    g.shadowBlur = 0; },
+  strand(g, paths, alpha, w, col) { const hot = mix(col, [255, 255, 255], .7);
+    [[this.rgba(col, .55 * alpha), 13 * w, 22, "source-over"], [this.rgba(mix(col, [255, 255, 255], .25), alpha), 5 * w, 10, "source-over"], [this.rgba(hot, .9 * alpha), 1.8 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
+      g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
+    g.shadowBlur = 0; },
+  // where each letter of a line of text sits (centred on cx, its middle at cy), shrunk to fit maxW
+  layout(g, text, cx, cy, fs, maxW) { g.font = `900 ${fs}px ${FONT}`; let w = g.measureText(text).width; if (w > maxW) { fs = Math.floor(fs * maxW / w); g.font = `900 ${fs}px ${FONT}`; w = g.measureText(text).width; }
+    const left = cx - w / 2; return { text, fs, cy, left, w, L: [...text].map((ch, j) => ({ ch, x: left + g.measureText([...text].slice(0, j).join("")).width, w: g.measureText(ch).width })) }; },
+  // a piece of electric text: a glow and a solid fill in its colour, with a white-hot flickering edge
+  text(g, str, x, y, fs, col, a, hot) { if (a <= 0) return; g.font = `900 ${fs}px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.lineJoin = "round";
+    g.globalCompositeOperation = "source-over"; g.shadowColor = this.rgba(col, .95 * a); g.shadowBlur = 42; g.fillStyle = this.rgba(col, a); g.fillText(str, x, y);
+    g.shadowColor = "rgba(124,58,237," + (.9 * a) + ")"; g.shadowBlur = 16; g.lineWidth = Math.max(3, fs * .035); g.strokeStyle = this.rgba(mix(col, [40, 10, 90], .55), .9 * a); g.strokeText(str, x, y);
+    g.shadowBlur = 0; g.fillStyle = this.rgba(hot ? [255, 255, 255] : mix(col, [255, 255, 255], .18), a); g.fillText(str, x, y);
+    g.globalCompositeOperation = "lighter"; g.lineWidth = Math.max(1.5, fs * .014); g.strokeStyle = this.rgba([255, 255, 255], (.45 + Math.random() * .4) * a); g.strokeText(str, x, y); g.globalCompositeOperation = "source-over"; },
+  run(name, amount, color) { Sound.init();
+    const { W, H, M } = this, col = bright(color || "#b26bff"), PUR = this.PURPLE, cv = $("#thxcv"), g = cv.getContext("2d"), t0 = performance.now();
+    const L = this.side(-1, "THANK"), R = this.side(1, "YOU"), T = Math.max(L.total, R.total) / this.SPEED * 1000;          // (both arrive at the top middle together, at T)
+    const tShow = T + 250, tGo = tShow + 650 + this.HOLD, tEnd = tGo + 1250, run = { t0, tEnd }; this.cur = run; this.busy = true;
+    const A = this.layout(g, String(name || "Someone"), W / 2, 300, 190, 2100), bitsTxt = fmt(amount) + (+amount === 1 ? " bit" : " bits"), B = this.layout(g, bitsTxt, W / 2, 300 + A.fs * .6 + 85, 112, 1700);
+    // each letter's way off: when it goes, and which way it's zapped
+    [A, B].forEach(Q => Q.L.forEach(q => { q.d = rand(0, 380); const a = Math.atan2(Q.cy - 520 + rand(-200, 200), q.x + q.w / 2 - W / 2) + rand(-.5, .5); q.vx = Math.cos(a); q.vy = Math.sin(a) - .25; q.sp = rand(4.2, 6.4); }));
+    const shells = []; let hit = false, last = t0, lastZap = 0;
+    const at = (q, d) => { const k = q.cost ? Math.max(0, Math.min(1, (d - q.start) / q.cost)) : 1; return [q.a[0] + (q.b[0] - q.a[0]) * k, q.a[1] + (q.b[1] - q.a[1]) * k]; };
+    const spark = (x, y, n, v, life) => { for (let j = 0; j < n; j++) P.push({ type: "spark", x, y, vx: rand(-v, v), vy: rand(-v, v), life: 0, max: rand(life * .5, life), c: Math.random() < .55 ? PUR : col, s: rand(1.6, 3.2), drag: .9, g: .05, trail: true }); kick(); };
+    const frame = now => { if (this.cur !== run) return;          // (a newer one has taken over)
+      const t = now - t0, dt = Math.min(50, now - last); last = now; g.clearRect(0, 0, W, H); g.lineCap = "round"; g.lineJoin = "round";
+      const p = Math.min(1, t / T), fade = t > tGo + 400 ? Math.max(0, 1 - (t - tGo - 400) / 850) : 1;
+      // ---- THANK and YOU: what's been written stays lit, flickering, till the end
+      [L, R].forEach(S => { const head = S.total * p, lit = () => S.segs.forEach(q => { if (q.kind === "letter" && q.start < head) Bolt.zig(g, q.a, at(q, head), 2.2); });
+        this.stroke(g, lit, fade, .85); this.strand(g, () => S.segs.forEach(q => { if (q.kind === "letter" && q.start < head) Bolt.zig(g, q.a, at(q, head), 9); }), fade * .8, .4, col); });          // (purple, with a thin strand of their colour weaving round it)
+      // ---- the two bolts on their way round: a tail along the edge behind each head, forks and sparks off the heads
+      if (p < 1) { [L, R].forEach((S, si) => { const head = S.total * p, tail = this.TAIL * S.total / Math.max(L.total, R.total);
+          const edge = amp => () => S.segs.forEach(q => { if (q.kind === "letter" || q.end < head - tail || q.start > head) return; Bolt.zig(g, at(q, Math.max(q.start, head - tail)), at(q, head), amp); });
+          this.stroke(g, edge(7), 1, 1.15); this.strand(g, edge(17), .9, .62, col);
+          const seg = S.segs.find(q => head >= q.start && head <= q.end) || S.segs[S.segs.length - 1], hp = at(seg, head);
+          if (Math.random() < .55) { const a = Math.random() * 6.283, len = rand(50, 150), fork = () => Bolt.zig(g, hp, [hp[0] + Math.cos(a) * len, hp[1] + Math.sin(a) * len], 9); if (Math.random() < .5) this.stroke(g, fork, .8, .6); else this.strand(g, fork, .9, .9, col); }
+          g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(250,240,255,.95)"; g.shadowColor = this.rgba(si ? col : PUR, 1); g.shadowBlur = 40; g.beginPath(); g.arc(hp[0], hp[1], 10, 0, 6.283); g.fill(); g.shadowBlur = 0;
+          if (now - lastZap > 45) spark(hp[0], hp[1], 3, 5, 420); });
+        if (now - lastZap > 45) lastZap = now; }
+      // ---- they meet in the top middle: the collision, and purple fireworks shot out of it
+      if (p >= 1 && !hit) { hit = true; burst(W / 2, M + 40, PUR, 200); burst(W / 2, M + 40, col, 70); spark(W / 2, M + 30, 60, 12, 900);
+        for (let i = 0; i < 8; i++) { const a = Math.PI * (.12 + .76 * (i + rand(.2, .8)) / 8), v = rand(.95, 1.5); shells.push({ x: W / 2, y: M + 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, pop: t + rand(420, 900) }); } }
+      if (hit && t - T < 520) { const k = (t - T) / 520, n = 9; this.stroke(g, () => { for (let i = 0; i < n; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 520) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 16); } }, 1 - k, 1);
+        this.strand(g, () => { for (let i = 0; i < 5; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 460) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 18); } }, 1 - k, 1.1, col);
+        g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(233,213,255," + (.9 * (1 - k)) + ")"; g.shadowColor = "#a855f7"; g.shadowBlur = 80; g.beginPath(); g.arc(W / 2, M + 10, 30 + 90 * k, 0, 6.283); g.fill(); g.shadowBlur = 0; }
+      for (let i = shells.length - 1; i >= 0; i--) { const q = shells[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += .0006 * dt;
+        P.push({ type: "spark", x: q.x, y: q.y, vx: rand(-.6, .6), vy: rand(-.6, .6), life: 0, max: rand(220, 420), c: Math.random() < .7 ? PUR : [233, 213, 255], s: rand(2, 3.4), drag: .92, g: .03, trail: true }); kick();
+        g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(243,232,255,.95)"; g.shadowColor = "#a855f7"; g.shadowBlur = 26; g.beginPath(); g.arc(q.x, q.y, 6, 0, 6.283); g.fill(); g.shadowBlur = 0;
+        if (t >= q.pop) { burst(q.x, q.y, i % 3 === 2 ? mix(PUR, [255, 255, 255], .3) : PUR, 130); shells.splice(i, 1); } }
+      // ---- their name (in their name colour) and how many bits (purple), written in electricity
+      if (t >= tShow) { const e = t - tShow;
+        [[A, col, 0], [B, mix(PUR, [255, 255, 255], .2), 180]].forEach(([Q, c, lag]) => { const r = Math.max(0, Math.min(1, (e - lag) / 470));
+          if (t < tGo) {          // being written, left to right (a bright crackling front), then held, flickering, with little arcs crawling over it
+            if (r <= 0) return; const jx = r < 1 ? 0 : (Math.random() < .08 ? rand(-3, 3) : 0), fl = .86 + Math.random() * .14;
+            g.save(); g.beginPath(); g.rect(Q.left - 80, Q.cy - Q.fs, Q.w * r + 80, Q.fs * 2); g.clip(); this.text(g, Q.text, Q.left + jx, Q.cy, Q.fs, c, fl, false); g.restore();
+            if (r < 1) { const fx = Q.left + Q.w * r, zz = () => Bolt.zig(g, [fx, Q.cy - Q.fs * .62], [fx, Q.cy + Q.fs * .62], 14); this.stroke(g, zz, 1, .8); this.strand(g, zz, 1, 1, col); if (Math.random() < .7) spark(fx, Q.cy + rand(-Q.fs * .5, Q.fs * .5), 2, 4, 380); }
+            else { const n = Math.random() < .5 ? 2 : 1, arcs = () => { for (let i = 0; i < n; i++) { const x = Q.left + rand(0, Q.w), y = Q.cy + (Math.random() < .5 ? -1 : 1) * Q.fs * rand(.3, .5), a = rand(0, 6.283), len = rand(30, 110); Bolt.zig(g, [x, y], [x + Math.cos(a) * len, y + Math.sin(a) * len * .6], 8); } };
+              if (Math.random() < .5) this.stroke(g, arcs, .8, .42); else this.strand(g, arcs, .9, .7, col); } }
+          else Q.L.forEach(q => { const u = t - tGo - q.d;          // shocked off the screen, a letter at a time
+            if (u < 0) return this.text(g, q.ch, q.x + rand(-2, 2), Q.cy + rand(-2, 2), Q.fs, c, 1, false);
+            if (u < 230) { if (!q.zap) { q.zap = 1; spark(q.x + q.w / 2, Q.cy, 8, 7, 500); } return this.text(g, q.ch, q.x + rand(-16, 16), Q.cy + rand(-16, 16), Q.fs, c, 1, Math.random() < .6); }
+            const v = u - 230, dist = q.sp * v * (1 + v / 260), x = q.x + q.vx * dist, y = Q.cy + q.vy * dist, a = Math.max(0, 1 - v / 520); if (a <= 0) return;
+            const zz = () => Bolt.zig(g, [q.x + q.w / 2, Q.cy], [x + q.w / 2, y], 14); this.stroke(g, zz, a * .9, .7); this.strand(g, zz, a, 1, col);
+            g.save(); g.translate(x + q.w / 2, y); g.scale(1 + v / 500, 1 - Math.min(.5, v / 700)); this.text(g, q.ch, -q.w / 2, 0, Q.fs, c, a, true); g.restore(); }); }); }
+      g.globalCompositeOperation = "source-over";
+      if (t < tEnd) requestAnimationFrame(frame); else { g.clearRect(0, 0, W, H); this.busy = false; this.cur = null; } };
+    requestAnimationFrame(frame);
+    return tEnd + 150; }
+};
+
 /* ================= Jawa929's scrap haul (his "Play my Effect" redeem) =================
    A loaded scrap truck backs in from the right (beep, beep), tips its load out in a heap and drives off. The heap
    rumbles, and a small hooded desert scavenger (an original character) bursts out of it holding gold loot, shouts
@@ -10934,7 +11046,7 @@ const FxLine = {
   // the effects in line, and how to tell each one is still playing (a busy flag, or how long it lasts)
   MODS: { Vinnie: null, Flags: null, Medic: null, Train: null, VTerrible: null, Oddball: null, Yume: null, Eggs: null, ScrapHaul: null, SmokeLap: null, Mango: null, Banana: null, Fishy: null, Chef: null, Tank: null, Kazul: null, Jinx: null, Pirate: null, Turkey: 7600, Penguin: 10600, Eagle: 9000, Bolt: null },
   playing() { if (performance.now() < this.until || CustomFx.busy) return true;
-    return [Mango, Banana, Fishy, Chef, Tank, Kazul, Jinx, Pirate, SmokeLap, ScrapHaul, VTerrible, Oddball, Yume, Eggs, Train, Medic, Flags, Vinnie].some(m => m.busy) || (Bolt.runs && Bolt.runs.length > 0); },
+    return [Mango, Banana, Fishy, Chef, Tank, Kazul, Jinx, Pirate, SmokeLap, ScrapHaul, VTerrible, Oddball, Yume, Eggs, Train, Medic, Flags, Vinnie, BitThanks].some(m => m.busy) || (Bolt.runs && Bolt.runs.length > 0); },
   /* An effect's pictures are decoded before it starts (see Bmp), so it doesn't pause on its first frames. Which
      pictures: the ones it drew the last time it played (noted when it ends, and kept), or for an effect made with
      ＋ Add effect, its own art. It waits for them a moment at most, and for the art to finish loading if the overlay
@@ -12037,7 +12149,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c26a1d9", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b2e5f64", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
