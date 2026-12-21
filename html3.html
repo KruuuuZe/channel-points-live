@@ -6828,51 +6828,67 @@ const BitThanks = {
     [["rgba(124,58,237," + ((.34 + .14 * br) * alpha) + ")", 30 * w, 34 + 12 * br, "source-over"], [this.rgba(col, (.9 + .1 * br) * alpha), 10 * w, 16 + 6 * br, "source-over"], [this.rgba(soft, .8 * alpha), 3 * w, 0, "source-over"]].forEach(([c, lw, blur, op]) => {
       g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
     g.shadowBlur = 0; },
+  // a finished letter, drawn once into its group's two pictures: its soft purple halo (G.h), and its smooth line with a
+  // gentle pale core (G.x)
+  bake(G, path, col) { const w = .5, put = (x, c, lw, blur) => { x.strokeStyle = c; x.lineWidth = lw; x.shadowColor = c; x.shadowBlur = blur; x.beginPath(); const keep = G.x; G.x = x; try { path(); } finally { G.x = keep; } x.stroke(); x.shadowBlur = 0; };
+    put(G.h, "rgba(124,58,237,.5)", 30 * w, 40); put(G.x, this.rgba(col, .95), 10 * w, 18); put(G.x, this.rgba(mix(col, [255, 255, 255], .6), .8), 3 * w, 0); },
   // a thinner strand in the cheerer's colour, woven round a running bolt
+  // (on the app's touchpad copy: without its soft glows, which are the costly part on a phone)
   strand(g, paths, alpha, w, col) {
-    [[this.rgba(col, .55 * alpha), 13 * w, 22, "source-over"], [this.rgba(mix(col, [255, 255, 255], .25), alpha), 5 * w, 10, "source-over"], [this.rgba(mix(col, [255, 255, 255], .7), .9 * alpha), 1.8 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
+    [[this.rgba(col, .55 * alpha), 13 * w, 22, "source-over"], [this.rgba(mix(col, [255, 255, 255], .25), alpha), 5 * w, 10, "source-over"], [this.rgba(mix(col, [255, 255, 255], .7), .9 * alpha), 1.8 * w, 0, "lighter"]].slice(MIRROR ? 1 : 0).forEach(([c, lw, blur, op]) => { if (MIRROR) blur = 0;
       g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
     g.shadowBlur = 0; },
   run(name, amount, color) { Sound.init(); name = String(name || "Someone");
     const { W, H, M } = this, col = bright(color || "#b26bff"), PUR = this.PURPLE, BODY = this.BODY, cv = $("#thxcv"), g = cv.getContext("2d"), t0 = performance.now();
     const LN = this.line(g, name, amount), L = this.side(-1, "THANK", LN.glyphs), R = this.side(1, "YOU", LN.glyphs), T = Math.max(L.total, R.total) / this.SPEED * 1000;          // (both reach the top middle together, at T)
     const tGo = T + this.HOLD, tEnd = tGo + 1100, run = { t0, tEnd }; this.cur = run; this.busy = true;
+    const LITE = MIRROR ? .4 : 1, NSH = MIRROR ? 5 : 8, ZAP = MIRROR ? 90 : 45;          // (the touchpad copy: fewer sparks and smaller bursts, the same show)
     const shells = []; let hit = false, last = t0, lastZap = 0;
+    // the lettering's three groups (THANK, YOU, the line across the top), each with its two small pictures; and each
+    // bolt's letters in the order it writes them (its strokes, when it starts and finishes, its group and colour)
+    const grp = (x0, y0, x1, y1) => { const G = { x0: Math.floor(x0 - 70), y0: Math.floor(y0 - 70) }; G.w = Math.ceil(x1 + 70) - G.x0; G.h0 = Math.ceil(y1 + 70) - G.y0;
+      const mk = () => { const c = document.createElement("canvas"); c.width = G.w; c.height = G.h0; if (Low.shrink) Low.shrink(c, G.w, G.h0); const x = c.getContext("2d"); x.translate(-G.x0, -G.y0); x.lineCap = "round"; x.lineJoin = "round"; return [c, x]; };
+      [G.c, G.x] = mk(); [G.hc, G.h] = mk(); return G; };
+    const box = f => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; [L, R].forEach(S => S.segs.forEach(q => { if (q.kind === "letter" && f(q.gl)) [q.a, q.b].forEach(([x, y]) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }); })); return a > c ? [0, 0, 10, 10] : [a, b, c, d]; };
+    const GL = grp(0, (H - 320) / 2, 90, (H + 320) / 2), GR = grp(W - 90, (H - 320) / 2, W, (H + 320) / 2), tb = box(gl => !gl.side), GT = grp(Math.min(tb[0], LN.x0), 0, Math.max(tb[2], LN.x1), Math.max(tb[3], this.TOP + this.SIZE * 1.4));
+    [L, R].forEach((S, si) => { const m = new Map(); S.segs.forEach(q => { if (q.kind !== "letter") return; let e = m.get(q.gl); if (!e) m.set(q.gl, e = { segs: [], start: q.start, end: q.end, grp: q.gl.side ? (si ? GR : GL) : GT, col: q.gl.me ? col : BODY }); e.segs.push(q); e.end = Math.max(e.end, q.end); }); S.gl = [...m.values()]; });
     const at = (q, d) => { const k = q.cost ? Math.max(0, Math.min(1, (d - q.start) / q.cost)) : 1; return [q.a[0] + (q.b[0] - q.a[0]) * k, q.a[1] + (q.b[1] - q.a[1]) * k]; };
     const spark = (x, y, n, v, life) => { for (let j = 0; j < n; j++) P.push({ type: "spark", x, y, vx: rand(-v, v), vy: rand(-v, v), life: 0, max: rand(life * .5, life), c: Math.random() < .55 ? PUR : col, s: rand(1.6, 3.2), drag: .9, g: .05, trail: true }); kick(); };
     const frame = now => { if (this.cur !== run) return;          // (a newer one has taken over)
       const t = now - t0, dt = Math.min(50, now - last); last = now; g.clearRect(0, 0, W, H); g.lineCap = "round"; g.lineJoin = "round";
       const p = Math.min(1, t / T), out = t > tGo ? Math.min(1, (t - tGo) / 900) : 0, fade = 1 - out, up = out * out * 260;          // (leaving: THANK / YOU fade; the name and amount slide up off the top)
-      // ---- what's been written: the stroke being written is still lightning (jagged, at the bolt's tip); every finished
-      // stroke settles into a smooth, steady line with a soft glow that slowly breathes (no flicker, nothing moving)
-      const br = .5 + .5 * Math.sin(t / 1100), lit = (S, pick, dy) => () => S.segs.forEach(q => { if (q.kind !== "letter" || !pick(q.gl) || q.start >= S.total * p) return;
-        if (q.end > S.total * p) { const b = at(q, S.total * p); return Bolt.zig(g, [q.a[0], q.a[1] - dy], [b[0], b[1] - dy], 1.2); }
-        g.moveTo(q.a[0], q.a[1] - dy); g.lineTo(q.b[0], q.b[1] - dy); });
-      [L, R].forEach(S => { if (fade > 0) this.glow(g, lit(S, gl => gl.side, 0), fade, .5, BODY, br);
-        if (up < 200) { this.glow(g, lit(S, gl => !gl.side && !gl.me, up), 1, .5, BODY, br); this.glow(g, lit(S, gl => gl.me, up), 1, .5, col, br); } });
-      if (LN.plain && up < 200) { const q = LN.plain, r = Math.max(0, Math.min(1, (p - .86) / .12));          // (a name in another alphabet: the ordinary font, lit the same way, appearing as the left bolt passes it)
-        if (r > 0) { g.save(); g.beginPath(); g.rect(q.x - 30, 0, (q.w + 60) * r, 160); g.clip(); g.font = `600 ${q.fs}px ${FONT}`; g.textBaseline = "alphabetic"; g.textAlign = "left"; const y = this.TOP + this.SIZE * LN.k - up;
-          [["rgba(124,58,237," + (.34 + .14 * br) + ")", 15, 34 + 12 * br, "source-over"], [this.rgba(col, .9 + .1 * br), 5, 16 + 6 * br, "source-over"], [this.rgba(mix(col, [255, 255, 255], .6), .8), 1.5, 0, "source-over"]].forEach(([c, lw, blur, op]) => { g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.strokeText(q.text, q.x, y); });
-          g.shadowBlur = 0; g.restore(); } }
+      // ---- what's been written. The letter being written is drawn live: its finished strokes smooth, the stroke at the
+      // bolt's tip still jagged lightning. A finished letter is drawn just once, into its group's two small pictures (its
+      // soft purple halo, and its line), and from then on those pictures are simply laid on each frame: the halo a little
+      // stronger and weaker in turn (the slow breathing glow). That is what keeps this light on the touchpad copy: the
+      // soft glows are the costly part, and they used to be redrawn for every letter on every frame.
+      const br = .5 + .5 * Math.sin(t / 1100);
+      [L, R].forEach(S => { const head = S.total * p; S.gl.forEach(q => { if (q.done || q.start >= head) return;
+          if (q.end <= head) { q.done = true; return this.bake(q.grp, () => q.segs.forEach(z => { q.grp.x.moveTo(z.a[0], z.a[1]); q.grp.x.lineTo(z.b[0], z.b[1]); }), q.col); }
+          const dy = q.grp === GT ? up : 0; this.glow(g, () => q.segs.forEach(z => { if (z.start >= head) return; if (z.end > head) { const b = at(z, head); return Bolt.zig(g, [z.a[0], z.a[1] - dy], [b[0], b[1] - dy], 1.2); } g.moveTo(z.a[0], z.a[1] - dy); g.lineTo(z.b[0], z.b[1] - dy); }), 1, .5, q.col, br); }); });
+      if (LN.plain && !LN.plain.done && p >= .97) { const q = LN.plain; q.done = true;          // (a name in another alphabet: the ordinary font, lit the same way, appearing as the bolts meet)
+        [[GT.h, "rgba(124,58,237,.5)", 15, 40], [GT.x, this.rgba(col, .95), 5, 18], [GT.x, this.rgba(mix(col, [255, 255, 255], .6), .8), 1.5, 0]].forEach(([x, c, lw, blur]) => { x.font = `600 ${q.fs}px ${FONT}`; x.textBaseline = "alphabetic"; x.textAlign = "left"; x.lineJoin = "round"; x.strokeStyle = c; x.lineWidth = lw; x.shadowColor = c; x.shadowBlur = blur; x.strokeText(q.text, q.x, this.TOP + this.SIZE * LN.k); x.shadowBlur = 0; }); }
+      g.globalCompositeOperation = "source-over";
+      [[GL, fade, 0], [GR, fade, 0], [GT, up < 200 ? 1 : 0, up]].forEach(([G, a, dy]) => { if (a <= 0) return; g.globalAlpha = a * (.7 + .3 * br); g.drawImage(G.hc, G.x0, G.y0 - dy, G.w, G.h0); g.globalAlpha = a; g.drawImage(G.c, G.x0, G.y0 - dy, G.w, G.h0); }); g.globalAlpha = 1;
       // ---- the two bolts on their way round, as the lap's: a tail along the edge behind each head, forks and sparks off the heads
       if (p < 1) { [L, R].forEach(S => { const head = S.total * p, tail = this.TAIL * S.total / Math.max(L.total, R.total);
           const edge = amp => () => S.segs.forEach(q => { if (q.kind !== "edge" || q.end < head - tail || q.start > head) return; Bolt.zig(g, at(q, Math.max(q.start, head - tail)), at(q, head), amp); });
           this.stroke(g, edge(7), 1, 1.15, BODY); this.strand(g, edge(17), .9, .62, col);
           const seg = S.segs.find(q => head >= q.start && head <= q.end) || S.segs[S.segs.length - 1], hp = at(seg, head);
-          if (Math.random() < .5) { const a = Math.random() * 6.283, len = rand(50, 140), fork = () => Bolt.zig(g, hp, [hp[0] + Math.cos(a) * len, hp[1] + Math.sin(a) * len], 9); if (Math.random() < .5) this.stroke(g, fork, .8, .6, BODY); else this.strand(g, fork, .9, .9, col); }
+          if (Math.random() < (MIRROR ? .25 : .5)) { const a = Math.random() * 6.283, len = rand(50, 140), fork = () => Bolt.zig(g, hp, [hp[0] + Math.cos(a) * len, hp[1] + Math.sin(a) * len], 9); if (Math.random() < .5 && !MIRROR) this.stroke(g, fork, .8, .6, BODY); else this.strand(g, fork, .9, .9, col); }
           g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(250,240,255,.95)"; g.shadowColor = "#a855f7"; g.shadowBlur = 40; g.beginPath(); g.arc(hp[0], hp[1], 9, 0, 6.283); g.fill(); g.shadowBlur = 0;
-          if (now - lastZap > 45) spark(hp[0], hp[1], 3, 5, 420); });
-        if (now - lastZap > 45) lastZap = now; }
+          if (now - lastZap > ZAP) spark(hp[0], hp[1], MIRROR ? 2 : 3, 5, 420); });
+        if (now - lastZap > ZAP) lastZap = now; }
       // ---- they meet in the top middle: the collision, and purple fireworks shot out of it
-      if (p >= 1 && !hit) { hit = true; burst(W / 2, M + 40, PUR, 200); burst(W / 2, M + 40, col, 70); spark(W / 2, M + 30, 60, 12, 900);
-        for (let i = 0; i < 8; i++) { const a = Math.PI * (.12 + .76 * (i + rand(.2, .8)) / 8), v = rand(.95, 1.5); shells.push({ x: W / 2, y: M + 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, pop: t + rand(420, 900) }); } }
-      if (hit && t - T < 520) { const k = (t - T) / 520; this.stroke(g, () => { for (let i = 0; i < 9; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 520) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 16); } }, 1 - k, 1, BODY);
-        this.strand(g, () => { for (let i = 0; i < 5; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 460) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 18); } }, 1 - k, 1.1, col);
+      if (p >= 1 && !hit) { hit = true; burst(W / 2, M + 40, PUR, Math.round(200 * LITE)); burst(W / 2, M + 40, col, Math.round(70 * LITE)); spark(W / 2, M + 30, Math.round(60 * LITE), 12, 900);
+        for (let i = 0; i < NSH; i++) { const a = Math.PI * (.12 + .76 * (i + rand(.2, .8)) / NSH), v = rand(.95, 1.5); shells.push({ x: W / 2, y: M + 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, pop: t + rand(420, 900) }); } }
+      if (hit && t - T < 520) { const k = (t - T) / 520; this.stroke(g, () => { for (let i = 0; i < (MIRROR ? 4 : 9); i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 520) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 16); } }, 1 - k, 1, BODY);
+        this.strand(g, () => { for (let i = 0; i < (MIRROR ? 3 : 5); i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 460) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 18); } }, 1 - k, 1.1, col);
         g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(233,213,255," + (.9 * (1 - k)) + ")"; g.shadowColor = "#a855f7"; g.shadowBlur = 80; g.beginPath(); g.arc(W / 2, M + 10, 30 + 90 * k, 0, 6.283); g.fill(); g.shadowBlur = 0; }
       for (let i = shells.length - 1; i >= 0; i--) { const q = shells[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += .0006 * dt;
-        P.push({ type: "spark", x: q.x, y: q.y, vx: rand(-.6, .6), vy: rand(-.6, .6), life: 0, max: rand(220, 420), c: Math.random() < .7 ? PUR : [233, 213, 255], s: rand(2, 3.4), drag: .92, g: .03, trail: true }); kick();
+        if (!MIRROR || Math.random() < .5) P.push({ type: "spark", x: q.x, y: q.y, vx: rand(-.6, .6), vy: rand(-.6, .6), life: 0, max: rand(220, 420), c: Math.random() < .7 ? PUR : [233, 213, 255], s: rand(2, 3.4), drag: .92, g: .03, trail: true }); kick();
         g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(243,232,255,.95)"; g.shadowColor = "#a855f7"; g.shadowBlur = 26; g.beginPath(); g.arc(q.x, q.y, 6, 0, 6.283); g.fill(); g.shadowBlur = 0;
-        if (t >= q.pop) { burst(q.x, q.y, i % 3 === 2 ? mix(PUR, [255, 255, 255], .3) : PUR, 130); shells.splice(i, 1); } }
+        if (t >= q.pop) { burst(q.x, q.y, i % 3 === 2 ? mix(PUR, [255, 255, 255], .3) : PUR, Math.round(130 * LITE)); shells.splice(i, 1); } }
       g.globalCompositeOperation = "source-over";
       if (t < tEnd) requestAnimationFrame(frame); else { g.clearRect(0, 0, W, H); this.busy = false; this.cur = null; } };
     requestAnimationFrame(frame);
@@ -12272,7 +12288,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "9000afa", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f5c89ba", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
