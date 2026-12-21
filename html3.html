@@ -1863,8 +1863,9 @@ const Sound = {
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v * vol, t + .018); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
       o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + .05); });
     this.burst(t, .05, .018 * vol, "bandpass", f * 3, f * 2); },
-  // the bits cannon's sound: three taps of the bowl, a second apart, each a step higher (A, C sharp, E)
-  bowls(delay = 0) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; [220, 277.18, 329.63].forEach((f, i) => this.bowl(t + i, f)); },
+  // the bits cannon's sound: three taps of the bowl, a second apart, each a step higher, tuned to 432 Hz: 288, 360 and
+  // 432 Hz (432 × 2/3, × 5/6, × 1: a pure major chord climbing to 432 itself)
+  bowls(delay = 0) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; [288, 360, 432].forEach((f, i) => this.bowl(t + i, f, .55)); },          // (a little quieter than a bowl at full: .55)
   /* soothing sounds for gems leaving the bits cannon (the older per-gem sounds: no longer used by the cannon) */
   NOTES: [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760],
   lastBit: 0,
@@ -6693,8 +6694,8 @@ const Bolt = {
 
 /* ================= ⚡ bits: the electric thank-you =================
    The bits alert, made the same way as the hourly lightning lap (Bolt): the same running bolt round the edge of the
-   screen and the same small single-stroke lightning lettering it writes KruuuuZe in (same size, same thickness, same
-   quiet flicker). Two bolts start at the bottom middle, one running left along the bottom and one right. The left one
+   screen and the same small single-stroke lightning lettering it writes KruuuuZe in (same size and thickness; but once
+   a stroke is written it settles into a smooth line with a soft, slowly breathing glow, instead of flickering). Two bolts start at the bottom middle, one running left along the bottom and one right. The left one
    climbs the left edge and writes THANK down it (stacked letters, read from the top down, centred on that side); the
    right one climbs the right edge and writes YOU at the middle of that side. Both then run in along the top edge,
    where between them they write the cheerer's name and how many bits (centred, just under the top edge, where the lap
@@ -6803,6 +6804,12 @@ const BitThanks = {
     [["rgba(124,58,237," + (.6 * alpha) + ")", 26 * w, 30, "source-over"], [this.rgba(col, alpha), 11 * w, 18, "source-over"], [this.rgba(hot, .95 * alpha), 2.6 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
       g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
     g.shadowBlur = 0; },
+  // finished lettering: the same line, but calm: a wide soft purple halo that swells and eases (br: 0 … 1, slowly), a
+  // smooth body in the colour and a gentle pale core
+  glow(g, paths, alpha, w, col, br) { const soft = mix(col, [255, 255, 255], .6);
+    [["rgba(124,58,237," + ((.34 + .14 * br) * alpha) + ")", 30 * w, 34 + 12 * br, "source-over"], [this.rgba(col, (.9 + .1 * br) * alpha), 10 * w, 16 + 6 * br, "source-over"], [this.rgba(soft, .8 * alpha), 3 * w, 0, "source-over"]].forEach(([c, lw, blur, op]) => {
+      g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
+    g.shadowBlur = 0; },
   // a thinner strand in the cheerer's colour, woven round a running bolt
   strand(g, paths, alpha, w, col) {
     [[this.rgba(col, .55 * alpha), 13 * w, 22, "source-over"], [this.rgba(mix(col, [255, 255, 255], .25), alpha), 5 * w, 10, "source-over"], [this.rgba(mix(col, [255, 255, 255], .7), .9 * alpha), 1.8 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
@@ -6818,13 +6825,16 @@ const BitThanks = {
     const frame = now => { if (this.cur !== run) return;          // (a newer one has taken over)
       const t = now - t0, dt = Math.min(50, now - last); last = now; g.clearRect(0, 0, W, H); g.lineCap = "round"; g.lineJoin = "round";
       const p = Math.min(1, t / T), out = t > tGo ? Math.min(1, (t - tGo) / 900) : 0, fade = 1 - out, up = out * out * 260;          // (leaving: THANK / YOU fade; the name and amount slide up off the top)
-      // ---- what's been written stays lit, exactly as the lap's letters do (the same thin, quietly flickering lines)
-      const lit = (S, pick, dy) => () => S.segs.forEach(q => { if (q.kind !== "letter" || !pick(q.gl) || q.start >= S.total * p) return; const b = at(q, S.total * p); Bolt.zig(g, [q.a[0], q.a[1] - dy], [b[0], b[1] - dy], 1.2); });
-      [L, R].forEach(S => { if (fade > 0) this.stroke(g, lit(S, gl => gl.side, 0), fade, .5, BODY);
-        if (up < 200) { this.stroke(g, lit(S, gl => !gl.side && !gl.me, up), 1, .5, BODY); this.stroke(g, lit(S, gl => gl.me, up), 1, .5, col); } });
+      // ---- what's been written: the stroke being written is still lightning (jagged, at the bolt's tip); every finished
+      // stroke settles into a smooth, steady line with a soft glow that slowly breathes (no flicker, nothing moving)
+      const br = .5 + .5 * Math.sin(t / 1100), lit = (S, pick, dy) => () => S.segs.forEach(q => { if (q.kind !== "letter" || !pick(q.gl) || q.start >= S.total * p) return;
+        if (q.end > S.total * p) { const b = at(q, S.total * p); return Bolt.zig(g, [q.a[0], q.a[1] - dy], [b[0], b[1] - dy], 1.2); }
+        g.moveTo(q.a[0], q.a[1] - dy); g.lineTo(q.b[0], q.b[1] - dy); });
+      [L, R].forEach(S => { if (fade > 0) this.glow(g, lit(S, gl => gl.side, 0), fade, .5, BODY, br);
+        if (up < 200) { this.glow(g, lit(S, gl => !gl.side && !gl.me, up), 1, .5, BODY, br); this.glow(g, lit(S, gl => gl.me, up), 1, .5, col, br); } });
       if (LN.plain && up < 200) { const q = LN.plain, r = Math.max(0, Math.min(1, (p - .86) / .12));          // (a name in another alphabet: the ordinary font, lit the same way, appearing as the left bolt passes it)
         if (r > 0) { g.save(); g.beginPath(); g.rect(q.x - 30, 0, (q.w + 60) * r, 160); g.clip(); g.font = `600 ${q.fs}px ${FONT}`; g.textBaseline = "alphabetic"; g.textAlign = "left"; const y = this.TOP + this.SIZE * LN.k - up;
-          [["rgba(124,58,237,.6)", 13, 30, "source-over"], [this.rgba(col, 1), 5.5, 18, "source-over"], [this.rgba(mix(col, [255, 255, 255], .82), .95), 1.3, 0, "lighter"]].forEach(([c, lw, blur, op]) => { g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.strokeText(q.text, q.x, y); });
+          [["rgba(124,58,237," + (.34 + .14 * br) + ")", 15, 34 + 12 * br, "source-over"], [this.rgba(col, .9 + .1 * br), 5, 16 + 6 * br, "source-over"], [this.rgba(mix(col, [255, 255, 255], .6), .8), 1.5, 0, "source-over"]].forEach(([c, lw, blur, op]) => { g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.strokeText(q.text, q.x, y); });
           g.shadowBlur = 0; g.restore(); } }
       // ---- the two bolts on their way round, as the lap's: a tail along the edge behind each head, forks and sparks off the heads
       if (p < 1) { [L, R].forEach(S => { const head = S.total * p, tail = this.TAIL * S.total / Math.max(L.total, R.total);
@@ -12244,7 +12254,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f14e93d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f15bbb3", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
