@@ -10447,11 +10447,14 @@ const Tanks = {
     g.fillStyle = "rgba(186,230,253,.55)"; g.strokeStyle = "rgba(125,211,252,.95)"; g.lineWidth = 4; g.beginPath(); g.rect(x0, top, x1 - x0, GY - top); g.fill(); g.stroke();
     g.fillStyle = "rgba(240,249,255,.8)"; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0 + w * .1, top - H * .04); g.lineTo(x1 - w * .06, top - H * .04); g.lineTo(x1, top); g.closePath(); g.fill(); g.stroke();
     g.strokeStyle = "rgba(255,255,255," + (.55 + .3 * Math.sin(now / 500)) + ")"; g.lineWidth = 5; g.lineCap = "round"; g.beginPath(); g.moveTo(x0 + w * .12, top + H * .08); g.lineTo(x0 + w * .12, GY - H * .12); g.moveTo(x0 + w * .26, top + H * .08); g.lineTo(x0 + w * .26, top + H * .2); g.stroke(); g.restore(); },
-  // a fish bucket on its head: a red tin bucket upside down over its whole head, its handle hanging, wobbling a little
+  // a fish bucket on its head: a red tin bucket upside down over its whole head, a white fish painted on its side, its
+  // handle hanging, wobbling a little
   penguinHead(g, t, now, w, H) { const GY = this.GY, cx = w / 2 + w * .03, wob = Math.sin(now / 300) * .05; g.save(); g.translate(cx, GY - H * .7); g.rotate(wob); g.lineJoin = "round";
     g.fillStyle = "#dc2626"; g.strokeStyle = "#7f1d1d"; g.lineWidth = 3; g.beginPath(); g.moveTo(-w * .36, 0); g.lineTo(-w * .26, -H * .34); g.lineTo(w * .26, -H * .34); g.lineTo(w * .36, 0); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = "#b91c1c"; g.beginPath(); g.rect(-w * .38, -H * .03, w * .76, H * .04); g.fill(); g.stroke();
     g.fillStyle = "rgba(255,255,255,.3)"; g.beginPath(); g.rect(-w * .2, -H * .3, w * .08, H * .24); g.fill();
+    g.fillStyle = "#f8fafc"; g.beginPath(); g.ellipse(w * .04, -H * .16, w * .15, H * .055, 0, 0, 6.283); g.fill(); g.beginPath(); g.moveTo(-w * .09, -H * .16); g.lineTo(-w * .18, -H * .21); g.lineTo(-w * .18, -H * .11); g.closePath(); g.fill();          // the white fish painted on its side: always there
+    g.fillStyle = "#dc2626"; g.beginPath(); g.arc(w * .12, -H * .17, 2.5, 0, 6.283); g.fill();
     g.strokeStyle = "#9ca3af"; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, w * .34, .15, Math.PI - .15); g.stroke(); g.restore(); },
   /* 🎅🛷 Santa's sleigh and his nine reindeer (his !crush: see sleighGo), facing the way it flies, bobbing a little. Its art (a
      flying loop, with Santa driving or with nobody in it), or drawn; sized by sleighSize. */
@@ -12753,7 +12756,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "e6c6e4c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "48124f6", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
