@@ -1270,7 +1270,7 @@ function fireCannon(amount, color) {
   cannon.classList.add("on");
   let fired = 0, aim = -40;
   const start = performance.now() + 700;            // let the cannon roll in first
-  Sound.bowls(.7);                                  // 🥣 as it starts firing: a singing bowl tuned to 432 Hz, 3 to 5 taps a second apart, a different phrase each time
+  Sound.bowls(.7, amount);                                // 🥣 as it starts firing: a singing bowl tuned to 432 Hz, a tap per bit up to five, a second apart, a different phrase each time
   const scatterAt = start + D + rand(30000, 60000);  // the pile stays 30-60 seconds, then scatters
   const shoot = () => {
     const now = performance.now();
@@ -1867,13 +1867,15 @@ const Sound = {
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v * vol, t + .018); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
       o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + .05); });
     this.burst(t, .05, .018 * vol, "bandpass", f * 3, f * 2); },
-  /* the bits cannon's sound: 3 to 5 taps of the bowl, a second apart, a different little phrase each time. The notes are
+  /* the bits cannon's sound: a tap of the bowl for each bit, up to five (1 bit one tap … 5 bits or more, five taps), a
+     second apart, a different little phrase each time. The notes are
      a five-note (pentatonic) scale tuned to 432 Hz: A = 216 and 432, with B, C sharp, E and F sharp between and above
      in pure ratios (9/8, 5/4, 3/2, 5/3), so any of them sound good together. A phrase is made backwards from where it
      comes to rest (432 most often, else the A below or the E between), each tap a step or two of the scale from the
      next, mostly climbing to its last note; never the same phrase twice running. Quiet: about a quarter of a bowl. */
   BOWL_SCALE: [216, 243, 270, 324, 360, 432, 486, 540], lastBowls: "",
-  bowlPhrase() { const S = this.BOWL_SCALE, n = 3 + Math.floor(Math.random() * 3); let out = [];
+  // (how many taps: one for each bit, up to five: 1 bit one tap, 2 bits two … 5 bits or more, five)
+  bowlPhrase(n) { const S = this.BOWL_SCALE; n = Math.max(1, Math.min(5, Math.round(n) || 1)); let out = [];
     for (let tries = 0; tries < 8; tries++) { const r = Math.random(), end = r < .6 ? 5 : r < .8 ? 3 : 0, rise = Math.random() < .7; let i = end; out = [i];
       while (out.length < n) { const step = Math.random() < .65 ? 1 : 2, back = Math.random() < .2; let k = i + ((rise ? !back : back) ? -step : step);          // (built backwards: climbing to its end means the tap before is lower)
         if (k < 0 || k >= S.length) k = i + (k < 0 ? step : -step); k = Math.max(0, Math.min(S.length - 1, k)); if (k === i) k = i ? i - 1 : i + 1;
@@ -1881,7 +1883,7 @@ const Sound = {
         i = k; out.unshift(i); }
       if (out.join() !== this.lastBowls) break; }
     this.lastBowls = out.join(); return out.map(i => S[i]); },
-  bowls(delay = 0) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; this.bowlPhrase().forEach((f, i) => this.bowl(t + i, f, .275 * Math.pow(324 / f, .3))); },
+  bowls(delay = 0, n = 5) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; this.bowlPhrase(n).forEach((f, i) => this.bowl(t + i, f, .275 * Math.pow(324 / f, .3))); },
   /* soothing sounds for gems leaving the bits cannon (the older per-gem sounds: no longer used by the cannon) */
   NOTES: [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760],
   lastBit: 0,
@@ -12270,7 +12272,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b68e1e2", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "9000afa", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
