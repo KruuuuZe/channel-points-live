@@ -9422,8 +9422,17 @@ const Tanks = {
     const t = this.slots[s]; if ((t.rep || 0) <= 0) { this.say(t, "🔧 no repairs left this battle"); Mirror.fwd("tank.say", [s, "🔧 no repairs left this battle"]); return; }
     Scrap.build(); const u = Scrap.all && Scrap.all.users[k], have = u ? u.pts || 0 : 0;
     if (have < this.COST) { this.say(t, "needs " + fmt(this.COST) + " salvage (has " + fmt(have) + ")"); Mirror.fwd("tank.say", [s, "needs " + fmt(this.COST) + " salvage (has " + fmt(have) + ")"]); return; }
-    u.pts -= this.COST; const d = Scrap.data && Scrap.data.users[k]; if (d) d.pts = Math.max(0, (d.pts || 0) - this.COST); Scrap.save();
+    u.pts -= this.COST; const d = Scrap.data && Scrap.data.users[k], dHad = d ? d.pts || 0 : 0; if (d) d.pts = Math.max(0, dHad - this.COST); Scrap.save();
+    t.spent = (t.spent || 0) + this.COST; t.spentD = (t.spentD || 0) + (d ? dHad - d.pts : 0);          // (what this battle's repairs have cost them: they get it back if they win. See refund)
     t.rep--; this.fix(s, t.rep); Mirror.fwd("tank.fix", [s, t.rep]); },
+  /* 🔧 Win the battle and your repairs were free: the winner gets back all the salvage they spent on !repair during that
+     battle (both in their All Time total and in the current count, exactly what was taken), and "REPAIR SCRAP
+     RETURNED +600" pops up over them (and it's said again under their name with "back to 100%"). The loser gets
+     nothing back. What's been spent is counted per battle: it starts again from nothing with each new challenger. */
+  refund(w) { if (MIRROR || !w || w.dead) return; const n = w.spent || 0, dn = w.spentD || 0, k = String(w.k || "").toLowerCase(); w.spent = 0; w.spentD = 0; if (n <= 0) return;
+    Scrap.build(); const u = Scrap.all && Scrap.all.users[k]; if (u) u.pts = (u.pts || 0) + n; const d = Scrap.data && Scrap.data.users[k]; if (d && dn > 0) d.pts = (d.pts || 0) + dn; Scrap.save();
+    this.refundShow(w.s, n); Mirror.fwd("tank.refund", [w.s, n]); },
+  refundShow(s, n) { const t = this.slots[s]; if (!t) return; t.refunded = +n || 0; this.pop(t, "🔧 REPAIR SCRAP RETURNED +" + fmt(+n || 0), "#a3e635", performance.now()); },
   // !green / !blue: their tank switches team at once; in the middle of a battle, as soon as it's over (OBS, then the copy)
   recolor(k, team, now2) { const t = this.slots.find(x => x && x.k === k && !x.dead); if (!t) return; if (t.team === team) { t.wantTeam = null; return; }
     const e = this.slots[1 - t.s]; if (!MIRROR && !now2 && e && !e.dead && !e.leaving) { t.wantTeam = team; this.say(t, "switching to " + team + " after this battle"); Mirror.fwd("tank.say", [t.s, "switching to " + team + " after this battle"]); return; }
@@ -9431,7 +9440,7 @@ const Tanks = {
     for (let i = 0; i < 14; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-100, 100), y: this.sideY(t) + this.GY - rand(20, this.H), vx: rand(-150, 150), vy: rand(-300, -60), at: performance.now(), life: rand(400, 800), c: team === "blue" ? "#60a5fa" : "#4ade80" });
     if (!MIRROR) Mirror.fwd("tank.team", [k, team]); },
   // ---- what happens (in OBS and the copy alike)
-  add(s, k, name, color, team, streak, bunny) { this.prep(team); this.artWarm({ bunny: !!this.skinOf(bunny), skin: this.skinOf(bunny), team }); const now = performance.now(), o = this.slots[1 - s]; if (o) { o.rep = this.REPAIRS; o.bonus = false; o.park = false; o.parkAt = 0; o.intro = now + 5000; o.nextShot = Math.max(o.nextShot, now + 5200); }           // (a parked winner drives back in to fight)
+  add(s, k, name, color, team, streak, bunny) { this.prep(team); this.artWarm({ bunny: !!this.skinOf(bunny), skin: this.skinOf(bunny), team }); const now = performance.now(), o = this.slots[1 - s]; if (o) { o.spent = 0; o.spentD = 0; o.rep = this.REPAIRS; o.bonus = false; o.park = false; o.parkAt = 0; o.intro = now + 5000; o.nextShot = Math.max(o.nextShot, now + 5200); }           // (a parked winner drives back in to fight)
     // OBS: the app says which of this team's tank pictures OBS doesn't have (they show as the other team's, or stand-ins)
     if (!MIRROR) { const miss = ChefArt.NAMES.filter(n => n.startsWith("tank_" + team) && (n === "tank_" + team || n.startsWith("tank_" + team + "_")) && !ChefArt.sprites[n]);
       if (miss.length && window.remoteSend) window.remoteSend({ cmd: "artMissing", what: "🪖 The " + team + " team's tank", names: miss }); }
@@ -9618,9 +9627,10 @@ const Tanks = {
     if (!t.bunny && !t.kfx && this.sp("tank_" + t.team + "_destroyed")) { t.obl = true; t.turret = false; t.play = null; }        // its own destruction animation shows it all
     { const w = this.slots[1 - t.s]; if (w && !w.dead) { w.streak = (w.streak || 0) + 1; this.streaks[w.k] = w.streak; } this.streaks[t.k] = 0; t.streak = 0; this.saveStreaks();       // (win streaks: the winner's grows, the loser's ends)
       if (!MIRROR && w && !w.dead && !/^test\d$/.test(w.k)) this.win(w);
+      if (w && !w.dead) this.refund(w);          // (🔧 the winner's repairs this battle are paid back)
       if (w && !w.dead) setTimeout(() => { if (this.slots[w.s] !== w || w.dead) return;                                  // the battle's over: the winner is back to 100% (or leaves, if they asked to)
         if (!MIRROR && w.wantLeave) { w.leaving = true; Mirror.fwd("tank.go", [w.s]); return; }
-        if (!w.leaving) { w.rep = this.REPAIRS; w.bonus = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%"); if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, 1800);
+        if (!w.leaving) { w.rep = this.REPAIRS; w.bonus = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%" + (w.refunded ? " · 🔧 repair scrap returned +" + fmt(w.refunded) : "")); w.refunded = 0; if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, 1800);
       // the winner's loot, as for !flak: over the winning tank. And their salvage counts up under their win streak (once
       // they're back to 100% and waiting, their win streak showing)
       if (w && !w.dead) this.tankLoot(w, 1, 1900); }
@@ -12559,7 +12569,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.mine": (n, c, l, p) => Store.mineShow(n, c, l, p), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.refund": (s, n) => Tanks.refundShow(s, n), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.mine": (n, c, l, p) => Store.mineShow(n, c, l, p), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -12743,7 +12753,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "db75e53", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e6c6e4c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
