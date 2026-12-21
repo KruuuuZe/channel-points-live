@@ -10387,21 +10387,29 @@ const Tanks = {
       g.fillStyle = "#fcd9b6"; g.beginPath(); g.arc(-W * .262, -70, 22, 0, 6.283); g.fill(); g.fillStyle = "#f8fafc"; g.beginPath(); g.ellipse(-W * .256, -56, 22, 18, 0, 0, 3.1416); g.fill();
       g.fillStyle = "#dc2626"; g.beginPath(); g.moveTo(-W * .29, -78); g.quadraticCurveTo(-W * .27, -122, -W * .315, -98); g.lineTo(-W * .236, -80); g.closePath(); g.fill(); g.fillStyle = "#f8fafc"; g.fillRect(-W * .29, -84, W * .056, 9); g.beginPath(); g.arc(-W * .316, -98, 8, 0, 6.283); g.fill();
       g.fillStyle = col; g.beginPath(); g.arc(-W * .2, -22, 11, 0, 6.283); g.fill(); g.stroke(); } },
+  /* 🎅🪂 how big his parachute picture is drawn (canopy and all): so that SANTA in it is the size he is as a fighter.
+     Measured, not guessed: by how much red suit shows in it against how much shows in his standing picture (the canopy
+     is his team's colour and white, so the red is all him), whatever share of the picture he takes up. Without that
+     (no standing picture, or no red found), about 2.2 times his height from his boots to the top of the canopy. */
+  chuteSize(t, A, a, H) { if (!A) return { h: H * 2.6, w: H * 1.9 }; const b = this.bunBox(A), u = b.u, ph = (u.y1 - u.y0) * b.fh, pw = (u.x1 - u.x0) * b.fw; let k = H * 2.2 / Math.max(1, ph);
+    const ra = a && this.redOf(a), rs = this.redOf(A); if (ra && rs && (ra.s0 || ra.s) && rs.s) { const bb = this.bunBox(a), f0 = bb.f[0], kr = H / Math.max(1, (f0.y1 - f0.y0) * bb.fh) * (ra.s0 || ra.s) / rs.s; if (kr > k * .4 && kr < k * 2.2) k = kr; }
+    return { h: ph * k, w: pw * k }; },
   /* 🎅🪂 where Santa is while he's with the sleigh: riding (only his name is drawn, over the sleigh) or parachuting down
      (his art: Santa hanging under his parachute, drawn so he's as tall as he stands; or his still picture under a
      drawn parachute in his team's colour), his name over the canopy. */
   sleighRider(g, t, now) { const L = t.sl, S = this.SL, H = this.H * this.bun(t), w = this.size(t).w; let nx, ny;
     if (L.ph < 3) { const q = this.sleigh; if (!q) return; nx = q.x - q.d * q.w * S.SEAT; ny = q.y - this.sleighSize(q.team, true).h / 2 - 44; }
     else { const P = this.chuteAt(t, now), A = this.sp("santa_" + t.team + "_chute"), a = this.sp(this.pf(t)), dir = (this.barrel && !this.barrel.boomAt ? (this.barrel.x >= L.lx ? 1 : -1) : L.d), pop = Math.min(1, (now - L.j.at) / 260);
-      g.save(); g.translate(P.x, P.y); if (dir < 0) g.scale(-1, 1); g.translate(0, -H * 2.5); g.rotate(P.sw); g.translate(0, H * 2.5);          // (he swings from the top of the canopy)
-      if (A) { const b = this.bunBox(A), u = b.u, n = A.frames || 1, i = Math.floor(now / (A.ms || 110)) % n, hh = H * 2.6 * (.35 + .65 * pop), k = hh / Math.max(1, (u.y1 - u.y0) * b.fh), ww = (u.x1 - u.x0) * b.fw * k;
+      const Z = this.chuteSize(t, A, a, H);
+      g.save(); g.translate(P.x, P.y); if (dir < 0) g.scale(-1, 1); g.translate(0, -Z.h * .96); g.rotate(P.sw); g.translate(0, Z.h * .96);          // (he swings from the top of the canopy)
+      if (A) { const b = this.bunBox(A), u = b.u, n = A.frames || 1, i = Math.floor(now / (A.ms || 110)) % n, hh = Z.h * (.35 + .65 * pop), ww = Z.w * (.35 + .65 * pop);
         g.drawImage(this.fr(A, i), u.x0 * b.fw, u.y0 * b.fh, (u.x1 - u.x0) * b.fw, (u.y1 - u.y0) * b.fh, -ww / 2, -hh, ww, hh); }
       else { const col = t.team === "blue" ? "#2563eb" : "#16a34a", R = H * .95 * pop, cy = -H * 1.75; g.lineJoin = "round";
         g.strokeStyle = "#e5e7eb"; g.lineWidth = 2.5; [-1, -.5, 0, .5, 1].forEach(f => { g.beginPath(); g.moveTo(f * R, cy); g.lineTo(f * w * .12, -H * .78); g.stroke(); });          // its lines, its canopy in stripes of his team's colour and white
         for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? "#f8fafc" : col; g.beginPath(); g.moveTo(0, cy); g.arc(0, cy, R, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); g.closePath(); g.fill(); }
         g.strokeStyle = "#0f172a"; g.lineWidth = 3; g.beginPath(); g.arc(0, cy, R, Math.PI, 0); g.closePath(); g.stroke();
         g.save(); g.translate(-w / 2, -this.GY); if (a) this.bunFrame(g, a, 0, w, H); else this.santaDrawn(g, t, w, H); g.restore(); }
-      g.restore(); nx = P.x; ny = P.y - H * 2.6 - 46; if (ny < 34) ny = P.y + 44; }          // (while his canopy is still above the top of the screen, his name is under his boots)
+      g.restore(); nx = P.x; ny = P.y - Z.h - 46; if (ny < 34) ny = P.y + 44; }          // (while his canopy is still above the top of the screen, his name is under his boots)
     g.save(); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif"; const nw = g.measureText(t.name).width / 2 + 20; nx = Math.max(nw, Math.min(2560 - nw, nx)); ny = Math.max(34, ny);
     g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, nx, ny); g.fillStyle = t.color; g.fillText(t.name, nx, ny); g.restore(); },
   /* 🐺 the wolf's drawn stand-in (until its art is made), facing right: a grey wolf with a pale chest and muzzle,
@@ -12644,7 +12652,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "d547454", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "29cd319", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
