@@ -1213,7 +1213,10 @@ const BITS_SOUND_DEFAULT = "chime";
 let bitSound = BITS_SOUND_DEFAULT;
 const MAX_GEMS = 1000;
 /* the bits pile: a height map of little columns along the floor, against a wall 50px from the right edge */
-const FLOOR = 1432, PILE_R = 2510, BIN = 12, PILE_L = 1300;
+// The bits pile: a free-standing mound to the left of where the right-hand fighter stands, so the two never overlap. The
+// gems land around PILE_C and roll down both sides; PILE_R is as far right as the pile may go (the widest fighter, a tank,
+// reaches left to about 2200, its barrel a little further): a big pile that gets there banks up against that line instead of spilling onto the fighter.
+const FLOOR = 1432, PILE_R = 2110, PILE_C = 1900, BIN = 12, PILE_L = 900;
 const HEIGHT = new Float32Array(Math.ceil((PILE_R - PILE_L) / BIN) + 2);
 const binOf = x => Math.max(0, Math.min(HEIGHT.length - 2, Math.floor((x - PILE_L) / BIN)));
 // where a gem comes to rest on the pile as it stands: it rolls down the slope from x to a stable spot. Returns [x, y]
@@ -1298,7 +1301,7 @@ function fireCannon(amount, color) {
       const firedBefore = fired;
       for (; fired < due; fired++) {
         // lob each gem so it lands on the pile against the right side
-        const g = rand(.3, .4), T = rand(58, 96), tx = PILE_R - Math.pow(Math.random(), 1.6) * 380, ty = 1360;
+        const g = rand(.3, .4), T = rand(58, 96), tx = Math.min(PILE_R - 24, PILE_C - 55 + (Math.random() + Math.random() + Math.random() - 1.5) * 150), ty = 1360;          // (aimed a little short: they carry on a way before they land)
         const big = n < 20 ? rand(1.1, 1.5) : n < 200 ? rand(.7, 1.05) : rand(.5, .8);
         GEMS.push({ x: mx, y: my, vx: (tx - mx) / T + rand(-1.2, 1.2), vy: (ty - my) / T - .5 * g * T, a: rand(0, 6.28), va: rand(-.25, .25),
           sz: 64 * big, spr: mine[fired] ? sprName : spr, g, state: "fly", bounced: false, scatterAt, ph: rand(0, 6.28) });
@@ -1341,7 +1344,7 @@ function drawGems(k) {
       if (m.x > PILE_R - m.sz * .3) { m.x = PILE_R - m.sz * .3; m.vx = -Math.abs(m.vx) * .3; }
       const top = FLOOR - HEIGHT[binOf(m.x)] - m.sz * .28;
       if (m.vy > 0 && m.y >= top) {
-        if (!m.bounced && m.vy > 7) { m.bounced = true; m.y = top; m.vy *= -.3; m.vx *= .5; m.va = rand(-.2, .2); }
+        if (!m.bounced && m.vy > 7) { m.bounced = true; m.y = top; m.vy *= -.3; m.vx = rand(-2.5, 2.5); m.va = rand(-.2, .2); }          // (a heavy little thud where it lands: it doesn't skid on across the floor)
         else settle(m);
       }
     } else if (m.state === "pile" || m.state === "drop") {
@@ -12307,7 +12310,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "9561f37", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "bbd6827", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
