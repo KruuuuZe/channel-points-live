@@ -9374,39 +9374,73 @@ const Tanks = {
        divein  the pool opens and it dives in (played once; placed on its first frame, which is it standing there)
        pool    just the pool, rippling (a loop, played for as long as it's under)
        comeup  it bursts out with the fish, gulps it, hops out, the pool closes (played once)
-     They're three separate pictures, so the overlay lines them up on the POOL: where the pool is on the screen is
-     measured from the end of the dive (its last frame is the pool alone), the pool loop is drawn to fit that exactly,
-     and the come-up starts with its own pool there (its first frame is the pool alone) at the penguin's true size
-     (measured from its last frame, where it's standing again), and as it hops out it's eased onto its real spot, so
-     nothing jumps. All three are made from one "look" picture of the penguin beside its pool, so it's the same pool.
-     With the dive and the come-up made but no pool loop, the end of the dive is held instead. Until the dive and the
-     come-up are both made, it's all drawn: a drawn pool, and its still picture doing the same things.
+     THE POOL NEVER CHANGES SIZE OR PLACE. The three are separate pictures, so the overlay lines them all up on the
+     pool: the dive is drawn with the penguin on its spot at its fighter size, and where that puts the pool on the
+     screen is measured from the picture itself (diveGeo: the pool's widest unbroken row, so splashes and bubbles don't
+     count). Then EVERY frame of all three is drawn with its own pool put exactly there (divePool: a frame whose pool
+     the art let drift a little is moved and sized back; one where no sensible pool is found is drawn as the rest). The pool appears by fading in at full size before the dive starts, and fades out after the come-up
+     (both using the pool loop, or the end of the dive if that isn't made), while the penguin stands there; as it
+     fades, the penguin settles from wherever the come-up left it onto its exact spot. All three are made from one
+     "look" picture of the penguin beside its pool, so it's the same pool, and in the art the pool is there, the same,
+     in every frame (it doesn't open or close in the pictures). Until the dive and the come-up are both made, it's all
+     drawn: a drawn pool, and its still picture doing the same things.
      t.idle.wait: how long it's under this time. open … close: how long each drawn part takes. */
   DIVE: { open: 500, dive: 800, up: 600, show: 500, gulp: 700, out: 650, close: 350 },
   diveLen(t) { const A = n => this.sp(this.pf(t) + "_" + n), dur = x => (x.frames || 1) * (x.ms || 120), I = t.idle, D = this.DIVE, a1 = A("divein"), a3 = A("comeup"); if (!I.wait) I.wait = rand(3000, 5000);
-    I.art3 = !!(a1 && a3); return I.art3 ? dur(a1) + I.wait + dur(a3) : D.open + D.dive + I.wait + D.up + D.show + D.gulp + D.out + D.close; },
+    I.art3 = !!(a1 && a3); return I.art3 ? D.open + dur(a1) + I.wait + dur(a3) + D.close : D.open + D.dive + I.wait + D.up + D.show + D.gulp + D.out + D.close; },
+  /* Measuring a diving picture, from its pixels (once; kept with the picture). pen: the penguin in one frame (penF): the
+     top of its head, the row its feet stand on, and its middle, taken from its own columns (the upper part of the
+     picture, where only the penguin is), so a pool beside it doesn't count. pool: the pool in the frames where it's
+     alone (refFs; all frames for the pool loop): its left and right ends along its widest unbroken row, and its
+     lowest row, so a stray drop or a bubble above it doesn't count. pf[i]: the same for every frame, looked for only
+     around where the pool is (so a penguin flying over it isn't taken for it). In the picture's own pixels. */
+  diveGeo(A, penF, refFs) { const key = "_dg" + penF; if (A[key]) return A[key]; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, b = this.bunBox(A);
+    const box = i => { const f = b.f[Math.max(0, Math.min(n - 1, i))]; return { x0: f.x0 * fw, x1: f.x1 * fw, y0: f.y0 * fh, y1: f.y1 * fh }; };
+    let pen = null, pool = null; const pf = new Array(n).fill(null), fs = (refFs || Array.from({ length: n }, (_, i) => i)).filter(i => i >= 0 && i < n);
+    try { const S = Math.min(1, 400 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch);
+      const d = z.getImageData(0, 0, c.width, ch).data, on = (f, x, y) => d[(y * c.width + f * cw + x) * 4 + 3] >= 120;
+      if (penF >= 0) { const f = penF; let top = -1, bot = -1; for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (on(f, x, y)) { if (top < 0) top = y; bot = y; break; }
+        if (top >= 0 && bot > top) { let c0 = cw, c1 = -1; const upTo = top + (bot - top) * .6; for (let y = top; y <= upTo; y++) for (let x = 0; x < cw; x++) if (on(f, x, y)) { if (x < c0) c0 = x; if (x > c1) c1 = x; }
+          let feet = -1; if (c1 >= c0) for (let y = ch - 1; y > top && feet < 0; y--) for (let x = c0; x <= c1; x++) if (on(f, x, y)) { feet = y; break; }
+          if (feet > top) pen = { top: top / S, feet: (feet + 1) / S, cx: (c0 + c1 + 1) / 2 / S }; } }
+      const widest = (f, y0, y1) => { let best = 0, bx0 = 0, bx1 = 0, by = 0; for (let y = Math.max(0, y0); y < Math.min(ch, y1); y++) { let run = 0; for (let x = 0; x <= cw; x++) { if (x < cw && on(f, x, y)) run++; else { if (run > best) { best = run; bx0 = x - run; bx1 = x; by = y; } run = 0; } } }
+        if (best <= cw * .08) return null; let bot = -1; for (let y = ch - 1; y >= 0 && bot < 0; y--) for (let x = bx0; x < bx1; x++) if (on(f, x, y)) { bot = y; break; } return { x0: bx0 / S, x1: bx1 / S, bot: (bot + 1) / S, row: by / S }; };
+      const ps = fs.map(f => widest(f, Math.floor(ch * .3), ch)).filter(Boolean);
+      if (ps.length) { const med = k => ps.map(q => q[k]).sort((p, q) => p - q)[Math.floor(ps.length / 2)]; pool = { x0: med("x0"), x1: med("x1"), bot: med("bot"), row: med("row") };
+        const band = (pool.x1 - pool.x0) * .2 * S, ry = pool.row * S; for (let f = 0; f < n; f++) pf[f] = widest(f, Math.floor(ry - band), Math.ceil(ry + band) + 1); } } catch (e) {}
+    // (nothing found that way: the plain outlines of those frames)
+    if (!pen) { const q = box(penF < 0 ? 0 : penF); pen = { top: q.y0, feet: q.y1, cx: (q.x0 + q.x1) / 2 }; }
+    if (!pool) { const q = box(fs.length ? fs[0] : 0); pool = { x0: q.x0, x1: q.x1, bot: q.y1 }; }
+    return A[key] = { pen, pool, pf, fw, fh }; },
+  // The pool in frame i of a diving picture: that frame's own, when the art has let it drift a little (so the frame can be
+  // drawn with its pool put back exactly); the picture's usual one when it's as good as the same, or when what was
+  // found there is too different to be the pool
+  divePool(G, i) { const r = G.pool, p = G.pf && G.pf[i], rw = Math.max(1, r.x1 - r.x0); if (!p) return r; const q = (p.x1 - p.x0) / rw, dc = Math.abs((p.x0 + p.x1) - (r.x0 + r.x1)) / 2 / rw, db = Math.abs(p.bot - r.bot) / rw;
+    return q < .85 || q > 1.18 || dc > .2 || db > .2 || (Math.abs(q - 1) < .015 && dc < .01 && db < .01) ? r : p; },
   diveDraw(g, t, now, I, a, w, H) { const A = n => this.sp(this.pf(t) + "_" + n), L = t.idle, D = this.DIVE, GY = this.GY, e = I.e, wait = L.wait || 4000, a1 = A("divein"), a2 = A("pool"), a3 = A("comeup");
-    if (L.art3 && a1 && a3) { const n1 = a1.frames || 1, m1 = a1.ms || 120, d1 = n1 * m1, n3 = a3.frames || 1, m3 = a3.ms || 140, b1 = this.bunBox(a1), P = this.bunPlace(a1, w, H, a, true, true);
-      // where the dive is drawn, and from its last frame (the pool alone) where the pool is on the screen
-      let X1, Y1, K1; if (P) { X1 = P.x; Y1 = P.y; K1 = P.k; } else { const f0 = b1.f[0]; K1 = H / Math.max(1, (f0.y1 - f0.y0) * b1.fh); X1 = w / 2 - (f0.x0 + f0.x1) / 2 * b1.fw * K1; Y1 = GY - f0.y1 * b1.fh * K1; }
-      let R = L.R; if (!R) { const fl = b1.f[n1 - 1], pw = (fl.x1 - fl.x0) * b1.fw * K1, ph = (fl.y1 - fl.y0) * b1.fh * K1;
-        R = L.R = pw > w * .3 && pw < w * 3 && ph < pw * .7 ? { cx: X1 + (fl.x0 + fl.x1) / 2 * b1.fw * K1, bot: Y1 + fl.y1 * b1.fh * K1, w: pw } : { cx: w * 1.5, bot: GY, w: w * .95 }; }          // (not a lone pool in that frame after all: where a pool would be)
-      if (e < d1) { g.drawImage(this.fr(a1, Math.min(n1 - 1, Math.floor(e / m1))), X1, Y1, b1.fw * K1, b1.fh * K1); return true; }
-      if (e < d1 + wait) { if (!a2) { g.drawImage(this.fr(a1, n1 - 1), X1, Y1, b1.fw * K1, b1.fh * K1); return true; }
-        const b2 = this.bunBox(a2), u = b2.u, k2 = R.w / Math.max(1, (u.x1 - u.x0) * b2.fw), i2 = Math.floor((e - d1) / (a2.ms || 130)) % (a2.frames || 1);
-        g.drawImage(this.fr(a2, i2), R.cx - (u.x0 + u.x1) / 2 * b2.fw * k2, R.bot - u.y1 * b2.fh * k2, b2.fw * k2, b2.fh * k2); return true; }
-      const b3 = this.bunBox(a3), i3 = Math.min(n3 - 1, Math.floor((e - d1 - wait) / m3)), f0 = b3.f[0], fl = b3.f[n3 - 1];
-      let k3 = H / Math.max(1, (fl.y1 - fl.y0) * b3.fh); { const pw3 = (f0.x1 - f0.x0) * b3.fw * k3; if (!(pw3 > R.w * .6 && pw3 < R.w * 1.6)) k3 = R.w / Math.max(1, (f0.x1 - f0.x0) * b3.fw); }          // (its true size, from it standing at the end; if that doesn't fit the pool, the pool's size)
-      const xs = R.cx - (f0.x0 + f0.x1) / 2 * b3.fw * k3, ys = R.bot - f0.y1 * b3.fh * k3, xe = w / 2 - (fl.x0 + fl.x1) / 2 * b3.fw * k3, ye = GY - fl.y1 * b3.fh * k3;
-      const fx = (e - d1 - wait) / m3, sl = Math.max(0, Math.min(1, (fx - (n3 - 7)) / 5)), ez = sl * sl * (3 - 2 * sl);          // (over its hop out: from "its pool on the pool" to "it on its spot")
-      g.drawImage(this.fr(a3, i3), xs + (xe - xs) * ez, ys + (ye - ys) * ez, b3.fw * k3, b3.fh * k3); return true; }
+    if (L.art3 && a1 && a3) { const n1 = a1.frames || 1, m1 = a1.ms || 120, d1 = n1 * m1, n3 = a3.frames || 1, m3 = a3.ms || 140, d3 = n3 * m3, G1 = this.diveGeo(a1, 0, [n1 - 1, n1 - 2]), G3 = this.diveGeo(a3, n3 - 1, [0]), G2 = a2 ? this.diveGeo(a2, -1, null) : null;
+      // the dive's first frame is drawn with the penguin at the fighter's size, standing on its spot. That fixes where the POOL is on the screen (R), for good
+      const K1 = H / Math.max(1, G1.pen.feet - G1.pen.top), X1 = w / 2 - G1.pen.cx * K1, Y1 = GY - G1.pen.feet * K1, p0 = this.divePool(G1, 0), R = { cx: X1 + (p0.x0 + p0.x1) / 2 * K1, bot: Y1 + p0.bot * K1, w: (p0.x1 - p0.x0) * K1 };
+      // every frame of every picture is drawn with ITS pool put exactly on R: the pool never changes size or place
+      const lock = (G, i) => { const q = this.divePool(G, i), k = R.w / Math.max(1, q.x1 - q.x0); return [R.cx - (q.x0 + q.x1) / 2 * k, R.bot - q.bot * k, k]; }, frame = (A, G, i) => { const [x, y, k] = lock(G, i); g.drawImage(this.fr(A, i), x, y, G.fw * k, G.fh * k); };
+      // the pool by itself (its loop; or the end of the dive, which is the pool alone): for appearing, waiting and going
+      const poolOnly = (al, tt) => { g.save(); g.globalAlpha *= al; if (a2) frame(a2, G2, Math.floor(tt / (a2.ms || 130)) % (a2.frames || 1)); else frame(a1, G1, n1 - 1); g.restore(); };
+      const still = (cxp, feet, sc) => { g.save(); g.translate(cxp, feet); g.scale(sc, sc); g.translate(-w / 2, -GY); if (a) this.bunFrame(g, a, 0, w, H); else this.penguinDrawn(g, t, w, H); g.restore(); };
+      // where the come-up leaves the penguin standing at its end, and how big
+      const [X3, Y3, k3] = lock(G3, n3 - 1), endX = X3 + G3.pen.cx * k3, endY = Y3 + G3.pen.feet * k3, endK = Math.max(.6, Math.min(1.6, (G3.pen.feet - G3.pen.top) * k3 / H));
+      const t0 = D.open, t1 = t0 + d1, t2 = t1 + wait, t3 = t2 + d3;
+      if (e < t0) { const u = e / D.open; poolOnly(u * u * (3 - 2 * u), e); still(w / 2, GY, 1); return true; }          // its pool appears (fading in, at its full size, in its place) while it stands there
+      if (e < t1) { frame(a1, G1, Math.min(n1 - 1, Math.floor((e - t0) / m1))); return true; }
+      if (e < t2) { poolOnly(1, e - t1); return true; }
+      if (e < t3) { frame(a3, G3, Math.min(n3 - 1, Math.floor((e - t2) / m3))); return true; }
+      { const u = Math.min(1, (e - t3) / D.close), z = u * u * (3 - 2 * u); poolOnly(1 - z, e - t3); still(endX + (w / 2 - endX) * z, endY + (GY - endY) * z, endK + (1 - endK) * z); return true; } }          // its pool fades away, and it settles onto its exact spot
     // all drawn: the pool, and its still picture
     const t1 = D.open, t2 = t1 + D.dive, t3 = t2 + wait, t4 = t3 + D.up, t5 = t4 + D.show, t6 = t5 + D.gulp, t7 = t6 + D.out, t8 = t7 + D.close, px = w * 1.5, cx = w / 2, cy = GY - H / 2;
     const seg = (a0, a1) => Math.max(0, Math.min(1, (e - a0) / (a1 - a0))), ease = u => u * u * (3 - 2 * u), pool = Math.min(ease(seg(0, t1)), 1 - ease(seg(t7, t8))), X = this.cx(t) + (t.s ? -1 : 1) * (px - cx), Y = this.sideY(t) + GY - 10;          // (X, Y: the pool on the screen, for its splashes)
     const splash = n => { for (let i = 0; i < n; i++) this.fx.push({ k: "spark", x: X + rand(-w * .3, w * .3), y: Y, vx: rand(-220, 220), vy: rand(-620, -180), at: now, life: rand(450, 900), c: ["#7dd3fc", "#bae6fd", "#e0f2fe", "#38bdf8"][i % 4] }); };
     if (e >= t2 && !L.s1) { L.s1 = 1; splash(34); } if (e >= t3 && !L.s2) { L.s2 = 1; splash(24); }
-    if (pool > 0) { g.save(); g.fillStyle = "#0369a1"; g.strokeStyle = "#e0f2fe"; g.lineWidth = 5; g.beginPath(); g.ellipse(px, GY - 7, w * .46 * pool, 13 * pool, 0, 0, 6.283); g.fill(); g.stroke();          // the pool, rings spreading on it, a bubble now and then while it's under
-      for (let j = 0; j < 2; j++) { const r = (e / 1100 + j * .5) % 1; g.strokeStyle = "rgba(186,230,253," + (1 - r).toFixed(2) + ")"; g.lineWidth = 2; g.beginPath(); g.ellipse(px, GY - 7, w * .46 * pool * r, 13 * pool * r, 0, 0, 6.283); g.stroke(); }
+    if (pool > 0) { g.save(); g.globalAlpha *= pool; g.fillStyle = "#0369a1"; g.strokeStyle = "#e0f2fe"; g.lineWidth = 5; g.beginPath(); g.ellipse(px, GY - 7, w * .46, 13, 0, 0, 6.283); g.fill(); g.stroke();          // the pool: always the same size, in the same place (it fades in and out); rings spreading on it, a bubble now and then while it's under
+      for (let j = 0; j < 2; j++) { const r = (e / 1100 + j * .5) % 1; g.strokeStyle = "rgba(186,230,253," + (1 - r).toFixed(2) + ")"; g.lineWidth = 2; g.beginPath(); g.ellipse(px, GY - 7, w * .46 * r, 13 * r, 0, 0, 6.283); g.stroke(); }
       if (e > t2 && e < t3) { const q = ((e - t2) / 700) % 1; g.strokeStyle = "rgba(224,242,254," + (1 - q).toFixed(2) + ")"; g.beginPath(); g.arc(px + Math.sin(Math.floor((e - t2) / 700) * 2.4) * w * .2, GY - 12 - q * 26, 3 + q * 5, 0, 6.283); g.stroke(); }
       g.restore(); }
     let dx = 0, dy = 0, rot = 0, show = true, fish = 0;
@@ -12830,7 +12864,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "5552a83", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "e56b724", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
