@@ -1458,9 +1458,13 @@ function doFollow(name, color) {
   fireworks([163, 230, 53], 4, 2600, 300, 1100); fireworks([168, 85, 247], 4, 2600, 1460, 2260);   // in the logo colors
   return 7600;
 }
-// (⚡ the bits alert is the electric thank-you now (BitThanks, further down). What it was before, the gem cannon firing
-// a gem for every bit and the name and THANK YOU spelled in gems, is kept below as doBitsGems, unused.)
-function doBits(name, amount, color) { return BitThanks.run(name, amount, color); }
+// (⚡ the bits alert: the cannon rolls in and lobs a gem for every bit onto the pile in the bottom-right corner, as it
+// always has, while the electric thank-you plays (BitThanks, further down). The name and THANK YOU are no longer
+// spelled in gems in the middle of the screen: that older version is kept below as doBitsGems, unused.)
+function doBits(name, amount, color) {
+  const shootMs = fireCannon(amount), ms = BitThanks.run(name, amount, color), c = $("#cannon"); clearTimeout(c._t);
+  c._t = setTimeout(() => { c.classList.remove("on"); $("#barrel").style.transform = ""; }, shootMs + 4200);          // (the cannon rolls away once it has finished firing)
+  return Math.max(ms, shootMs + 4000); }
 function doBitsGems(name, amount, color) {
   const now = performance.now();
   const shootMs = fireCannon(amount);                         // the real gems: one per bit, all over the screen
@@ -7679,11 +7683,41 @@ const BitGems = {
     return this.tints[k] = cv; },
   lazyNext() { const go = () => { const q = this.lazyQ[0]; if (!q) return; this.tinted(q[0], q[1], -1); this.lazyQ.shift(); if (this.lazyQ.length) this.lazyNext(); };
     if (window.requestIdleCallback) requestIdleCallback(() => setTimeout(go, 60), { timeout: 1500 }); else setTimeout(go, 300); },
+  /* 💎 keeping a gem's shape whatever it's doing. Each of a gem's animations is its own set of pictures, and they don't
+     all show the stone at the same size or in the same place in the frame (and some have stars, sparkles or rays round
+     it). So each sheet is measured once (facts): how wide the stone itself is (its girdle: the longest solid row,
+     which sparkles and stars don't add to), where that sits, and where its point stands; and every animation is then
+     drawn so its stone is exactly as wide as the resting gem's, in the same spot (fit). Before, each was fitted by
+     everything in its pictures, so a gem shrank or grew a little whenever an animation with extras round it played.
+     And frames that came out wrong are never shown (the frame before it is held instead): a blank or nearly blank
+     frame (the "flash"), one whose stone is cut off by the top or a side of its frame, and one that came out split
+     (its top at the bottom of the frame). An animation with more wrong frames than right ones isn't played at all. */
+  facts(sp) { if (sp._gf) return sp._gf; const had = ArtFacts.get(sp, "gem2"); if (had) return sp._gf = had; const n = sp.frames || 1; let F = null;
+    try { const S = Math.min(1, 128 / sp.h), cw = Math.max(1, Math.round(sp.w * S)), ch = Math.max(1, Math.round(sp.h * S)), cv = document.createElement("canvas"); cv.width = cw * n; cv.height = ch;
+      const x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(sp.img, 0, 0, cv.width, ch); const d = x.getImageData(0, 0, cv.width, ch).data, fr = [];
+      for (let f = 0; f < n; f++) { let ink = 0, run = 0, rx = cw / 2, y0 = -1, y1 = -1, gap = 0, edge = 0, topRun = 0;
+        for (let y = 0; y < ch; y++) { let any = false, r = 0, r0 = 0; for (let X = 0; X < cw; X++) { const on = d[(y * cv.width + f * cw + X) * 4 + 3] > 90; if (on) { ink++; any = true; if (!r) r0 = X; r++; if (r > run) { run = r; rx = r0 + r / 2; } if (X === 0 || X === cw - 1) edge++; } else r = 0; }
+          if (y === 0) topRun = run;
+          if (any) { if (y0 < 0) y0 = y; if (y1 >= 0 && y - y1 - 1 > gap) gap = y - y1 - 1; y1 = y; } }
+        fr.push({ ink, run, rx, y0, y1, gap, edge, topRun }); }
+      const med = k => { const v = fr.map(q => q[k]).filter(v => v >= 0).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 0; }, mInk = med("ink"), mRun = med("run"), mTop = med("y0");
+      const ok = fr.map(q => q.ink > mInk * .55 && q.run > mRun * .6 && !(q.y0 <= 0 && mTop > 2) && q.topRun < Math.max(4, mRun * .3) && !(q.y0 <= 1 && q.y1 >= ch - 2 && q.gap > ch * .12) && q.edge < ch * .25);
+      const first = ok.indexOf(true), good = ok.map((v, i) => { if (v) return i; for (let j = i - 1; j >= 0; j--) if (ok[j]) return j; return first; }), G = fr.filter((q, i) => ok[i]), mg = k => { const v = G.map(q => q[k]).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+      F = { run: mg("run") / S, cx: mg("rx") / S, bot: (mg("y1") + 1) / S, good, use: first >= 0 && G.length * 2 >= n }; } catch (e) { F = null; }
+    if (!F) return sp._gf = { run: 0, cx: sp.w / 2, bot: sp.h, good: Array.from({ length: n }, (v, i) => i), use: true };          // (couldn't be measured: shown as it is)
+    return sp._gf = ArtFacts.set(sp, "gem2", F); },
+  // where a sheet's frame is drawn for a gem W wide: [x, y, scale], the gem's point at (0, 0). The resting gem's own
+  // picture as before (by its whole outline); any other so its stone matches the resting one's.
+  fit(sp, W) { const base = ChefArt.sprites.gem_base, bb = Pirate.figOf(base || sp), kb = W / (bb.x1 - bb.x0); if (!base || sp === base) return [-(bb.x0 + bb.x1) / 2 * kb, -bb.y1 * kb, kb];
+    const B = this.facts(base), A = this.facts(sp), b = Pirate.figOf(sp), old = W / (b.x1 - b.x0);
+    if (!(B.run > 4 && A.run > 4)) return [-(b.x0 + b.x1) / 2 * old, -b.y1 * old, old];
+    const k = kb * B.run / A.run; if (!(k > old * .6 && k < old * 2.2)) return [-(b.x0 + b.x1) / 2 * old, -b.y1 * old, old];          // (a measurement that can't be right: as before)
+    return [(B.cx - (bb.x0 + bb.x1) / 2) * kb - A.cx * k, (B.bot - bb.y1) * kb - A.bot * k, k]; },
   artFrame(c, now) { const S = ChefArt.sprites; if (!S.gem_base) return null;
-    if (c.topSpin && S.gem_topspin && Math.abs(c.topSpin) > .08) { const sp = S.gem_topspin, n = sp.frames || 1;     // the spinning-top art, turning as fast as the gem spins
-      return [sp, ((Math.floor((c.roll || 0) / (Math.PI * 2) * n) % n) + n) % n]; }
-    if (c.anim) { const sp = S[c.anim.name]; if (sp) { const a = now - c.anim.at, f = Math.floor(a / (sp.ms || 100));
-        if (c.anim.once ? f < sp.frames : a < c.anim.dur) return [sp, c.anim.once ? f : f % sp.frames]; } c.anim = null; }
+    if (c.topSpin && S.gem_topspin && Math.abs(c.topSpin) > .08 && this.facts(S.gem_topspin).use) { const sp = S.gem_topspin, n = sp.frames || 1;     // the spinning-top art, turning as fast as the gem spins
+      return [sp, this.facts(sp).good[((Math.floor((c.roll || 0) / (Math.PI * 2) * n) % n) + n) % n]]; }
+    if (c.anim) { const sp = S[c.anim.name]; if (sp && this.facts(sp).use) { const a = now - c.anim.at, f = Math.floor(a / (sp.ms || 100));
+        if (c.anim.once ? f < sp.frames : a < c.anim.dur) return [sp, this.facts(sp).good[c.anim.once ? f : f % sp.frames]]; } c.anim = null; }          // (a wrong frame: the one before it is held)
     return [S.gem_base, 0]; },
   // one sheet coloured ahead of when it's needed (decoded in the background first: see Bmp)
   ahead(sp, col) { if (MIRROR || !sp || this.tints[(sp._id || (sp._id = ++this.ids)) + "/" + col]) return; const go = () => { try { this.tinted(sp, col); } catch (e) {} Bmp.soon(sp.img); }; Bmp.want(sp.img).then(go, go); },
@@ -7737,14 +7771,14 @@ const BitGems = {
   still(c, key, col, W, H, art, paint) { const base = col + "|" + W + "|" + c.name; if (!c._st || c._st.base !== base || c._st.m.size > 2) c._st = { base, m: new Map() };
     let C = c._st.m.get(key); if (C) return C;
     let x0 = -W / 2, x1 = W / 2, y0 = -H, y1 = 0;                                    // what it covers: the stone, the name, and the art's whole frame
-    if (art) { const sp = art[0], b = Pirate.figOf(sp), k = W / (b.x1 - b.x0), ax = -(b.x0 + b.x1) / 2 * k, ay = -b.y1 * k; x0 = Math.min(x0, ax); x1 = Math.max(x1, ax + sp.w * k); y0 = Math.min(y0, ay); y1 = Math.max(y1, ay + sp.h * k); }
+    if (art) { const sp = art[0], [ax, ay, k] = this.fit(sp, W); x0 = Math.min(x0, ax); x1 = Math.max(x1, ax + sp.w * k); y0 = Math.min(y0, ay); y1 = Math.max(y1, ay + sp.h * k); }
     const P = 48; C = document.createElement("canvas"); C._x = Math.floor(x0 - P); C._y = Math.floor(y0 - P); C.width = Math.ceil(x1 + P) - C._x; C.height = Math.ceil(y1 + P) - C._y;
     const x = C.getContext("2d"); x.translate(-C._x, -C._y); if (paint(x) === false) return null;      // (its art wasn't ready: drawn fresh until it is)
     c._st.m.set(key, C); return C; },
   paint(g, c, t, art, roll, sq, col, W, H, PAV, CR, tw, top, gird) { let ok = true; g.save(); g.scale(sq, 1);
     if (art) { let [sp, f] = art, T = this.tinted(sp, col, t); if (!T) { ok = false; sp = ChefArt.sprites.gem_base; f = 0; T = this.tinted(sp, col, t); } if (!T) return false;
-      const b = Pirate.figOf(sp), k = W / (b.x1 - b.x0), r = T._r || 1;
-      g.shadowColor = col; g.shadowBlur = 20; g.drawImage(T, f * sp.w * r, 0, sp.w * r, sp.h * r, -(b.x0 + b.x1) / 2 * k, -b.y1 * k, sp.w * k, sp.h * k); g.shadowBlur = 0; }
+      const [ax, ay, k] = this.fit(sp, W), r = T._r || 1;          // (its stone the same size, in the same place, as the resting gem's)
+      g.shadowColor = col; g.shadowBlur = 20; g.drawImage(T, f * sp.w * r, 0, sp.w * r, sp.h * r, ax, ay, sp.w * k, sp.h * k); g.shadowBlur = 0; }
     else {
       const hw = W / 2, N = 8;
       // pavilion: long facets from the girdle down to the point
@@ -7820,7 +7854,7 @@ const BitGems = {
           // every few seconds it plays one of its little animations: which one is picked a turn ahead, so its sheet can be
           // coloured (and decoded) in the meantime instead of on the animation's first frame
           if (!c.anim && now > (c.fxAt || 0)) { c.fxAt = now + rand(5000, 12000); if (c.fxAt0 && c.fxNext && ChefArt.sprites[c.fxNext]) this.play(c, c.fxNext); c.fxAt0 = 1;
-            const have = this.IDLE.filter(n => ChefArt.sprites[n]); c.fxNext = have.length ? have[Math.floor(Math.random() * have.length)] : null; if (c.fxNext) this.ahead(ChefArt.sprites[c.fxNext], this.col(c)); }
+            const have = this.IDLE.filter(n => ChefArt.sprites[n] && this.facts(ChefArt.sprites[n]).use); c.fxNext = have.length ? have[Math.floor(Math.random() * have.length)] : null; if (c.fxNext) this.ahead(ChefArt.sprites[c.fxNext], this.col(c)); }
           // resting: a settling wobble that dies away, then a gentle rock
           c.wob = (c.wob || 0) * Math.pow(.97, dt); c.tilt = c.wob * Math.cos((now - c.born) / 130) + Math.sin(now / 1400 + c.born) * .025;
           c.y = this.FLOOR - this.drop(c, c.tilt);
@@ -12149,7 +12183,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "b2e5f64", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a44faa0", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
