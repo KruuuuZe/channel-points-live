@@ -9356,7 +9356,7 @@ const Tanks = {
     if (t.skin === "santa") this.sleighGo(t, now, true);
     this.slots[s] = null; this.saveOut(); this.start(); },
   /* 🎅🛷 Santa's !crush: he arrives by sleigh. His sleigh and reindeer fly across the TOP of the screen (from his side to
-     the other; eight reindeer, in four pairs), come back the other way across the MIDDLE, and as they pass the middle of the screen Santa jumps out
+     the other; nine reindeer: four pairs and one leading), come back the other way across the MIDDLE, and as they pass the middle of the screen Santa jumps out
      and parachutes down to the ground; the empty sleigh flies on off the screen and is done. Santa lands, and from
      there it's his usual !crush: he strolls to the oil barrel (whichever way it is) and smashes it, and walks on off
      that side (no barrel: he walks on the way he was going).
@@ -9366,7 +9366,7 @@ const Tanks = {
      Art (Santa tab): santa_<team>_sleigh (Santa driving, a flying loop), santa_<team>_sleigh_empty (the same with
      nobody in it), santa_<team>_chute (Santa hanging under his parachute, a loop); drawn stand-ins until they're made.
      No sound. The same on the touchpad copy (it runs the same steps). */
-  SL: { W: 1700, V: 900, Y1: 290, Y2: 690, GAP: 500, FALL: 2700, SEAT: .35 },          // (W: the whole team, sleigh and four pairs of reindeer, nose to tail; SEAT: how far behind its middle Santa sits)
+  SL: { W: 1850, V: 930, Y1: 290, Y2: 690, GAP: 500, FALL: 2700, SEAT: .37 },          // (W: the whole team, sleigh, four pairs of reindeer and the lead one, nose to tail; SEAT: how far behind its middle Santa sits)
   sleigh: null,
   sleighGo(t, now, walkOff) { const d = t.s ? -1 : 1; t.sl = { ph: walkOff ? 0 : 1, d }; t.salv = null;
     if (walkOff) t.v = -d * this.CSPEED * 1.3; else this.sleighIn(t, d, this.SL.Y1); },
@@ -10347,7 +10347,7 @@ const Tanks = {
     g.fillStyle = "#b91c1c"; g.beginPath(); g.rect(-w * .38, -H * .03, w * .76, H * .04); g.fill(); g.stroke();
     g.fillStyle = "rgba(255,255,255,.3)"; g.beginPath(); g.rect(-w * .2, -H * .3, w * .08, H * .24); g.fill();
     g.strokeStyle = "#9ca3af"; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, w * .34, .15, Math.PI - .15); g.stroke(); g.restore(); },
-  /* 🎅🛷 Santa's sleigh and his eight reindeer (his !crush: see sleighGo), facing the way it flies, bobbing a little. Its art (a
+  /* 🎅🛷 Santa's sleigh and his nine reindeer (his !crush: see sleighGo), facing the way it flies, bobbing a little. Its art (a
      flying loop, with Santa driving or with nobody in it), sized to SL.W across; or drawn. */
   sleighDraw(g, q, now) { const S = this.SL, A = this.sp("santa_" + q.team + (q.rider ? "_sleigh" : "_sleigh_empty")) || this.sp("santa_" + q.team + "_sleigh"), y = q.y + Math.sin((now - q.t0) / 290) * 12, tilt = Math.cos((now - q.t0) / 290) * .025;
     g.save(); g.translate(q.x, y); if (q.d < 0) g.scale(-1, 1); g.rotate(tilt);
@@ -10355,12 +10355,12 @@ const Tanks = {
       g.drawImage(this.fr(A, i), u.x0 * b.fw, u.y0 * b.fh, (u.x1 - u.x0) * b.fw, (u.y1 - u.y0) * b.fh, -S.W / 2, -(u.y1 - u.y0) * b.fh * k / 2, S.W, (u.y1 - u.y0) * b.fh * k); }
     else this.sleighDrawn(g, q, now);
     g.restore(); },
-  // (drawn: eight reindeer in four pairs galloping in front (Dasher and Dancer leading, then Prancer and Vixen, Comet
-  // and Cupid, Donner and Blitzen nearest the sleigh), each pair side by side so the far one shows just behind the near
+  // (drawn: nine reindeer galloping in front: one out ahead on its own, leading, then eight in four pairs (Dasher and
+  // Dancer, then Prancer and Vixen, Comet and Cupid, Donner and Blitzen nearest the sleigh), each pair side by side so the far one shows just behind the near
   // one, every one in a harness of the team's colour; the red sleigh on gold runners behind, a gift sack in it; Santa
   // driving, unless he's jumped)
-  sleighDrawn(g, q, now) { const W = 900, k0 = this.SL.W / 1300; g.scale(k0, k0); g.translate(-211, 0); const col = q.team === "blue" ? "#2563eb" : "#16a34a", ph = now / 110; g.lineJoin = g.lineCap = "round";
-    g.strokeStyle = "#7c2d12"; g.lineWidth = 4; g.beginPath(); g.moveTo(-W * .17, -20); g.lineTo(W * .12, -8); g.lineTo(726 + W * .05, -8); g.stroke();          // the reins, along the whole line
+  sleighDrawn(g, q, now) { const W = 900, k0 = this.SL.W / 1500; g.scale(k0, k0); g.translate(-311, 0); const col = q.team === "blue" ? "#2563eb" : "#16a34a", ph = now / 110; g.lineJoin = g.lineCap = "round";
+    g.strokeStyle = "#7c2d12"; g.lineWidth = 4; g.beginPath(); g.moveTo(-W * .17, -20); g.lineTo(W * .12, -8); g.lineTo(926 + W * .05, -8); g.stroke();          // the reins, along the whole line
     const deer = (x, y, ph1, far) => { const gal = Math.sin(ph1), body = far ? "#74491f" : "#8a5a2b"; g.save(); g.translate(x, y);
       g.strokeStyle = far ? "#4a2a10" : "#5b3413"; g.lineWidth = 9; [[-.045, 1], [-.02, -1], [.03, -1], [.055, 1]].forEach(([dx, sg]) => { g.beginPath(); g.moveTo(W * dx, 12); g.lineTo(W * dx + sg * gal * 26, 66 - Math.abs(gal) * 10); g.stroke(); });          // legs
       g.fillStyle = body; g.strokeStyle = "#3f2410"; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, W * .075, 26, 0, 0, 6.283); g.fill(); g.stroke();          // body, neck, head
@@ -10370,6 +10370,7 @@ const Tanks = {
       g.fillStyle = "#1c1008"; g.beginPath(); g.arc(W * .13, -50, 6, 0, 6.283); g.fill(); g.fillStyle = "#0f172a"; g.beginPath(); g.arc(W * .108, -60, 3.5, 0, 6.283); g.fill();          // nose, eye
       g.strokeStyle = col; g.lineWidth = 8; g.beginPath(); g.moveTo(W * .058, -18); g.lineTo(W * .07, 10); g.stroke(); g.fillStyle = "#fde047"; g.beginPath(); g.arc(W * .072, 12, 5, 0, 6.283); g.fill(); g.restore(); };          // its harness collar in the team's colour, a gold bell on it
     for (let i = 0; i < 4; i++) { const x = 126 + i * 200; deer(x + 30, -16, ph + i * 1.3 + .9, true); deer(x, 0, ph + i * 1.3, false); }
+    deer(926, -6, ph + 5.2, false);          // (and one more out in front on its own, leading: just like the rest)
     g.strokeStyle = "#eab308"; g.lineWidth = 8; g.beginPath(); g.moveTo(-W * .46, 62); g.lineTo(-W * .16, 62); g.quadraticCurveTo(-W * .1, 60, -W * .1, 30); g.stroke();          // the sleigh: its runner, its body, its trim
     g.lineWidth = 5; g.beginPath(); g.moveTo(-W * .4, 62); g.lineTo(-W * .4, 40); g.moveTo(-W * .22, 62); g.lineTo(-W * .22, 40); g.stroke();
     g.fillStyle = "#b91c1c"; g.strokeStyle = "#7f1d1d"; g.lineWidth = 3; g.beginPath(); g.moveTo(-W * .47, -34); g.quadraticCurveTo(-W * .49, 42, -W * .4, 42); g.lineTo(-W * .2, 42); g.quadraticCurveTo(-W * .13, 40, -W * .14, -6); g.lineTo(-W * .19, -6); g.lineTo(-W * .2, 12); g.lineTo(-W * .4, 12); g.lineTo(-W * .42, -34); g.closePath(); g.fill(); g.stroke();
@@ -12636,7 +12637,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2b7d3d0", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "cacb8da", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
