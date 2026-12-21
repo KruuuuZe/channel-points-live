@@ -309,18 +309,22 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 #storebox{position:absolute;left:0;top:0;width:2560px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-260px);transition:opacity .4s,transform .45s cubic-bezier(.2,.8,.2,1);overflow:hidden;padding:6px 0 14px}
 #storebox.on{opacity:1;transform:none}
 #storebox.sand{transition:none}
-#storebox.on ~ #salvbar,body.storeon #salvbar{top:355px}          /* (bubbles along the top move down under the store banner while it shows) */
+#storebox.on ~ #salvbar,body.storeon #salvbar{top:413px}          /* (bubbles along the top move down under the store banner while it shows) */
 #storebox .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
-#storebox .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center}
+#storebox .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center;gap:26px}
 #storebox .srow + .srow{border-top:2px solid #1fd15e55}
-#storebox .in{flex:none;display:flex;align-items:center;gap:34px;white-space:nowrap;transform-origin:0 50%}
-#storebox .it{display:flex;align-items:center;gap:12px}
+#storebox .vp{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}          /* (a row's window: four things across) */
+#storebox .vp.sc{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%)}
+#storebox .tr{display:flex;align-items:center;height:100%;will-change:transform}
+#storebox .it{flex:none;box-sizing:border-box;padding:0 10px 0 16px;display:flex;align-items:center}
+#storebox .iti{display:inline-flex;align-items:center;gap:12px;white-space:nowrap;transform-origin:0 50%;flex:none}
 #storebox .no{font:900 44px/1 "Segoe UI",Arial,sans-serif;color:#b6f23c;text-shadow:0 0 12px #65a30d}
 #storebox .ic{width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;filter:drop-shadow(0 0 10px #a855f7aa)} #storebox .ic img{width:100%;height:100%;object-fit:contain}
 #storebox .nm{font:900 40px/1 "Segoe UI",Arial,sans-serif;color:#eef7d8;text-shadow:0 3px 0 #000}
 #storebox .co{font:900 36px/1 "Segoe UI",Arial,sans-serif;color:#c084fc;text-shadow:0 0 10px #7c3aed}
-#storebox .hd{font:900 44px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000);line-height:1.05;font-size:38px}
-#storebox .how{font:800 30px/1.2 "Segoe UI",Arial,sans-serif;color:#c084fc;margin-left:auto} #storebox .how b{color:#b6f23c}
+#storebox .hd{flex:none;white-space:nowrap;font:900 44px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000);line-height:1.05;font-size:38px}
+#storebox .how{flex:none;font:800 30px/1.2 "Segoe UI",Arial,sans-serif;color:#c084fc;white-space:nowrap}
+#storebox .srow.hw{height:58px;justify-content:center}          /* (how to buy and use: one line along the bottom) */ #storebox .how b{color:#b6f23c}
 #storebox .dot{width:12px;height:12px;border-radius:50%;background:#1fd15e;box-shadow:0 0 12px #1fd15e;flex:none}
 .sfx-hit{position:absolute;pointer-events:none;transform:translate(-50%,-70%);z-index:9}
 #scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
@@ -502,7 +506,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
 #salvbar .sb,#minebar .sb,.sbsh .sb{display:flex;align-items:center;gap:12px;padding:10px 22px;border-radius:999px;background:#0d0b17e6;border:3px solid var(--uc);box-shadow:0 0 18px var(--uc);font:900 30px/1 "Segoe UI",sans-serif;color:#f5f2ff;white-space:nowrap}
 #salvbar .sb b,#minebar .sb b,.sbsh .sb b{color:var(--uc);text-shadow:0 0 10px var(--uc)} #salvbar .sb svg{width:40px;height:40px} #salvbar .sb small,#minebar .sb small,.sbsh .sb small{font-size:22px;color:#cfc59a;font-weight:800}
 /* !mine: the same bubbles stacked down the left side, one for each item owned (.hd: the small one on top with their name); .sbsh: a bubble breaking into pieces */
-#minebar{position:absolute;left:30px;top:205px;transform-origin:0 0;transition:top .4s,transform .3s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:420px}
+#minebar{position:absolute;left:30px;top:205px;transform-origin:0 0;transition:top .4s,transform .3s;display:flex;flex-direction:column;align-items:flex-start;gap:10px;pointer-events:none;z-index:11} body.storeon #minebar{top:478px}
 #minebar .sb .ic,.sbsh .sb .ic{font-size:34px;line-height:1;display:flex;align-items:center} #minebar .sb .ic img,.sbsh .sb .ic img{height:42px;width:auto;display:block}
 #minebar .sb.hd,.sbsh .sb.hd{font-size:24px;padding:7px 18px} #minebar .sb svg,.sbsh .sb svg{width:30px;height:30px} .sbsh{position:absolute;pointer-events:none;z-index:11}
 #flakloot{position:absolute;inset:0;pointer-events:none;z-index:10} #flakloot .loot .who{margin-right:6px}
@@ -3263,34 +3267,47 @@ const Store = {
     say(); b.append(el("b", null, name), tx); box.append(b); const iv = setInterval(say, 250);
     b.animate([{ transform: "translateY(-40px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1, offset: .06 }, { transform: "none", opacity: 1, offset: .92 }, { transform: "translateY(-20px)", opacity: 0 }], { duration: 5000, easing: "ease-out", fill: "forwards" });
     setTimeout(() => { clearInterval(iv); b.remove(); }, 5050); },
-  // !store: a still banner drops in along the very top: row 1 the tank kill effects, row 2 the scroop effects (numbered,
-  // icon, price), with how to buy / use at the end of each row; after 10 seconds it turns to sand and falls away
+  /* !store: a banner drops in along the very top, in three rows: the tank kill effects, the scroop effects, the tank
+     fighters (each thing numbered, with its icon and price), a row's title at its left end; and how to buy and use in
+     one line along the bottom. A row shows FOUR things at a time, in four equal columns. A row with more than four waits 3 seconds on its
+     first four, then slides slowly to the left (about 1.8 seconds a thing) until its last one is in view, and stops
+     there. The banner stays until every row has shown everything: once the last thing is in view it stays 5 seconds
+     more, then turns to sand and falls away (10 seconds in all if no row has more than four). */
+  PER: 4, HOLD0: 3000, STEP: 1800, LAST: 5000,
   show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []);
     const box = $("#storebox"); if (!box) return; const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
     clearTimeout(this.t); clearInterval(this.st); box.classList.remove("sand", "on"); box.style.webkitMaskImage = box.style.maskImage = "";
-    const row = (title, kind, how) => { let h = '<div class="srow"><div class="in"><span class="hd">' + title + '</span>';
+    const row = (title, kind) => { let h = '<div class="srow"><span class="hd">' + title + '</span><div class="vp"><div class="tr">';
       this.ITEMS.forEach((it, i) => { if (!kind.split(",").includes(it.kind)) return; const a = ok(it.icon);
-        h += '<span class="it"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + "</span></span>"; });
-      return h + '<span class="how">' + how + "</span></div></div>"; };
-    box.innerHTML = '<div class="bx"></div>' + row("💥 TANK KILL<br>EFFECTS", "kill", "Buy: <b>!buy #</b> · e.g. <b>!buy 1</b><br>Prices are in salvage") +
-      row("🔨 SCROOP<br>EFFECTS", "scroop", "<b>!use #</b> to switch · <b>!mine</b><br><b>!off</b> / <b>!random</b> tank or scroop") +
-      row("🎖 TANK<br>FIGHTERS", "skin", "Fight as it instead of a tank<br><b>!use #</b> to switch · <b>!off skin</b> for a tank");       // (the 10,000 ones: a third row)
-    // each row made to fit the width (shrunk a little if it's too long), with the how-to pushed to the right end
-    { const rows = [...box.querySelectorAll(".in")], room = 2560 - 72; rows.forEach(r => r.style.width = "max-content");
-      const k = Math.min(1, ...rows.map(r => room / r.scrollWidth));             // (both rows the same size)
-      rows.forEach(r => { r.style.width = room / k + "px"; if (k < 1) r.style.transform = "scale(" + k.toFixed(3) + ")"; }); }
+        h += '<span class="it"><span class="iti"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + "</span></span></span>"; });
+      return h + "</div></div></div>"; };
+    box.innerHTML = '<div class="bx"></div>' + row("💥 TANK KILL<br>EFFECTS", "kill") + row("🔨 SCROOP<br>EFFECTS", "scroop") + row("🎖 TANK<br>FIGHTERS", "skin") +       // (the 10,000 ones: a third row)
+      '<div class="srow hw"><span class="how">Buy: <b>!buy #</b> (e.g. <b>!buy 1</b>) · prices are in salvage · <b>!use #</b> to switch · <b>!off</b> / <b>!random</b> tank or scroop · <b>!off skin</b> for a tank · <b>!mine</b></span></div>';
+    // the rows line up: every title the same width, so the windows beside them match; each thing gets a quarter of its
+    // window, and all of them are drawn at one size: the size at which the longest of them fits its quarter
+    const rows = [...box.querySelectorAll(".srow:not(.hw)")], hdW = Math.ceil(Math.max(...rows.map(r => r.querySelector(".hd").getBoundingClientRect().width))) + 2; let extraMax = 0, k = 1;
+    rows.forEach(r => { r.querySelector(".hd").style.width = hdW + "px"; });
+    rows.forEach(r => { const vp = r.querySelector(".vp"), its = [...r.querySelectorAll(".it")], slot = vp.clientWidth / this.PER; r._slot = slot; r._extra = Math.max(0, its.length - this.PER); extraMax = Math.max(extraMax, r._extra);
+      its.forEach(it => { it.style.width = slot + "px"; k = Math.min(k, (slot - 26) / Math.max(1, it.firstChild.offsetWidth)); }); });
+    if (k < 1) box.querySelectorAll(".iti").forEach(q => q.style.transform = "scale(" + k.toFixed(3) + ")");
+    { const hw = box.querySelector(".hw .how"), kh = Math.min(1, (2560 - 90) / Math.max(1, hw.offsetWidth)); if (kh < 1) hw.style.transform = "scale(" + kh.toFixed(3) + ")"; }
+    // a row with more than four: it slides left to show the rest (all such rows take the same time, so they arrive together)
+    const move = extraMax * this.STEP;
+    rows.forEach(r => { if (!r._extra) return; r.querySelector(".vp").classList.add("sc"); r.querySelector(".tr").animate([{ transform: "none" }, { transform: "translateX(" + (-r._extra * r._slot).toFixed(1) + "px)" }], { duration: move, delay: this.HOLD0, easing: "ease-in-out", fill: "both" }); });
     void box.offsetWidth; box.classList.add("on"); document.body.classList.add("storeon");
-    this.t = setTimeout(() => this.sand(box), 10000); },                                              // (shows for 10 seconds)
-  // the banner turns to grains of sand from the top down, and they fall away
+    this.t = setTimeout(() => this.sand(box), extraMax ? this.HOLD0 + move + this.LAST : 10000); },          // (5 seconds after the last thing has come into view)
+  // the banner turns to grains of sand from the very top of the screen down, and they pour away: nearly every little
+  // square of it becomes a grain (mostly in the banner's bright colours, so the fall shows over anything), starting to
+  // drop slowly, so sand is falling from the top edge the whole time rather than the top going blank first
   sand(box) { const H = box.offsetHeight, CW = 10, GW = 256, GH = Math.ceil(H / CW), cv = document.createElement("canvas"); cv.width = GW; cv.height = GH;
     const g2 = cv.getContext("2d"), when = new Float32Array(GW * GH);
-    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) when[y * GW + x] = (y / GH) * .5 + Math.random() * .5;      // (top first, grain by grain)
-    const PAL = ["#120c22", "#1c1335", "#120c22", "#b6f23c", "#1fd15e", "#c084fc", "#7c3aed", "#eef7d8"], T = 1700, t0 = performance.now(); let last = 0;
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) when[y * GW + x] = (y / GH) * .62 + Math.random() * .38;      // (the very top first, grain by grain, working down)
+    const PAL = ["#1c1335", "#2a1d4e", "#b6f23c", "#b6f23c", "#1fd15e", "#c084fc", "#c084fc", "#7c3aed", "#eef7d8", "#eef7d8"], T = 1900, t0 = performance.now(), DENS = MIRROR ? .35 : .8; let last = 0;
     box.classList.add("sand"); clearInterval(this.st);
     this.st = setInterval(() => { const t = Math.min(1, (performance.now() - t0) / T); g2.clearRect(0, 0, GW, GH); g2.fillStyle = "#fff";
       for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const w = when[y * GW + x];
         if (w > t) g2.fillRect(x, y, 1, 1);
-        else if (w > last && Math.random() < .3) P.push({ type: "sand", x: x * CW + rand(0, CW), y: y * CW + rand(0, CW), vx: rand(-.5, .5), vy: rand(0, 1.2), g: rand(.25, .4), s: rand(3, 6), c: PAL[Math.floor(Math.random() * PAL.length)], life: 0, max: rand(1600, 2600) }); }
+        else if (w > last && Math.random() < DENS) P.push({ type: "sand", x: x * CW + rand(0, CW), y: y * CW + rand(0, CW), vx: rand(-.5, .5), vy: rand(0, .7), g: rand(.1, .24), s: rand(4, 7), c: PAL[Math.floor(Math.random() * PAL.length)], life: 0, max: rand(2400, 3600) }); }
       last = t; const url = "url(" + cv.toDataURL() + ")"; box.style.webkitMaskImage = box.style.maskImage = url; box.style.webkitMaskSize = box.style.maskSize = "100% " + GH * CW + "px"; box.style.webkitMaskRepeat = box.style.maskRepeat = "no-repeat"; kick();
       if (t >= 1) { clearInterval(this.st); box.classList.remove("on"); document.body.classList.remove("storeon"); setTimeout(() => { box.classList.remove("sand"); box.style.webkitMaskImage = box.style.maskImage = ""; }, 60); } }, 50); },
   // ---- a Fire / Lightning Scroop hit: a burst of flame or a crackle of lightning where the hammer lands (its art if made)
@@ -12360,7 +12377,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "0406e51", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "c770193", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
