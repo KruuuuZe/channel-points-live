@@ -1266,7 +1266,7 @@ function fireCannon(amount) {
   cannon.classList.add("on");
   let fired = 0, aim = -40;
   const start = performance.now() + 700;            // let the cannon roll in first
-  Sound.bowls(.7);                                  // 🥣 as it starts firing: a singing bowl, three taps a second apart, rising (instead of a chime for every gem)
+  Sound.bowls(.7);                                  // 🥣 as it starts firing: a singing bowl at 432 Hz, three taps a second apart (instead of a chime for every gem)
   const scatterAt = start + D + rand(30000, 60000);  // the pile stays 30-60 seconds, then scatters
   const shoot = () => {
     const now = performance.now();
@@ -1863,9 +1863,8 @@ const Sound = {
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v * vol, t + .018); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
       o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + .05); });
     this.burst(t, .05, .018 * vol, "bandpass", f * 3, f * 2); },
-  // the bits cannon's sound: three taps of the bowl, a second apart, each a step higher, tuned to 432 Hz: 288, 360 and
-  // 432 Hz (432 × 2/3, × 5/6, × 1: a pure major chord climbing to 432 itself)
-  bowls(delay = 0) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; [288, 360, 432].forEach((f, i) => this.bowl(t + i, f, .55)); },          // (a little quieter than a bowl at full: .55)
+  // the bits cannon's sound: three taps of the bowl, a second apart, all three at 432 Hz (the same note each time)
+  bowls(delay = 0) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; [432, 432, 432].forEach((f, i) => this.bowl(t + i, f, .55)); },          // (a little quieter than a bowl at full: .55)
   /* soothing sounds for gems leaving the bits cannon (the older per-gem sounds: no longer used by the cannon) */
   NOTES: [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760],
   lastBit: 0,
@@ -12254,7 +12253,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f15bbb3", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "1ac6c7e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
