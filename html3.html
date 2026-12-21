@@ -1258,9 +1258,13 @@ function gemWord(text, cy, startAt, holdUntil, hex, maxW = 2100) {
   kick();
 }
 /* bits shoot out of a cannon on the left, arcing all over the screen */
-function fireCannon(amount) {
+/* (half of the gems are the cheerer's own name colour, the other half the bit colour for the amount: which gem is
+   which is shuffled afresh every time, so the two colours are sprinkled all through the spray and no two sprays look
+   alike. No name colour (an anonymous cheer): the default purple the alert writes their name in.) */
+function fireCannon(amount, color) {
   const n = Math.min(MAX_GEMS, Math.max(1, Math.round(amount)));
-  const hex = bitColor(amount), spr = gemSprite(hex);
+  const hex = bitColor(amount), spr = gemSprite(hex), nameHex = toHex(bright(color || "#b26bff")), sprName = gemSprite(nameHex);
+  const mine = Array.from({ length: n }, (v, i) => i < Math.round(n / 2 + (n % 2 ? rand(-.5, .5) : 0))); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mine[i], mine[j]] = [mine[j], mine[i]]; }
   const D = Math.max(700, Math.min(3600, n * 14));
   const cannon = $("#cannon"), barrel = $("#barrel");
   cannon.classList.add("on");
@@ -1283,12 +1287,12 @@ function fireCannon(amount) {
         const g = rand(.3, .4), T = rand(58, 96), tx = PILE_R - Math.pow(Math.random(), 1.6) * 380, ty = 1360;
         const big = n < 20 ? rand(1.1, 1.5) : n < 200 ? rand(.7, 1.05) : rand(.5, .8);
         GEMS.push({ x: mx, y: my, vx: (tx - mx) / T + rand(-1.2, 1.2), vy: (ty - my) / T - .5 * g * T, a: rand(0, 6.28), va: rand(-.25, .25),
-          sz: 64 * big, spr, g, state: "fly", bounced: false, scatterAt, ph: rand(0, 6.28) });
+          sz: 64 * big, spr: mine[fired] ? sprName : spr, g, state: "fly", bounced: false, scatterAt, ph: rand(0, 6.28) });
       }
       // (no sound per gem any more: the singing bowl above is the cannon's sound)
       // muzzle flash and smoke
       for (let i = 0; i < 14; i++) P.push({ type: "spark", x: mx, y: my, vx: Math.cos(rad) * rand(2, 9) + rand(-2, 2), vy: Math.sin(rad) * rand(2, 9) + rand(-2, 2),
-        life: 0, max: rand(200, 450), c: Math.random() < .5 ? [255, 236, 170] : hexRgb(hex), s: rand(3, 7), drag: .9, g: 0 });
+        life: 0, max: rand(200, 450), c: Math.random() < .5 ? [255, 236, 170] : hexRgb(Math.random() < .5 ? nameHex : hex), s: rand(3, 7), drag: .9, g: 0 });
       for (let i = 0; i < 4; i++) P.push({ type: "spark", x: mx, y: my, vx: rand(-1, 2), vy: rand(-2, -.4), life: 0, max: rand(500, 900),
         c: [150, 140, 180], s: rand(16, 30), drag: .97, g: -.01 });
       kick();
@@ -1461,7 +1465,7 @@ function doFollow(name, color) {
 // always has, while the electric thank-you plays (BitThanks, further down). The name and THANK YOU are no longer
 // spelled in gems in the middle of the screen: that older version is kept below as doBitsGems, unused.)
 function doBits(name, amount, color) {
-  const shootMs = fireCannon(amount), ms = BitThanks.run(name, amount, color), c = $("#cannon"); clearTimeout(c._t);
+  const shootMs = fireCannon(amount, color), ms = BitThanks.run(name, amount, color), c = $("#cannon"); clearTimeout(c._t);
   c._t = setTimeout(() => { c.classList.remove("on"); $("#barrel").style.transform = ""; }, shootMs + 4200);          // (the cannon rolls away once it has finished firing)
   return Math.max(ms, shootMs + 4000); }
 function doBitsGems(name, amount, color) {
@@ -12266,7 +12270,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "57dc35b", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "b68e1e2", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
