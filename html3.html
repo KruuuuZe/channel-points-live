@@ -1266,6 +1266,7 @@ function fireCannon(amount) {
   cannon.classList.add("on");
   let fired = 0, aim = -40;
   const start = performance.now() + 700;            // let the cannon roll in first
+  Sound.bowls(.7);                                  // 🥣 as it starts firing: a singing bowl, three taps a second apart, rising (instead of a chime for every gem)
   const scatterAt = start + D + rand(30000, 60000);  // the pile stays 30-60 seconds, then scatters
   const shoot = () => {
     const now = performance.now();
@@ -1284,9 +1285,7 @@ function fireCannon(amount) {
         GEMS.push({ x: mx, y: my, vx: (tx - mx) / T + rand(-1.2, 1.2), vy: (ty - my) / T - .5 * g * T, a: rand(0, 6.28), va: rand(-.25, .25),
           sz: 64 * big, spr, g, state: "fly", bounced: false, scatterAt, ph: rand(0, 6.28) });
       }
-      // one sound per bit, spread across the gap until the next volley so each can be heard
-      const inVolley = due - firedBefore, quiet = Math.min(1, 1 / Math.sqrt(Math.max(1, n / 12)));
-      for (let j = 0; j < inVolley; j++) Sound.bits(bitSound, rand(0, .09), quiet);
+      // (no sound per gem any more: the singing bowl above is the cannon's sound)
       // muzzle flash and smoke
       for (let i = 0; i < 14; i++) P.push({ type: "spark", x: mx, y: my, vx: Math.cos(rad) * rand(2, 9) + rand(-2, 2), vy: Math.sin(rad) * rand(2, 9) + rand(-2, 2),
         life: 0, max: rand(200, 450), c: Math.random() < .5 ? [255, 236, 170] : hexRgb(hex), s: rand(3, 7), drag: .9, g: 0 });
@@ -1856,7 +1855,17 @@ const Sound = {
     const c = this.init(); if (!c) return; const t = c.currentTime;
     (rare ? [659.25, 830.61, 987.77, 1318.51, 1661.22] : [783.99, 1174.66]).forEach((f, i) => this.tone(t + i * .07, rare ? .7 : .35, rare ? .07 : .05, f, f));
   },
-  /* soothing sounds for gems leaving the bits cannon */
+  /* 🥣 a singing bowl struck once: a soft mallet tap, then a long, slowly beating ring (its note, and the two higher
+     tones a bowl sings with, each dying away in its own time). t: when; f: its note; vol: how loud. */
+  bowl(t, f, vol = 1) { const c = this.init(); if (!c) return; t = Math.max(t, c.currentTime);
+    [[1, .095, 4.6, -.45], [1, .095, 4.6, .45], [2.76, .034, 3.0, 0], [5.4, .012, 1.3, 0], [8.9, .004, .7, 0]].forEach(([m, v, dur, det]) => {
+      const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f * m + det, t);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v * vol, t + .018); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+      o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + .05); });
+    this.burst(t, .05, .018 * vol, "bandpass", f * 3, f * 2); },
+  // the bits cannon's sound: three taps of the bowl, a second apart, each a step higher (A, C sharp, E)
+  bowls(delay = 0) { const c = this.init(); if (!c) return; const t = c.currentTime + delay; [220, 277.18, 329.63].forEach((f, i) => this.bowl(t + i, f)); },
+  /* soothing sounds for gems leaving the bits cannon (the older per-gem sounds: no longer used by the cannon) */
   NOTES: [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760],
   lastBit: 0,
   bits(kind, delay = 0, scale = 1) {
@@ -6683,107 +6692,159 @@ const Bolt = {
 };
 
 /* ================= ⚡ bits: the electric thank-you =================
-   The bits alert. Electricity starts at the bottom middle and splits into two branches, one running left along the
-   bottom and one right. The left one climbs the left edge of the screen and writes THANK down it (stacked letters,
-   read from the top down, centred on that side); the right one climbs the right edge and writes YOU at the middle of
-   that side. Both then run along the top edge and meet in the top middle at the same moment: they collide, purple
-   fireworks shoot out of the collision and burst, and the cheerer's name appears in electricity in their own name
-   colour, with how many bits under it. It holds for 5 seconds, then the name and the amount shock their way off the
-   screen (each letter shakes, flashes and is zapped away along a bolt), and THANK / YOU fade.
-   The electricity is purple, with a second strand in the cheerer's name colour woven through it (forks and sparks
-   in both). No sound of its own: the bits alert sound plays as before, and their bit gem drops in at the end. */
+   The bits alert, made the same way as the hourly lightning lap (Bolt): the same running bolt round the edge of the
+   screen and the same small single-stroke lightning lettering it writes KruuuuZe in (same size, same thickness, same
+   quiet flicker). Two bolts start at the bottom middle, one running left along the bottom and one right. The left one
+   climbs the left edge and writes THANK down it (stacked letters, read from the top down, centred on that side); the
+   right one climbs the right edge and writes YOU at the middle of that side. Both then run in along the top edge,
+   where between them they write the cheerer's name and how many bits (centred, just under the top edge, where the lap
+   writes KruuuuZe: the left bolt writes its left half, the right bolt its right half), and they meet in the top
+   middle at the same moment: a flash, and purple fireworks shoot out of the collision and burst. Everything stays lit
+   for about 5 seconds, then the name and the amount slide up off the top of the screen, and THANK / YOU fade.
+   Colours: the bolts and THANK / YOU / the amount are purple (the lap's purple glow, a purple body, a white core);
+   the cheerer's name is written in their own name colour; and the running bolts have a thinner strand of that colour
+   woven round them (forks and sparks in both). A name with letters this lettering doesn't have (other alphabets) is
+   written in the ordinary font instead, lit the same way. No sound of its own. */
 const BitThanks = {
-  W: 2560, H: 1440, M: 18, SPEED: 1750, TAIL: 800, SIZE: 150, HOLD: 5000, busy: false, PURPLE: [168, 85, 247],
-  // single-stroke capitals in a box 1 tall (y 0 = top), like the lightning lap's
+  W: 2560, H: 1440, M: 18, SPEED: 2100, TAIL: 900, SIZE: 52, GAP: 11, TOP: 30, HOLD: 5000, busy: false, PURPLE: [168, 85, 247], BODY: [178, 107, 255],
+  // single-stroke letters in a box 1 tall (y 0 = top, 1 = the line they stand on; small letters start at .48), in the
+  // lap's style. A point with a third value is a hop: the pen lifts to get there (a dot on an i).
   FONT: {
-    T: { w: .6, p: [[.3, 1], [.3, 0], [0, 0], [.6, 0]] },
-    H: { w: .6, p: [[0, 1], [0, 0], [0, .5], [.6, .5], [.6, 1], [.6, 0]] },
     A: { w: .66, p: [[0, 1], [.33, 0], [.66, 1], [.5, .55], [.16, .55]] },
-    N: { w: .6, p: [[0, 1], [0, 0], [.6, 1], [.6, 0]] },
+    B: { w: .6, p: [[0, 1], [0, 0], [.4, 0], [.55, .12], [.55, .36], [.4, .48], [0, .48], [.42, .48], [.6, .62], [.6, .86], [.42, 1], [0, 1]] },
+    C: { w: .6, p: [[.6, .18], [.46, .03], [.24, 0], [.08, .12], [0, .35], [0, .65], [.08, .88], [.24, 1], [.46, .97], [.6, .82]] },
+    D: { w: .62, p: [[0, 1], [0, 0], [.34, 0], [.54, .14], [.62, .4], [.62, .6], [.54, .86], [.34, 1], [0, 1]] },
+    E: { w: .58, p: [[.58, 0], [0, 0], [0, .5], [.44, .5], [0, .5], [0, 1], [.58, 1]] },
+    F: { w: .58, p: [[.58, 0], [0, 0], [0, .5], [.44, .5], [0, .5], [0, 1]] },
+    G: { w: .62, p: [[.6, .18], [.46, .03], [.24, 0], [.08, .12], [0, .35], [0, .65], [.08, .88], [.24, 1], [.46, .97], [.6, .84], [.6, .55], [.34, .55]] },
+    H: { w: .6, p: [[0, 0], [0, 1], [0, .5], [.6, .5], [.6, 0], [.6, 1]] },
+    I: { w: .2, p: [[.1, 0], [.1, 1]] },
+    J: { w: .48, p: [[.46, 0], [.46, .8], [.36, .95], [.2, 1], [.06, .93], [0, .78]] },
     K: { w: .62, p: [[0, 1], [0, 0], [0, .56], [.6, 0], [.22, .38], [.62, 1]] },
-    Y: { w: .62, p: [[.31, 1], [.31, .5], [0, 0], [.31, .5], [.62, 0]] },
-    O: { w: .6, p: [[.3, 1], [.08, .88], [0, .5], [.08, .12], [.3, 0], [.52, .12], [.6, .5], [.52, .88], [.3, 1]] },
-    U: { w: .6, p: [[0, 0], [0, .78], [.12, .95], [.3, 1], [.48, .95], [.6, .78], [.6, 0]] }
+    L: { w: .52, p: [[0, 0], [0, 1], [.52, 1]] },
+    M: { w: .74, p: [[0, 1], [0, 0], [.37, .6], [.74, 0], [.74, 1]] },
+    N: { w: .6, p: [[0, 1], [0, 0], [.6, 1], [.6, 0]] },
+    O: { w: .64, p: [[.32, 0], [.1, .1], [0, .35], [0, .65], [.1, .9], [.32, 1], [.54, .9], [.64, .65], [.64, .35], [.54, .1], [.32, 0]] },
+    P: { w: .58, p: [[0, 1], [0, 0], [.4, 0], [.56, .12], [.56, .4], [.4, .52], [0, .52]] },
+    Q: { w: .66, p: [[.66, 1.02], [.46, .8], [.54, .9], [.64, .65], [.64, .35], [.54, .1], [.32, 0], [.1, .1], [0, .35], [0, .65], [.1, .9], [.32, 1], [.54, .9]] },
+    R: { w: .6, p: [[0, 1], [0, 0], [.4, 0], [.56, .12], [.56, .4], [.4, .52], [0, .52], [.3, .52], [.6, 1]] },
+    S: { w: .58, p: [[.56, .16], [.44, .03], [.26, 0], [.08, .08], [.02, .24], [.1, .4], [.3, .5], [.5, .6], [.58, .76], [.5, .93], [.3, 1], [.12, .97], [0, .84]] },
+    T: { w: .6, p: [[0, 0], [.6, 0], [.3, 0], [.3, 1]] },
+    U: { w: .6, p: [[0, 0], [0, .72], [.1, .92], [.3, 1], [.5, .92], [.6, .72], [.6, 0]] },
+    V: { w: .64, p: [[0, 0], [.32, 1], [.64, 0]] },
+    W: { w: .84, p: [[0, 0], [.2, 1], [.42, .3], [.64, 1], [.84, 0]] },
+    X: { w: .6, p: [[0, 0], [.6, 1], [.3, .5], [.6, 0], [0, 1]] },
+    Y: { w: .62, p: [[0, 0], [.31, .5], [.62, 0], [.31, .5], [.31, 1]] },
+    Z: { w: .64, p: [[0, 0], [.64, 0], [0, 1], [.66, 1]] },
+    a: { w: .5, p: [[.46, .48], [.46, 1], [.46, .62], [.32, .5], [.16, .5], [.04, .62], [0, .76], [.04, .9], [.16, 1], [.32, 1], [.46, .88]] },
+    b: { w: .5, p: [[0, 0], [0, 1], [0, .62], [.14, .5], [.3, .5], [.42, .62], [.46, .76], [.42, .9], [.3, 1], [.14, 1], [0, .88]] },
+    c: { w: .46, p: [[.44, .58], [.3, .49], [.16, .5], [.04, .62], [0, .76], [.04, .9], [.16, 1], [.3, 1], [.44, .92]] },
+    d: { w: .5, p: [[.46, 0], [.46, 1], [.46, .62], [.32, .5], [.16, .5], [.04, .62], [0, .76], [.04, .9], [.16, 1], [.32, 1], [.46, .88]] },
+    e: { w: .5, p: [[.02, .76], [.5, .76], [.46, .56], [.26, .48], [.06, .58], [0, .8], [.12, .97], [.34, 1], [.5, .92]] },
+    f: { w: .4, p: [[.4, .06], [.3, 0], [.2, .03], [.14, .14], [.14, 1], [.14, .5], [0, .5], [.34, .5]] },
+    g: { w: .5, p: [[.46, .62], [.32, .5], [.16, .5], [.04, .62], [0, .76], [.04, .9], [.16, 1], [.32, 1], [.46, .88], [.46, .48], [.46, 1.2], [.38, 1.32], [.22, 1.36], [.06, 1.3]] },
+    h: { w: .48, p: [[0, 0], [0, 1], [0, .64], [.14, .5], [.3, .5], [.42, .6], [.44, 1]] },
+    i: { w: .14, p: [[.06, .26], [.06, .32], [.06, .5, 1], [.06, 1]] },
+    j: { w: .28, p: [[.2, .26], [.2, .32], [.2, .5, 1], [.2, 1.2], [.12, 1.33], [0, 1.34]] },
+    k: { w: .46, p: [[0, 0], [0, 1], [0, .76], [.4, .48], [.16, .66], [.44, 1]] },
+    l: { w: .14, p: [[.06, 0], [.06, 1]] },
+    m: { w: .72, p: [[0, 1], [0, .48], [0, .62], [.12, .5], [.24, .5], [.34, .6], [.34, 1], [.34, .62], [.46, .5], [.58, .5], [.68, .6], [.68, 1]] },
+    n: { w: .48, p: [[0, 1], [0, .48], [0, .64], [.14, .5], [.3, .5], [.42, .6], [.44, 1]] },
+    o: { w: .5, p: [[.24, .48], [.08, .56], [0, .74], [.08, .92], [.24, 1], [.4, .92], [.48, .74], [.4, .56], [.24, .48]] },
+    p: { w: .5, p: [[0, .48], [0, 1.36], [0, .62], [.14, .5], [.3, .5], [.42, .62], [.46, .76], [.42, .9], [.3, 1], [.14, 1], [0, .88]] },
+    q: { w: .5, p: [[.46, .62], [.32, .5], [.16, .5], [.04, .62], [0, .76], [.04, .9], [.16, 1], [.32, 1], [.46, .88], [.46, .48], [.46, 1.36]] },
+    r: { w: .42, p: [[0, 1], [0, .48], [0, .66], [.16, .52], [.42, .5]] },
+    s: { w: .44, p: [[.4, .58], [.28, .49], [.14, .5], [.04, .58], [.06, .68], [.2, .74], [.34, .8], [.42, .9], [.34, .98], [.2, 1], [.08, .98], [0, .9]] },
+    t: { w: .42, p: [[0, .5], [.34, .5], [.14, .5], [.14, .12], [.14, .86], [.2, .97], [.32, 1], [.4, .95]] },
+    u: { w: .5, p: [[0, .48], [0, .88], [.12, 1], [.36, 1], [.5, .86], [.5, .48], [.5, 1]] },
+    v: { w: .48, p: [[0, .48], [.24, 1], [.48, .48]] },
+    w: { w: .7, p: [[0, .48], [.17, 1], [.35, .6], [.53, 1], [.7, .48]] },
+    x: { w: .44, p: [[0, .48], [.44, 1], [.22, .74], [.44, .48], [0, 1]] },
+    y: { w: .48, p: [[0, .48], [.24, 1], [.48, .48], [.24, 1], [.14, 1.24], [.02, 1.34]] },
+    z: { w: .46, p: [[0, .48], [.44, .48], [0, 1], [.46, 1]] },
+    "0": { w: .56, p: [[.28, 0], [.1, .1], [0, .35], [0, .65], [.1, .9], [.28, 1], [.46, .9], [.56, .65], [.56, .35], [.46, .1], [.28, 0]] },
+    "1": { w: .34, p: [[.04, .2], [.24, 0], [.24, 1]] },
+    "2": { w: .54, p: [[.02, .2], [.12, .06], [.28, 0], [.44, .06], [.52, .22], [.46, .4], [0, 1], [.54, 1]] },
+    "3": { w: .54, p: [[.02, .14], [.16, .02], [.32, 0], [.46, .08], [.5, .24], [.42, .4], [.24, .48], [.42, .56], [.52, .72], [.46, .9], [.3, 1], [.14, .98], [0, .86]] },
+    "4": { w: .56, p: [[.42, 1], [.42, 0], [0, .68], [.56, .68]] },
+    "5": { w: .54, p: [[.5, 0], [.08, 0], [.04, .44], [.2, .38], [.36, .4], [.5, .54], [.52, .72], [.44, .9], [.28, 1], [.12, .97], [0, .86]] },
+    "6": { w: .54, p: [[.48, .08], [.34, 0], [.2, .03], [.08, .18], [0, .45], [0, .72], [.08, .9], [.26, 1], [.44, .92], [.52, .74], [.46, .56], [.3, .48], [.12, .54], [0, .7]] },
+    "7": { w: .54, p: [[0, 0], [.54, 0], [.2, 1]] },
+    "8": { w: .54, p: [[.27, .48], [.1, .4], [.04, .24], [.1, .08], [.27, 0], [.44, .08], [.5, .24], [.44, .4], [.27, .48], [.08, .58], [0, .75], [.08, .92], [.27, 1], [.46, .92], [.54, .75], [.46, .58], [.27, .48]] },
+    "9": { w: .54, p: [[.06, .92], [.2, 1], [.34, .97], [.46, .82], [.54, .55], [.54, .28], [.46, .1], [.28, 0], [.1, .08], [.02, .26], [.08, .44], [.24, .52], [.42, .46], [.54, .3]] },
+    ",": { w: .16, p: [[.1, .9], [.1, 1], [.02, 1.16]] }, ".": { w: .14, p: [[.06, .93], [.06, 1]] }, "_": { w: .5, p: [[0, 1.08], [.5, 1.08]] }, "-": { w: .4, p: [[.04, .62], [.36, .62]] }, " ": { w: .34, p: [] }
   },
-  // one branch's way: along the bottom to its corner, up its edge (stepping in to write each letter of its word, the
-  // bottom letter first, so the word reads from the top down when it's done), and along the top to the middle
-  side(dir, word) { const { W, H, M, SIZE } = this, segs = [], ex = dir < 0 ? M : W - M, gap = SIZE * .22, n = word.length, top = (H - (n * SIZE + (n - 1) * gap)) / 2;
-    let at = [W / 2, H - M]; const go = (pt, kind) => { segs.push({ a: at, b: pt, kind }); at = pt; };
+  can(text) { return [...text].every(ch => this.FONT[ch]); },
+  // the line across the top: the name (in their colour) and the amount (purple), centred like the lap's KruuuuZe.
+  // Each letter: its strokes, and which bolt writes it (the left one up to the middle of the screen, the right one the rest)
+  line(g, name, amount) { const { W, SIZE, GAP, TOP } = this, tail = "  " + fmt(amount) + (+amount === 1 ? " bit" : " bits"), plain = !this.can(name), out = { glyphs: [], plain: null };
+    const wOf = t => [...t].reduce((a, ch) => a + this.FONT[ch].w * SIZE + GAP, 0); let nameW = 0;
+    if (plain) { g.font = `600 ${Math.round(SIZE * 1.02)}px ${FONT}`; nameW = g.measureText(name).width + GAP; } else nameW = wOf(name);
+    const total = nameW + wOf(tail) - GAP, k = Math.min(1, 2300 / total); let x = (W - total * k) / 2; out.x0 = x; out.x1 = x + total * k; out.k = k;
+    const put = (t, me) => [...t].forEach(ch => { const f = this.FONT[ch], sz = SIZE * k; if (f.p.length) out.glyphs.push({ me, cx: x + f.w * sz / 2, p: f.p.map(([u, v, hop]) => [x + u * sz, TOP + v * sz, hop]) }); x += (f.w * SIZE + GAP) * k; });
+    if (plain) { out.plain = { text: name, x, w: (nameW - GAP) * k, fs: Math.round(SIZE * 1.02 * k) }; x += nameW * k; } else put(name, true);
+    put(tail, false); return out; },
+  // one bolt's way: along the bottom to its corner, up its edge (stepping in to write each letter of its word, the
+  // bottom one first), along the top edge to the line, across its half of the line writing it, to the top middle
+  side(dir, word, glyphs) { const { W, H, M, SIZE, GAP } = this, segs = [], ex = dir < 0 ? M : W - M, n = word.length, top = (H - (n * SIZE + (n - 1) * GAP)) / 2;
+    let at = [W / 2, H - M]; const go = (pt, kind, gl) => { segs.push({ a: at, b: [pt[0], pt[1]], kind, gl }); at = [pt[0], pt[1]]; };
+    const write = (pts, gl) => { go(pts[0], "jump"); for (let k = 1; k < pts.length; k++) go(pts[k], pts[k][2] ? "jump" : "letter", gl); };
     go([ex, H - M], "edge");
-    for (let i = n - 1; i >= 0; i--) { const f = this.FONT[word[i]], ly = top + i * (SIZE + gap), lx = dir < 0 ? M + 46 : W - M - 46 - f.w * SIZE, pts = f.p.map(([u, v]) => [lx + u * SIZE, ly + v * SIZE]);
-      go([ex, ly + SIZE], "edge"); go(pts[0], "jump"); for (let k = 1; k < pts.length; k++) go(pts[k], "letter"); go([ex, ly], "jump"); }
-    go([ex, M], "edge"); go([W / 2, M], "edge");
+    for (let i = n - 1; i >= 0; i--) { const f = this.FONT[word[i]], ly = top + i * (SIZE + GAP), lx = dir < 0 ? this.TOP : W - this.TOP - f.w * SIZE;
+      go([ex, ly + SIZE], "edge"); write(f.p.map(([u, v, hop]) => [lx + u * SIZE, ly + v * SIZE, hop]), { side: true }); go([ex, ly], "jump"); }
+    go([ex, M], "edge"); const mine = glyphs.filter(q => dir < 0 ? q.cx < W / 2 : q.cx >= W / 2).sort((a, b) => dir < 0 ? a.cx - b.cx : b.cx - a.cx);
+    go([mine.length ? (dir < 0 ? Math.min(...mine[0].p.map(q => q[0])) - 16 : Math.max(...mine[0].p.map(q => q[0])) + 16) : W / 2, M], "edge");
+    mine.forEach(q => write(dir < 0 ? q.p : q.p, q)); go([W / 2, M], "jump");
     let d = 0; segs.forEach(q => { q.len = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]); q.cost = q.kind === "jump" ? q.len * .25 : q.len; q.start = d; d += q.cost; q.end = d; });
     return { segs, total: d }; },
   rgba(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + Math.max(0, Math.min(1, a)) + ")"; },
-  // the purple bolt (deep purple glow, bright purple body, white-lilac core), and the thinner strand in the name colour
-  stroke(g, paths, alpha, w) {
-    [["rgba(124,58,237," + (.6 * alpha) + ")", 26 * w, 30, "source-over"], ["rgba(178,107,255," + alpha + ")", 11 * w, 18, "source-over"], ["rgba(243,232,255," + (.95 * alpha) + ")", 2.6 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
+  // the lap's bolt, in another colour: its purple outer glow, a body in the colour, a white-hot core
+  stroke(g, paths, alpha, w, col) { const hot = mix(col, [255, 255, 255], .82);
+    [["rgba(124,58,237," + (.6 * alpha) + ")", 26 * w, 30, "source-over"], [this.rgba(col, alpha), 11 * w, 18, "source-over"], [this.rgba(hot, .95 * alpha), 2.6 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
       g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
     g.shadowBlur = 0; },
-  strand(g, paths, alpha, w, col) { const hot = mix(col, [255, 255, 255], .7);
-    [[this.rgba(col, .55 * alpha), 13 * w, 22, "source-over"], [this.rgba(mix(col, [255, 255, 255], .25), alpha), 5 * w, 10, "source-over"], [this.rgba(hot, .9 * alpha), 1.8 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
+  // a thinner strand in the cheerer's colour, woven round a running bolt
+  strand(g, paths, alpha, w, col) {
+    [[this.rgba(col, .55 * alpha), 13 * w, 22, "source-over"], [this.rgba(mix(col, [255, 255, 255], .25), alpha), 5 * w, 10, "source-over"], [this.rgba(mix(col, [255, 255, 255], .7), .9 * alpha), 1.8 * w, 0, "lighter"]].forEach(([c, lw, blur, op]) => {
       g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.beginPath(); paths(); g.stroke(); });
     g.shadowBlur = 0; },
-  // where each letter of a line of text sits (centred on cx, its middle at cy), shrunk to fit maxW
-  layout(g, text, cx, cy, fs, maxW) { g.font = `900 ${fs}px ${FONT}`; let w = g.measureText(text).width; if (w > maxW) { fs = Math.floor(fs * maxW / w); g.font = `900 ${fs}px ${FONT}`; w = g.measureText(text).width; }
-    const left = cx - w / 2; return { text, fs, cy, left, w, L: [...text].map((ch, j) => ({ ch, x: left + g.measureText([...text].slice(0, j).join("")).width, w: g.measureText(ch).width })) }; },
-  // a piece of electric text: a glow and a solid fill in its colour, with a white-hot flickering edge
-  text(g, str, x, y, fs, col, a, hot) { if (a <= 0) return; g.font = `900 ${fs}px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.lineJoin = "round";
-    g.globalCompositeOperation = "source-over"; g.shadowColor = this.rgba(col, .95 * a); g.shadowBlur = 42; g.fillStyle = this.rgba(col, a); g.fillText(str, x, y);
-    g.shadowColor = "rgba(124,58,237," + (.9 * a) + ")"; g.shadowBlur = 16; g.lineWidth = Math.max(3, fs * .035); g.strokeStyle = this.rgba(mix(col, [40, 10, 90], .55), .9 * a); g.strokeText(str, x, y);
-    g.shadowBlur = 0; g.fillStyle = this.rgba(hot ? [255, 255, 255] : mix(col, [255, 255, 255], .18), a); g.fillText(str, x, y);
-    g.globalCompositeOperation = "lighter"; g.lineWidth = Math.max(1.5, fs * .014); g.strokeStyle = this.rgba([255, 255, 255], (.45 + Math.random() * .4) * a); g.strokeText(str, x, y); g.globalCompositeOperation = "source-over"; },
-  run(name, amount, color) { Sound.init();
-    const { W, H, M } = this, col = bright(color || "#b26bff"), PUR = this.PURPLE, cv = $("#thxcv"), g = cv.getContext("2d"), t0 = performance.now();
-    const L = this.side(-1, "THANK"), R = this.side(1, "YOU"), T = Math.max(L.total, R.total) / this.SPEED * 1000;          // (both arrive at the top middle together, at T)
-    const tShow = T + 250, tGo = tShow + 650 + this.HOLD, tEnd = tGo + 1250, run = { t0, tEnd }; this.cur = run; this.busy = true;
-    const A = this.layout(g, String(name || "Someone"), W / 2, 300, 190, 2100), bitsTxt = fmt(amount) + (+amount === 1 ? " bit" : " bits"), B = this.layout(g, bitsTxt, W / 2, 300 + A.fs * .6 + 85, 112, 1700);
-    // each letter's way off: when it goes, and which way it's zapped
-    [A, B].forEach(Q => Q.L.forEach(q => { q.d = rand(0, 380); const a = Math.atan2(Q.cy - 520 + rand(-200, 200), q.x + q.w / 2 - W / 2) + rand(-.5, .5); q.vx = Math.cos(a); q.vy = Math.sin(a) - .25; q.sp = rand(4.2, 6.4); }));
+  run(name, amount, color) { Sound.init(); name = String(name || "Someone");
+    const { W, H, M } = this, col = bright(color || "#b26bff"), PUR = this.PURPLE, BODY = this.BODY, cv = $("#thxcv"), g = cv.getContext("2d"), t0 = performance.now();
+    const LN = this.line(g, name, amount), L = this.side(-1, "THANK", LN.glyphs), R = this.side(1, "YOU", LN.glyphs), T = Math.max(L.total, R.total) / this.SPEED * 1000;          // (both reach the top middle together, at T)
+    const tGo = T + this.HOLD, tEnd = tGo + 1100, run = { t0, tEnd }; this.cur = run; this.busy = true;
     const shells = []; let hit = false, last = t0, lastZap = 0;
     const at = (q, d) => { const k = q.cost ? Math.max(0, Math.min(1, (d - q.start) / q.cost)) : 1; return [q.a[0] + (q.b[0] - q.a[0]) * k, q.a[1] + (q.b[1] - q.a[1]) * k]; };
     const spark = (x, y, n, v, life) => { for (let j = 0; j < n; j++) P.push({ type: "spark", x, y, vx: rand(-v, v), vy: rand(-v, v), life: 0, max: rand(life * .5, life), c: Math.random() < .55 ? PUR : col, s: rand(1.6, 3.2), drag: .9, g: .05, trail: true }); kick(); };
     const frame = now => { if (this.cur !== run) return;          // (a newer one has taken over)
       const t = now - t0, dt = Math.min(50, now - last); last = now; g.clearRect(0, 0, W, H); g.lineCap = "round"; g.lineJoin = "round";
-      const p = Math.min(1, t / T), fade = t > tGo + 400 ? Math.max(0, 1 - (t - tGo - 400) / 850) : 1;
-      // ---- THANK and YOU: what's been written stays lit, flickering, till the end
-      [L, R].forEach(S => { const head = S.total * p, lit = () => S.segs.forEach(q => { if (q.kind === "letter" && q.start < head) Bolt.zig(g, q.a, at(q, head), 2.2); });
-        this.stroke(g, lit, fade, .85); this.strand(g, () => S.segs.forEach(q => { if (q.kind === "letter" && q.start < head) Bolt.zig(g, q.a, at(q, head), 9); }), fade * .8, .4, col); });          // (purple, with a thin strand of their colour weaving round it)
-      // ---- the two bolts on their way round: a tail along the edge behind each head, forks and sparks off the heads
-      if (p < 1) { [L, R].forEach((S, si) => { const head = S.total * p, tail = this.TAIL * S.total / Math.max(L.total, R.total);
-          const edge = amp => () => S.segs.forEach(q => { if (q.kind === "letter" || q.end < head - tail || q.start > head) return; Bolt.zig(g, at(q, Math.max(q.start, head - tail)), at(q, head), amp); });
-          this.stroke(g, edge(7), 1, 1.15); this.strand(g, edge(17), .9, .62, col);
+      const p = Math.min(1, t / T), out = t > tGo ? Math.min(1, (t - tGo) / 900) : 0, fade = 1 - out, up = out * out * 260;          // (leaving: THANK / YOU fade; the name and amount slide up off the top)
+      // ---- what's been written stays lit, exactly as the lap's letters do (the same thin, quietly flickering lines)
+      const lit = (S, pick, dy) => () => S.segs.forEach(q => { if (q.kind !== "letter" || !pick(q.gl) || q.start >= S.total * p) return; const b = at(q, S.total * p); Bolt.zig(g, [q.a[0], q.a[1] - dy], [b[0], b[1] - dy], 1.2); });
+      [L, R].forEach(S => { if (fade > 0) this.stroke(g, lit(S, gl => gl.side, 0), fade, .5, BODY);
+        if (up < 200) { this.stroke(g, lit(S, gl => !gl.side && !gl.me, up), 1, .5, BODY); this.stroke(g, lit(S, gl => gl.me, up), 1, .5, col); } });
+      if (LN.plain && up < 200) { const q = LN.plain, r = Math.max(0, Math.min(1, (p - .86) / .12));          // (a name in another alphabet: the ordinary font, lit the same way, appearing as the left bolt passes it)
+        if (r > 0) { g.save(); g.beginPath(); g.rect(q.x - 30, 0, (q.w + 60) * r, 160); g.clip(); g.font = `600 ${q.fs}px ${FONT}`; g.textBaseline = "alphabetic"; g.textAlign = "left"; const y = this.TOP + this.SIZE * LN.k - up;
+          [["rgba(124,58,237,.6)", 13, 30, "source-over"], [this.rgba(col, 1), 5.5, 18, "source-over"], [this.rgba(mix(col, [255, 255, 255], .82), .95), 1.3, 0, "lighter"]].forEach(([c, lw, blur, op]) => { g.globalCompositeOperation = op; g.strokeStyle = c; g.lineWidth = lw; g.shadowColor = c; g.shadowBlur = blur; g.strokeText(q.text, q.x, y); });
+          g.shadowBlur = 0; g.restore(); } }
+      // ---- the two bolts on their way round, as the lap's: a tail along the edge behind each head, forks and sparks off the heads
+      if (p < 1) { [L, R].forEach(S => { const head = S.total * p, tail = this.TAIL * S.total / Math.max(L.total, R.total);
+          const edge = amp => () => S.segs.forEach(q => { if (q.kind !== "edge" || q.end < head - tail || q.start > head) return; Bolt.zig(g, at(q, Math.max(q.start, head - tail)), at(q, head), amp); });
+          this.stroke(g, edge(7), 1, 1.15, BODY); this.strand(g, edge(17), .9, .62, col);
           const seg = S.segs.find(q => head >= q.start && head <= q.end) || S.segs[S.segs.length - 1], hp = at(seg, head);
-          if (Math.random() < .55) { const a = Math.random() * 6.283, len = rand(50, 150), fork = () => Bolt.zig(g, hp, [hp[0] + Math.cos(a) * len, hp[1] + Math.sin(a) * len], 9); if (Math.random() < .5) this.stroke(g, fork, .8, .6); else this.strand(g, fork, .9, .9, col); }
-          g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(250,240,255,.95)"; g.shadowColor = this.rgba(si ? col : PUR, 1); g.shadowBlur = 40; g.beginPath(); g.arc(hp[0], hp[1], 10, 0, 6.283); g.fill(); g.shadowBlur = 0;
+          if (Math.random() < .5) { const a = Math.random() * 6.283, len = rand(50, 140), fork = () => Bolt.zig(g, hp, [hp[0] + Math.cos(a) * len, hp[1] + Math.sin(a) * len], 9); if (Math.random() < .5) this.stroke(g, fork, .8, .6, BODY); else this.strand(g, fork, .9, .9, col); }
+          g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(250,240,255,.95)"; g.shadowColor = "#a855f7"; g.shadowBlur = 40; g.beginPath(); g.arc(hp[0], hp[1], 9, 0, 6.283); g.fill(); g.shadowBlur = 0;
           if (now - lastZap > 45) spark(hp[0], hp[1], 3, 5, 420); });
         if (now - lastZap > 45) lastZap = now; }
       // ---- they meet in the top middle: the collision, and purple fireworks shot out of it
       if (p >= 1 && !hit) { hit = true; burst(W / 2, M + 40, PUR, 200); burst(W / 2, M + 40, col, 70); spark(W / 2, M + 30, 60, 12, 900);
         for (let i = 0; i < 8; i++) { const a = Math.PI * (.12 + .76 * (i + rand(.2, .8)) / 8), v = rand(.95, 1.5); shells.push({ x: W / 2, y: M + 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, pop: t + rand(420, 900) }); } }
-      if (hit && t - T < 520) { const k = (t - T) / 520, n = 9; this.stroke(g, () => { for (let i = 0; i < n; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 520) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 16); } }, 1 - k, 1);
+      if (hit && t - T < 520) { const k = (t - T) / 520; this.stroke(g, () => { for (let i = 0; i < 9; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 520) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 16); } }, 1 - k, 1, BODY);
         this.strand(g, () => { for (let i = 0; i < 5; i++) { const a = Math.PI * rand(.04, .96), len = rand(120, 460) * (.4 + k); Bolt.zig(g, [W / 2, M], [W / 2 + Math.cos(a) * len, M + Math.sin(a) * len], 18); } }, 1 - k, 1.1, col);
         g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(233,213,255," + (.9 * (1 - k)) + ")"; g.shadowColor = "#a855f7"; g.shadowBlur = 80; g.beginPath(); g.arc(W / 2, M + 10, 30 + 90 * k, 0, 6.283); g.fill(); g.shadowBlur = 0; }
       for (let i = shells.length - 1; i >= 0; i--) { const q = shells[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += .0006 * dt;
         P.push({ type: "spark", x: q.x, y: q.y, vx: rand(-.6, .6), vy: rand(-.6, .6), life: 0, max: rand(220, 420), c: Math.random() < .7 ? PUR : [233, 213, 255], s: rand(2, 3.4), drag: .92, g: .03, trail: true }); kick();
         g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(243,232,255,.95)"; g.shadowColor = "#a855f7"; g.shadowBlur = 26; g.beginPath(); g.arc(q.x, q.y, 6, 0, 6.283); g.fill(); g.shadowBlur = 0;
         if (t >= q.pop) { burst(q.x, q.y, i % 3 === 2 ? mix(PUR, [255, 255, 255], .3) : PUR, 130); shells.splice(i, 1); } }
-      // ---- their name (in their name colour) and how many bits (purple), written in electricity
-      if (t >= tShow) { const e = t - tShow;
-        [[A, col, 0], [B, mix(PUR, [255, 255, 255], .2), 180]].forEach(([Q, c, lag]) => { const r = Math.max(0, Math.min(1, (e - lag) / 470));
-          if (t < tGo) {          // being written, left to right (a bright crackling front), then held, flickering, with little arcs crawling over it
-            if (r <= 0) return; const jx = r < 1 ? 0 : (Math.random() < .08 ? rand(-3, 3) : 0), fl = .86 + Math.random() * .14;
-            g.save(); g.beginPath(); g.rect(Q.left - 80, Q.cy - Q.fs, Q.w * r + 80, Q.fs * 2); g.clip(); this.text(g, Q.text, Q.left + jx, Q.cy, Q.fs, c, fl, false); g.restore();
-            if (r < 1) { const fx = Q.left + Q.w * r, zz = () => Bolt.zig(g, [fx, Q.cy - Q.fs * .62], [fx, Q.cy + Q.fs * .62], 14); this.stroke(g, zz, 1, .8); this.strand(g, zz, 1, 1, col); if (Math.random() < .7) spark(fx, Q.cy + rand(-Q.fs * .5, Q.fs * .5), 2, 4, 380); }
-            else { const n = Math.random() < .5 ? 2 : 1, arcs = () => { for (let i = 0; i < n; i++) { const x = Q.left + rand(0, Q.w), y = Q.cy + (Math.random() < .5 ? -1 : 1) * Q.fs * rand(.3, .5), a = rand(0, 6.283), len = rand(30, 110); Bolt.zig(g, [x, y], [x + Math.cos(a) * len, y + Math.sin(a) * len * .6], 8); } };
-              if (Math.random() < .5) this.stroke(g, arcs, .8, .42); else this.strand(g, arcs, .9, .7, col); } }
-          else Q.L.forEach(q => { const u = t - tGo - q.d;          // shocked off the screen, a letter at a time
-            if (u < 0) return this.text(g, q.ch, q.x + rand(-2, 2), Q.cy + rand(-2, 2), Q.fs, c, 1, false);
-            if (u < 230) { if (!q.zap) { q.zap = 1; spark(q.x + q.w / 2, Q.cy, 8, 7, 500); } return this.text(g, q.ch, q.x + rand(-16, 16), Q.cy + rand(-16, 16), Q.fs, c, 1, Math.random() < .6); }
-            const v = u - 230, dist = q.sp * v * (1 + v / 260), x = q.x + q.vx * dist, y = Q.cy + q.vy * dist, a = Math.max(0, 1 - v / 520); if (a <= 0) return;
-            const zz = () => Bolt.zig(g, [q.x + q.w / 2, Q.cy], [x + q.w / 2, y], 14); this.stroke(g, zz, a * .9, .7); this.strand(g, zz, a, 1, col);
-            g.save(); g.translate(x + q.w / 2, y); g.scale(1 + v / 500, 1 - Math.min(.5, v / 700)); this.text(g, q.ch, -q.w / 2, 0, Q.fs, c, a, true); g.restore(); }); }); }
       g.globalCompositeOperation = "source-over";
       if (t < tEnd) requestAnimationFrame(frame); else { g.clearRect(0, 0, W, H); this.busy = false; this.cur = null; } };
     requestAnimationFrame(frame);
@@ -12183,7 +12244,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a44faa0", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f14e93d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
