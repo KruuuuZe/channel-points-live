@@ -306,26 +306,26 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 #warcd .crk{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;clip-path:inset(0 round 40px);z-index:9;pointer-events:none}          /* (the cracks stay inside the box) */
 /* 🛒 the salvage store (!store): a still banner along the very top, three rows (tank kill effects; scroop effects; the 10,000 fighters) with how to
    buy and use at the ends, in the countdown box's look (starry black, glowing green edges, lime and purple) */
-#storebox{position:absolute;left:0;top:0;width:2560px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-260px);transition:opacity .4s,transform .45s cubic-bezier(.2,.8,.2,1);overflow:hidden;padding:6px 0 14px}
-#storebox.on{opacity:1;transform:none}
-#storebox.sand{transition:none}
+.stbx{position:absolute;left:0;top:0;width:2560px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-260px);transition:opacity .4s,transform .45s cubic-bezier(.2,.8,.2,1);overflow:hidden;padding:6px 0 14px}
+.stbx.on{opacity:1;transform:none}
+.stbx.sand{transition:none}
 #storebox.on ~ #salvbar,body.storeon #salvbar{top:413px}          /* (bubbles along the top move down under the store banner while it shows) */
-#storebox .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
-#storebox .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center;gap:26px}
-#storebox .srow + .srow{border-top:2px solid #1fd15e55}
-#storebox .vp{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}          /* (a row's window: four things across) */
-#storebox .vp.sc{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%)}
-#storebox .tr{display:flex;align-items:center;height:100%;will-change:transform}
-#storebox .it{flex:none;box-sizing:border-box;padding:0 10px 0 16px;display:flex;align-items:center}
-#storebox .iti{display:inline-flex;align-items:center;gap:12px;white-space:nowrap;transform-origin:0 50%;flex:none}
-#storebox .no{font:900 44px/1 "Segoe UI",Arial,sans-serif;color:#b6f23c;text-shadow:0 0 12px #65a30d}
-#storebox .ic{width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;filter:drop-shadow(0 0 10px #a855f7aa)} #storebox .ic img{width:100%;height:100%;object-fit:contain}
-#storebox .nm{font:900 40px/1 "Segoe UI",Arial,sans-serif;color:#eef7d8;text-shadow:0 3px 0 #000}
-#storebox .co{font:900 36px/1 "Segoe UI",Arial,sans-serif;color:#c084fc;text-shadow:0 0 10px #7c3aed}
-#storebox .hd{flex:none;white-space:nowrap;font:900 44px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000);line-height:1.05;font-size:38px}
-#storebox .how{flex:none;font:800 30px/1.2 "Segoe UI",Arial,sans-serif;color:#c084fc;white-space:nowrap}
-#storebox .srow.hw{height:58px;justify-content:center}          /* (how to buy and use: one line along the bottom) */ #storebox .how b{color:#b6f23c}
-#storebox .dot{width:12px;height:12px;border-radius:50%;background:#1fd15e;box-shadow:0 0 12px #1fd15e;flex:none}
+.stbx .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
+.stbx .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center;gap:26px}
+.stbx .srow + .srow{border-top:2px solid #1fd15e55}
+.stbx .vp{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}          /* (a row's window: four things across) */
+.stbx .vp.sc{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%)}
+.stbx .tr{display:flex;align-items:center;height:100%;will-change:transform}
+.stbx .it{flex:none;box-sizing:border-box;padding:0 10px 0 16px;display:flex;align-items:center}
+.stbx .iti{display:inline-flex;align-items:center;gap:12px;white-space:nowrap;transform-origin:0 50%;flex:none}
+.stbx .no{font:900 44px/1 "Segoe UI",Arial,sans-serif;color:#b6f23c;text-shadow:0 0 12px #65a30d}
+.stbx .ic{width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;filter:drop-shadow(0 0 10px #a855f7aa)} .stbx .ic img{width:100%;height:100%;object-fit:contain}
+.stbx .nm{font:900 40px/1 "Segoe UI",Arial,sans-serif;color:#eef7d8;text-shadow:0 3px 0 #000}
+.stbx .co{font:900 36px/1 "Segoe UI",Arial,sans-serif;color:#c084fc;text-shadow:0 0 10px #7c3aed}
+.stbx .hd{flex:none;white-space:nowrap;font:900 44px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000);line-height:1.05;font-size:38px}
+.stbx .how{flex:none;font:800 30px/1.2 "Segoe UI",Arial,sans-serif;color:#c084fc;white-space:nowrap}
+.stbx .srow.hw{height:58px;justify-content:center}          /* (how to buy and use: one line along the bottom) */ .stbx .how b{color:#b6f23c}
+.stbx .dot{width:12px;height:12px;border-radius:50%;background:#1fd15e;box-shadow:0 0 12px #1fd15e;flex:none}
 .sfx-hit{position:absolute;pointer-events:none;transform:translate(-50%,-70%);z-index:9}
 #scrap{position:absolute;left:0;bottom:0;width:2560px;height:340px;pointer-events:none;z-index:8}      /* (over the tank battle) */
 #scrap .heap{position:absolute;bottom:0;width:190px;height:118px;transform-origin:50% 100%;transform:translateY(160px) scaleY(.4);opacity:0;
@@ -602,7 +602,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <div id="chatbox" class="off"><div class="lines"></div><div class="bar">⠿ drag to move</div><div class="x" title="Hide the chat">×</div><div class="grip" title="Drag to resize"></div></div>
   <div id="scrap"><div id="scrapboard"></div></div>
   <div id="warcd" class="warcd"></div>
-  <div id="storebox" class="warcd"></div>
+  <div id="storebox" class="warcd stbx"></div>
   <div id="wanted"></div>
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
@@ -3142,7 +3142,7 @@ const SCRAP_LOOT = [...LOOT, GOLD_BANANA, GOLD_MANGO];
 Scrap.start();
 
 /* ================= 🛒 the salvage store =================
-   !store shows what's for sale (numbered, with an icon and a price) for 10 seconds, then it turns to sand and falls; !buy 1 (etc.) buys it with salvage
+   !store shows what's for sale (numbered, with an icon and a price) then it breaks like glass and drops away; !buy 1 (etc.) buys it with salvage
    (the same salvage !repair spends: All Time). Things bought are kept for good. Buying something you already own
    switches it back on (free). Tank kill effects: one is used at a time (the last bought or picked); scroop hits the same.
    - kill effects: when your tank lands the shot that destroys the other tank, that tank goes out your way
@@ -3272,11 +3272,11 @@ const Store = {
      one line along the bottom. A row shows FOUR things at a time, in four equal columns. A row with more than four waits 3 seconds on its
      first four, then slides slowly to the left (about 1.8 seconds a thing) until its last one is in view, and stops
      there. The banner stays until every row has shown everything: once the last thing is in view it stays 5 seconds
-     more, then turns to sand and falls away (10 seconds in all if no row has more than four). */
+     more, then breaks like glass and drops away (10 seconds in all if no row has more than four). */
   PER: 4, HOLD0: 3000, STEP: 1800, LAST: 5000,
   show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []);
     const box = $("#storebox"); if (!box) return; const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
-    clearTimeout(this.t); clearInterval(this.st); box.classList.remove("sand", "on"); box.style.webkitMaskImage = box.style.maskImage = "";
+    clearTimeout(this.t); clearTimeout(this.gt); if (this.sh) { this.sh.remove(); this.sh = null; } box.classList.remove("sand", "on");
     const row = (title, kind) => { let h = '<div class="srow"><span class="hd">' + title + '</span><div class="vp"><div class="tr">';
       this.ITEMS.forEach((it, i) => { if (!kind.split(",").includes(it.kind)) return; const a = ok(it.icon);
         h += '<span class="it"><span class="iti"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + "</span></span></span>"; });
@@ -3295,21 +3295,29 @@ const Store = {
     const move = extraMax * this.STEP;
     rows.forEach(r => { if (!r._extra) return; r.querySelector(".vp").classList.add("sc"); r.querySelector(".tr").animate([{ transform: "none" }, { transform: "translateX(" + (-r._extra * r._slot).toFixed(1) + "px)" }], { duration: move, delay: this.HOLD0, easing: "ease-in-out", fill: "both" }); });
     void box.offsetWidth; box.classList.add("on"); document.body.classList.add("storeon");
-    this.t = setTimeout(() => this.sand(box), extraMax ? this.HOLD0 + move + this.LAST : 10000); },          // (5 seconds after the last thing has come into view)
-  // the banner turns to grains of sand from the very top of the screen down, and they pour away: nearly every little
-  // square of it becomes a grain (mostly in the banner's bright colours, so the fall shows over anything), starting to
-  // drop slowly, so sand is falling from the top edge the whole time rather than the top going blank first
-  sand(box) { const H = box.offsetHeight, CW = 10, GW = 256, GH = Math.ceil(H / CW), cv = document.createElement("canvas"); cv.width = GW; cv.height = GH;
-    const g2 = cv.getContext("2d"), when = new Float32Array(GW * GH);
-    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) when[y * GW + x] = (y / GH) * .62 + Math.random() * .38;      // (the very top first, grain by grain, working down)
-    const PAL = ["#1c1335", "#2a1d4e", "#b6f23c", "#b6f23c", "#1fd15e", "#c084fc", "#c084fc", "#7c3aed", "#eef7d8", "#eef7d8"], T = 1900, t0 = performance.now(), DENS = MIRROR ? .35 : .8; let last = 0;
-    box.classList.add("sand"); clearInterval(this.st);
-    this.st = setInterval(() => { const t = Math.min(1, (performance.now() - t0) / T); g2.clearRect(0, 0, GW, GH); g2.fillStyle = "#fff";
-      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const w = when[y * GW + x];
-        if (w > t) g2.fillRect(x, y, 1, 1);
-        else if (w > last && Math.random() < DENS) P.push({ type: "sand", x: x * CW + rand(0, CW), y: y * CW + rand(0, CW), vx: rand(-.5, .5), vy: rand(0, .7), g: rand(.1, .24), s: rand(4, 7), c: PAL[Math.floor(Math.random() * PAL.length)], life: 0, max: rand(2400, 3600) }); }
-      last = t; const url = "url(" + cv.toDataURL() + ")"; box.style.webkitMaskImage = box.style.maskImage = url; box.style.webkitMaskSize = box.style.maskSize = "100% " + GH * CW + "px"; box.style.webkitMaskRepeat = box.style.maskRepeat = "no-repeat"; kick();
-      if (t >= 1) { clearInterval(this.st); box.classList.remove("on"); document.body.classList.remove("storeon"); setTimeout(() => { box.classList.remove("sand"); box.style.webkitMaskImage = box.style.maskImage = ""; }, 60); } }, 50); },
+    this.t = setTimeout(() => this.glass(box), extraMax ? this.HOLD0 + move + this.LAST : 10000); },          // (5 seconds after the last thing has come into view)
+  // the banner breaks like glass, the way the countdown timer does when it's hidden: it becomes glass-like pieces, all
+  // about the same size (copies of the banner, each cut to its own shard's shape), which drop away one after another
+  // from the right side across to the left. No sound. (A row that had slid along is kept where it had got to.)
+  glass(box) { const W = 2560, H = box.offsetHeight, R = (a, b) => a + Math.random() * (b - a), C = MIRROR ? 10 : 16, Rw = MIRROR ? 2 : 3, cw = W / C, rh = H / Rw, SWEEP = .6;
+    box.querySelectorAll(".tr").forEach(tr => { const m = getComputedStyle(tr).transform; tr.getAnimations().forEach(a => a.cancel()); tr.style.transform = m && m !== "none" ? m : ""; });
+    // a grid of points (the inner ones nudged about), each cell cut corner to corner into two triangles
+    const G = []; for (let r = 0; r <= Rw; r++) { G[r] = []; for (let c = 0; c <= C; c++) G[r][c] = [c * cw + (c > 0 && c < C ? R(-.32, .32) * cw : 0), r * rh + (r > 0 && r < Rw ? R(-.3, .3) * rh : 0)]; }
+    const polys = []; for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) { const a = G[r][c], b = G[r][c + 1], d = G[r + 1][c + 1], e = G[r + 1][c];
+      if (Math.random() < .5) polys.push([a, b, d], [a, d, e]); else polys.push([a, b, e], [b, d, e]); }
+    const html = box.innerHTML, wrap = el("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;z-index:9;pointer-events:none"; box.parentNode.append(wrap); if (this.sh) this.sh.remove(); this.sh = wrap;
+    box.classList.add("sand"); box.classList.remove("on"); void box.offsetWidth; box.classList.remove("sand");          // (the banner itself goes at once, unseen: its pieces are in its place)
+    const fall = 1440 + H;
+    // (each piece is a small box just big enough for its shard, cut to the shard's shape, with a copy of the banner
+    // inside it shifted so the right part shows: so what moves is a small piece, not a whole banner's worth of picture)
+    polys.forEach(poly => { const cx = poly.reduce((t, q) => t + q[0], 0) / 3, cy = poly.reduce((t, q) => t + q[1], 0) / 3, x0 = Math.floor(Math.min(...poly.map(q => q[0]))), y0 = Math.floor(Math.min(...poly.map(q => q[1]))), bw = Math.ceil(Math.max(...poly.map(q => q[0]))) - x0, bh = Math.ceil(Math.max(...poly.map(q => q[1]))) - y0;
+      const d = el("div"), inner = el("div", "warcd stbx on"); inner.innerHTML = html; inner.style.cssText = "transition:none;left:" + -x0 + "px;top:" + -y0 + "px;height:" + H + "px;box-sizing:border-box;z-index:auto"; d.append(inner);
+      d.style.cssText = "position:absolute;left:" + x0 + "px;top:" + y0 + "px;width:" + bw + "px;height:" + bh + "px;overflow:hidden;clip-path:polygon(" + poly.map(q => (q[0] - x0).toFixed(1) + "px " + (q[1] - y0).toFixed(1) + "px").join(",") + ");transform-origin:" + (cx - x0).toFixed(1) + "px " + (cy - y0).toFixed(1) + "px"; d._cx = cx; wrap.append(d);
+      const delay = (W - cx) * SWEEP + R(0, 140), dx = R(-80, 80), rot = R(-70, 70);          // (the right side goes first, then on across to the left)
+      d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
+        { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1700), delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
+    setTimeout(() => document.body.classList.remove("storeon"), W * SWEEP * .6);          // (the bubbles under it move back up as it goes)
+    clearTimeout(this.gt); this.gt = setTimeout(() => { if (this.sh === wrap) { wrap.remove(); this.sh = null; } }, W * SWEEP + 2200); },
   // ---- a Fire / Lightning Scroop hit: a burst of flame or a crackle of lightning where the hammer lands (its art if made)
   hit(kind, x, y) { const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; }, A = ok("scroop_" + kind + "_hit");
     if (A) { const n = A.frames || 1, S = 260, d = document.createElement("div"); d.className = "sfx-hit"; d.style.cssText += ";left:" + x + "px;top:" + y + "px;width:" + S + "px;height:" + S * A.img.naturalHeight / (A.img.naturalWidth / n) + "px;background:url(\"" + A.img.src + "\") 0 0/" + n * 100 + "% 100% no-repeat";
@@ -12377,7 +12385,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "c770193", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "184b559", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
