@@ -1216,20 +1216,34 @@ const MAX_GEMS = 1000;
 const FLOOR = 1432, PILE_R = 2510, BIN = 12, PILE_L = 1300;
 const HEIGHT = new Float32Array(Math.ceil((PILE_R - PILE_L) / BIN) + 2);
 const binOf = x => Math.max(0, Math.min(HEIGHT.length - 2, Math.floor((x - PILE_L) / BIN)));
-function settle(m) {
-  let b = binOf(m.x);
+// where a gem comes to rest on the pile as it stands: it rolls down the slope from x to a stable spot. Returns [x, y]
+// and adds the gem to the pile's height there.
+function rest(m, x) {
+  let b = binOf(x);
   // roll down the slope until the gem rests in a stable spot
   for (let guard = 0; guard < 60; guard++) {
     if (b > 0 && HEIGHT[b - 1] < HEIGHT[b] - m.sz * .2) b--;
     else if (b < HEIGHT.length - 2 && HEIGHT[b + 1] < HEIGHT[b] - m.sz * .2) b++;
     else break;
   }
-  m.x = PILE_L + b * BIN + BIN / 2 + rand(-3, 3);
-  m.y = FLOOR - HEIGHT[b] - m.sz * .28;
+  const at = [PILE_L + b * BIN + BIN / 2 + rand(-3, 3), FLOOR - HEIGHT[b] - m.sz * .28];
   m.add = [m.sz * .26, m.sz * .14, m.sz * .06]; m.bin = b;
   for (let d = -2; d <= 2; d++) { const j = b + d; if (j >= 0 && j < HEIGHT.length) HEIGHT[j] += m.add[Math.abs(d)]; }
-  m.state = "pile"; m.vx = m.vy = 0;
+  return at;
 }
+function settle(m) { const at = rest(m, m.x); m.x = at[0]; m.y = at[1]; m.state = "pile"; m.vx = m.vy = 0; }
+/* The pile has weight: when the gems under others go (an older cheer's gems bursting apart while a newer cheer's still
+   lie on top of them), whatever is left falls and fills the gap instead of hanging in the air as a hollow arch. The
+   pile is worked out again from the floor up, lowest gem first: each finds where it now comes to rest (rolling down
+   any slope), and the ones left with nothing under them drop there under gravity, tumbling a little, and land. */
+function repile() {
+  const left = GEMS.filter(m => !m.form && (m.state === "pile" || m.state === "drop")).sort((a, b) => (b.state === "drop" ? b.ty : b.y) - (a.state === "drop" ? a.ty : a.y));
+  HEIGHT.fill(0);
+  left.forEach(m => { const at = rest(m, m.state === "drop" ? m.tx : m.x), y0 = m.state === "drop" ? m.y : m.y;
+    if (at[1] > y0 + 3 || Math.abs(at[1] - y0) > 3 || Math.abs(at[0] - m.x) > 8) { m.tx = at[0]; m.ty = at[1]; if (m.state !== "drop") { m.state = "drop"; m.vy = rand(0, 1.5); m.va = rand(-.12, .12); m.wait = at[1] > y0 + 3 ? rand(0, 9) : 0; } }          // (it has somewhere new to be: it falls, or shuffles, there)
+    else { m.x = at[0]; m.y = at[1]; m.state = "pile"; m.vy = 0; } });
+}
+let pileDirty = false;
 function unsettle(m) {
   const b = m.bin;
   for (let d = -2; d <= 2; d++) { const j = b + d; if (j >= 0 && j < HEIGHT.length) HEIGHT[j] = Math.max(0, HEIGHT[j] - m.add[Math.abs(d)]); }
@@ -1330,9 +1344,13 @@ function drawGems(k) {
         if (!m.bounced && m.vy > 7) { m.bounced = true; m.y = top; m.vy *= -.3; m.vx *= .5; m.va = rand(-.2, .2); }
         else settle(m);
       }
-    } else if (m.state === "pile") {
+    } else if (m.state === "pile" || m.state === "drop") {
       if (now > m.scatterAt) {                      // time's up: the pile bursts apart
-        unsettle(m); m.state = "scatter"; m.vx = rand(-16, 5); m.vy = rand(-18, -5); m.va = rand(-.4, .4); m.fadeAt = now + rand(700, 1600);
+        unsettle(m); m.state = "scatter"; m.vx = rand(-16, 5); m.vy = rand(-18, -5); m.va = rand(-.4, .4); m.fadeAt = now + rand(700, 1600); pileDirty = true;
+      } else if (m.state === "drop") {              // nothing under it any more: it falls to where it now rests
+        if (m.wait > 0) m.wait -= k;
+        else if (m.ty - m.y > 1) { m.vy += .55 * k; m.y += m.vy * k; m.x += (m.tx - m.x) * Math.min(1, .12 * k); m.a += m.va * k; if (m.y >= m.ty) { m.y = m.ty; m.x = m.tx; m.state = "pile"; m.vy = 0; } }
+        else { const e = Math.min(1, .2 * k); m.y += (m.ty - m.y) * e; m.x += (m.tx - m.x) * e; if (Math.abs(m.tx - m.x) < 1 && Math.abs(m.ty - m.y) < 1) { m.x = m.tx; m.y = m.ty; m.state = "pile"; m.vy = 0; } }          // (only settling a little: it eases over)
       } else if (Math.random() < .002 * k) P.push({ type: "spark", x: m.x, y: m.y - 6, vx: 0, vy: -.4, life: 0, max: 600, c: [255, 255, 255], s: 3, drag: .99, g: 0, twinkle: true });
     } else {
       m.vy += .4 * k; m.x += m.vx * k; m.y += m.vy * k; m.a += m.va * k;
@@ -1343,6 +1361,7 @@ function drawGems(k) {
     g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.drawImage(m.spr, -m.sz / 2, -m.sz / 2, m.sz, m.sz); g.restore();
   }
   g.globalAlpha = 1;
+  if (pileDirty) { pileDirty = false; repile(); }          // (some of the pile has just burst away: what's left falls into the gaps)
 }
 
 /* ================= the alerts ================= */
@@ -12288,7 +12307,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f5c89ba", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "9561f37", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
