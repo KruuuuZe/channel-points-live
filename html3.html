@@ -3285,7 +3285,7 @@ const Store = {
       '<div class="srow hw"><span class="how">Buy: <b>!buy #</b> (e.g. <b>!buy 1</b>) · prices are in salvage · <b>!use #</b> to switch · <b>!off</b> / <b>!random</b> tank or scroop · <b>!off skin</b> for a tank · <b>!mine</b></span></div>';
     // the rows line up: every title the same width, so the windows beside them match; each thing gets a quarter of its
     // window, and all of them are drawn at one size: the size at which the longest of them fits its quarter
-    const rows = [...box.querySelectorAll(".srow:not(.hw)")], hdW = Math.ceil(Math.max(...rows.map(r => r.querySelector(".hd").getBoundingClientRect().width))) + 2; let extraMax = 0, k = 1;
+    const rows = [...box.querySelectorAll(".srow:not(.hw)")], sc0 = box.getBoundingClientRect().width / 2560 || 1, hdW = Math.ceil(Math.max(...rows.map(r => r.querySelector(".hd").getBoundingClientRect().width)) / sc0) + 2; let extraMax = 0, k = 1;          // (sc0: the touchpad copy is shown smaller, and that measure is of what's shown)
     rows.forEach(r => { r.querySelector(".hd").style.width = hdW + "px"; });
     rows.forEach(r => { const vp = r.querySelector(".vp"), its = [...r.querySelectorAll(".it")], slot = vp.clientWidth / this.PER; r._slot = slot; r._extra = Math.max(0, its.length - this.PER); extraMax = Math.max(extraMax, r._extra);
       its.forEach(it => { it.style.width = slot + "px"; k = Math.min(k, (slot - 26) / Math.max(1, it.firstChild.offsetWidth)); }); });
@@ -3293,31 +3293,65 @@ const Store = {
     { const hw = box.querySelector(".hw .how"), kh = Math.min(1, (2560 - 90) / Math.max(1, hw.offsetWidth)); if (kh < 1) hw.style.transform = "scale(" + kh.toFixed(3) + ")"; }
     // a row with more than four: it slides left to show the rest (all such rows take the same time, so they arrive together)
     const move = extraMax * this.STEP;
-    rows.forEach(r => { if (!r._extra) return; r.querySelector(".vp").classList.add("sc"); r.querySelector(".tr").animate([{ transform: "none" }, { transform: "translateX(" + (-r._extra * r._slot).toFixed(1) + "px)" }], { duration: move, delay: this.HOLD0, easing: "ease-in-out", fill: "both" }); });
+    rows.forEach(r => { if (!r._extra) return; r.querySelector(".vp").classList.add("sc"); r.querySelector(".tr").animate([{ transform: "none" }, { transform: "translateX(" + Math.round(-r._extra * r._slot) + "px)" }], { duration: move, delay: this.HOLD0, easing: "ease-in-out", fill: "both" }); });
     void box.offsetWidth; box.classList.add("on"); document.body.classList.add("storeon");
+    { const map = this.pics = new Map(), imgs = [...box.querySelectorAll(".ic img")]; let i = 0; const step = () => { if (this.pics !== map || i >= imgs.length) return; this.pic0(imgs[i++], map); setTimeout(step, 60); }; setTimeout(step, 900); }          // (the icons' small pictures for the break, got ready meanwhile)
     this.t = setTimeout(() => this.glass(box), extraMax ? this.HOLD0 + move + this.LAST : 10000); },          // (5 seconds after the last thing has come into view)
   // the banner breaks like glass, the way the countdown timer does when it's hidden: it becomes glass-like pieces, all
-  // about the same size (copies of the banner, each cut to its own shard's shape), which drop away one after another
-  // from the right side across to the left. No sound. (A row that had slid along is kept where it had got to.)
-  glass(box) { const W = 2560, H = box.offsetHeight, R = (a, b) => a + Math.random() * (b - a), C = MIRROR ? 10 : 16, Rw = MIRROR ? 2 : 3, cw = W / C, rh = H / Rw, SWEEP = .6;
+  // about the same size, which drop away one after another from the right side across to the left. No sound. (A row
+  // that had slid along is kept where it had got to.)
+  // Each piece is a small box just big enough for its shard, cut to the shard's shape, holding ONLY what shows through
+  // it: the banner's starry backing, and copies of the few things (a title, a thing or two, the bottom line) that reach
+  // into it, set where they stood. (Not a copy of the whole banner per piece: a hundred whole banners, each with every
+  // icon's picture to read again, made the break stutter.) An icon's picture is drawn once onto a small canvas and that
+  // is copied, so no picture is loaded again.
+  // (an icon's picture for the pieces: drawn small, once, with the icon's purple glow round it; made a few at a time
+  // while the banner is up, so none of that is left to do at the moment it breaks)
+  GRID: [13, 8],
+  PIC: { pad: 30, k: 1.9, blur: 20 },          // (blur 20 here = the banner's own 10px drop-shadow, measured)
+  pic0(img, map) { let m = map.get(img.src); if (m) return m; if (!img.complete || !img.naturalWidth) return null;
+    try { const P = this.PIC, S = Math.round(72 * P.k), O = Math.round(P.pad * P.k); m = el("canvas"); m.width = m.height = S + 2 * O; const g = m.getContext("2d"), k = Math.min(S / img.naturalWidth, S / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      g.imageSmoothingQuality = "high"; g.shadowColor = "#a855f7aa"; g.shadowBlur = P.blur * P.k; g.drawImage(img, O + (S - w) / 2, O + (S - h) / 2, w, h); map.set(img.src, m); return m; } catch (e) { return null; } },
+  glass(box) { const W = 2560, H = box.offsetHeight, R = (a, b) => a + Math.random() * (b - a), C = this.GRID[MIRROR ? 1 : 0], Rw = 2, cw = W / C, rh = H / Rw, SWEEP = .6;          // (52 pieces: about as many as the countdown's 54)
     box.querySelectorAll(".tr").forEach(tr => { const m = getComputedStyle(tr).transform; tr.getAnimations().forEach(a => a.cancel()); tr.style.transform = m && m !== "none" ? m : ""; });
     // a grid of points (the inner ones nudged about), each cell cut corner to corner into two triangles
     const G = []; for (let r = 0; r <= Rw; r++) { G[r] = []; for (let c = 0; c <= C; c++) G[r][c] = [c * cw + (c > 0 && c < C ? R(-.32, .32) * cw : 0), r * rh + (r > 0 && r < Rw ? R(-.3, .3) * rh : 0)]; }
     const polys = []; for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) { const a = G[r][c], b = G[r][c + 1], d = G[r + 1][c + 1], e = G[r + 1][c];
       if (Math.random() < .5) polys.push([a, b, d], [a, d, e]); else polys.push([a, b, e], [b, d, e]); }
-    const html = box.innerHTML, wrap = el("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;z-index:9;pointer-events:none"; box.parentNode.append(wrap); if (this.sh) this.sh.remove(); this.sh = wrap;
-    box.classList.add("sand"); box.classList.remove("on"); void box.offsetWidth; box.classList.remove("sand");          // (the banner itself goes at once, unseen: its pieces are in its place)
-    const fall = 1440 + H;
-    // (each piece is a small box just big enough for its shard, cut to the shard's shape, with a copy of the banner
-    // inside it shifted so the right part shows: so what moves is a small piece, not a whole banner's worth of picture)
+    // where everything in the banner stands (in the banner's own 2560-wide measure, whatever size the page is shown at)
+    const o = box.getBoundingClientRect(), sc = o.width / W || 1, at = e => { const r = e.getBoundingClientRect(); return { x: (r.left - o.left) / sc, y: (r.top - o.top) / sc, w: r.width / sc, h: r.height / sc }; };
+    const hits = (q, x0, y0, bw, bh, m) => q.x - m < x0 + bw && q.x + q.w + m > x0 && q.y - m < y0 + bh && q.y + q.h + m > y0, M = 24;          // (M: room for a glow or shadow round a thing)
+    const solo = [...box.querySelectorAll(".hd, .how")].map(e => { const q = at(e), k = +((e.style.transform.match(/scale\(([\d.]+)\)/) || [])[1] || 1); return { e, q, w: q.w / k, h: q.h / k, x: q.x + q.w / 2 - q.w / k / 2, y: q.y + q.h / 2 - q.h / k / 2 }; });          // (a shrunk line: back to where it stands before shrinking)
+    const lines = [...box.querySelectorAll(".srow + .srow")].map(e => at(e).y);
+    const rows = [...box.querySelectorAll(".vp")].map(vp => ({ q: at(vp), sc: vp.classList.contains("sc"), its: [...vp.querySelectorAll(".it")].map(e => ({ e, q: at(e) })) }));
+    rows.forEach(r => { r.its = r.its.filter(it => it.q.x < r.q.x + r.q.w && it.q.x + it.q.w > r.q.x); });          // (only the things in the row's window)
+    // a copy of a thing: its picture (if it has one) as a small canvas copied from one drawn once, glow and all (so a
+    // piece needs no glow worked out for it as it falls)
+    const pics = this.pics || (this.pics = new Map()), P = this.PIC, pic = img => { const m = this.pic0(img, pics), c = el("canvas"); c.style.cssText = "position:absolute;left:" + -P.pad + "px;top:" + -P.pad + "px;width:" + (72 + 2 * P.pad) + "px;height:" + (72 + 2 * P.pad) + "px";
+      if (m) { c.width = c.height = m.width; c.getContext("2d").drawImage(m, 0, 0); } else c.width = c.height = 1; return c; };
+    const copy = n => { if (n.nodeType !== 1) return n.cloneNode(false); if (n.tagName === "IMG") return pic(n); const c = n.cloneNode(false); if (c.className === "ic" && n.firstElementChild && n.firstElementChild.tagName === "IMG") c.style.cssText += ";position:relative;filter:none";
+      for (const k of n.childNodes) c.append(copy(k)); return c; };
+    const put = (n, x, y, w, h) => { const c = copy(n); c.style.position = "absolute"; c.style.left = x.toFixed(2) + "px"; c.style.top = y.toFixed(2) + "px"; c.style.width = w.toFixed(2) + "px"; c.style.height = h.toFixed(2) + "px"; c.style.margin = "0"; return c; };
+    const wrap = el("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;z-index:9;pointer-events:none"; if (this.sh) this.sh.remove(); this.sh = wrap;
+    const fall = 1440 + H, bx = box.querySelector(".bx"), made = [];
     polys.forEach(poly => { const cx = poly.reduce((t, q) => t + q[0], 0) / 3, cy = poly.reduce((t, q) => t + q[1], 0) / 3, x0 = Math.floor(Math.min(...poly.map(q => q[0]))), y0 = Math.floor(Math.min(...poly.map(q => q[1]))), bw = Math.ceil(Math.max(...poly.map(q => q[0]))) - x0, bh = Math.ceil(Math.max(...poly.map(q => q[1]))) - y0;
-      const d = el("div"), inner = el("div", "warcd stbx on"); inner.innerHTML = html; inner.style.cssText = "transition:none;left:" + -x0 + "px;top:" + -y0 + "px;height:" + H + "px;box-sizing:border-box;z-index:auto"; d.append(inner);
-      d.style.cssText = "position:absolute;left:" + x0 + "px;top:" + y0 + "px;width:" + bw + "px;height:" + bh + "px;overflow:hidden;clip-path:polygon(" + poly.map(q => (q[0] - x0).toFixed(1) + "px " + (q[1] - y0).toFixed(1) + "px").join(",") + ");transform-origin:" + (cx - x0).toFixed(1) + "px " + (cy - y0).toFixed(1) + "px"; d._cx = cx; wrap.append(d);
-      const delay = (W - cx) * SWEEP + R(0, 140), dx = R(-80, 80), rot = R(-70, 70);          // (the right side goes first, then on across to the left)
+      const d = el("div"), inner = el("div", "warcd stbx on"); inner.style.cssText = "transition:none;left:" + -x0 + "px;top:" + -y0 + "px;height:" + H + "px;box-sizing:border-box;padding:0;z-index:auto"; d.append(inner);
+      if (bx) inner.append(bx.cloneNode(false));
+      lines.forEach(y => { if (y < y0 + bh && y + 2 > y0) { const l = el("div"); l.style.cssText = "position:absolute;left:0;top:" + y.toFixed(2) + "px;width:" + W + "px;height:2px;background:#1fd15e55"; inner.append(l); } });
+      solo.forEach(p => { if (hits(p.q, x0, y0, bw, bh, M)) inner.append(put(p.e, p.x, p.y, p.w, p.h)); });
+      rows.forEach(r => { if (!hits(r.q, x0, y0, bw, bh, 0)) return; const its = r.its.filter(it => hits(it.q, x0, y0, bw, bh, M)); if (!its.length) return;
+        const fade = r.sc && (x0 < r.q.x + 27 || x0 + bw > r.q.x + r.q.w - 27), vp = el("div", "vp" + (fade ? " sc" : ""));          // (the window's faded ends: only the pieces at an end need them)
+        vp.style.cssText = "position:absolute;left:" + r.q.x.toFixed(2) + "px;top:" + r.q.y.toFixed(2) + "px;width:" + r.q.w.toFixed(2) + "px;height:" + r.q.h.toFixed(2) + "px;flex:none";
+        its.forEach(it => vp.append(put(it.e, it.q.x - r.q.x, it.q.y - r.q.y, it.q.w, it.q.h))); inner.append(vp); });
+      d.style.cssText = "position:absolute;left:" + x0 + "px;top:" + y0 + "px;width:" + bw + "px;height:" + bh + "px;overflow:hidden;will-change:transform,opacity;clip-path:polygon(" + poly.map(q => (q[0] - x0).toFixed(1) + "px " + (q[1] - y0).toFixed(1) + "px").join(",") + ");transform-origin:" + (cx - x0).toFixed(1) + "px " + (cy - y0).toFixed(1) + "px"; d._cx = cx; wrap.append(d);
+      made.push([d, cx]); });
+    box.parentNode.append(wrap);
+    box.classList.add("sand"); box.classList.remove("on"); void box.offsetWidth; box.classList.remove("sand");          // (the banner itself goes at once, unseen: its pieces are in its place)
+    made.forEach(([d, cx]) => { const delay = (W - cx) * SWEEP + R(0, 140), dx = R(-80, 80), rot = R(-70, 70);          // (the right side goes first, then on across to the left)
       d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 },
-        { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1700), delay, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
+        { transform: "translate(" + dx.toFixed(1) + "px," + fall.toFixed(0) + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1700), delay: delay + 60, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
     setTimeout(() => document.body.classList.remove("storeon"), W * SWEEP * .6);          // (the bubbles under it move back up as it goes)
-    clearTimeout(this.gt); this.gt = setTimeout(() => { if (this.sh === wrap) { wrap.remove(); this.sh = null; } }, W * SWEEP + 2200); },
+    clearTimeout(this.gt); this.gt = setTimeout(() => { if (this.sh === wrap) { wrap.remove(); this.sh = null; } }, W * SWEEP + 2300); },
   // ---- a Fire / Lightning Scroop hit: a burst of flame or a crackle of lightning where the hammer lands (its art if made)
   hit(kind, x, y) { const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; }, A = ok("scroop_" + kind + "_hit");
     if (A) { const n = A.frames || 1, S = 260, d = document.createElement("div"); d.className = "sfx-hit"; d.style.cssText += ";left:" + x + "px;top:" + y + "px;width:" + S + "px;height:" + S * A.img.naturalHeight / (A.img.naturalWidth / n) + "px;background:url(\"" + A.img.src + "\") 0 0/" + n * 100 + "% 100% no-repeat";
@@ -12385,7 +12419,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "184b559", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "81fc407", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
