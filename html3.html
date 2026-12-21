@@ -9356,7 +9356,7 @@ const Tanks = {
     if (t.skin === "santa") this.sleighGo(t, now, true);
     this.slots[s] = null; this.saveOut(); this.start(); },
   /* 🎅🛷 Santa's !crush: he arrives by sleigh. His sleigh and reindeer fly across the TOP of the screen (from his side to
-     the other), come back the other way across the MIDDLE, and as they pass the middle of the screen Santa jumps out
+     the other; eight reindeer, in four pairs), come back the other way across the MIDDLE, and as they pass the middle of the screen Santa jumps out
      and parachutes down to the ground; the empty sleigh flies on off the screen and is done. Santa lands, and from
      there it's his usual !crush: he strolls to the oil barrel (whichever way it is) and smashes it, and walks on off
      that side (no barrel: he walks on the way he was going).
@@ -9366,23 +9366,23 @@ const Tanks = {
      Art (Santa tab): santa_<team>_sleigh (Santa driving, a flying loop), santa_<team>_sleigh_empty (the same with
      nobody in it), santa_<team>_chute (Santa hanging under his parachute, a loop); drawn stand-ins until they're made.
      No sound. The same on the touchpad copy (it runs the same steps). */
-  SL: { W: 1300, V: 840, Y1: 290, Y2: 690, GAP: 500, FALL: 2700 },
+  SL: { W: 1700, V: 900, Y1: 290, Y2: 690, GAP: 500, FALL: 2700, SEAT: .35 },          // (W: the whole team, sleigh and four pairs of reindeer, nose to tail; SEAT: how far behind its middle Santa sits)
   sleigh: null,
   sleighGo(t, now, walkOff) { const d = t.s ? -1 : 1; t.sl = { ph: walkOff ? 0 : 1, d }; t.salv = null;
     if (walkOff) t.v = -d * this.CSPEED * 1.3; else this.sleighIn(t, d, this.SL.Y1); },
   sleighIn(t, d, y) { const S = this.SL; this.sleigh = { x: d > 0 ? -S.W / 2 - 40 : 2560 + S.W / 2 + 40, y, d, team: t.team, rider: true, t0: performance.now() }; },
   // the sleigh itself: flying along, then gone once it's off the far side
   sleighMove(now, dt) { const q = this.sleigh; if (!q) return; const S = this.SL; q.x += q.d * S.V * dt;
-    if (Math.random() < .5) this.fx.push({ k: "spark", x: q.x - q.d * S.W * rand(.3, .5), y: q.y + rand(-20, 60), vx: -q.d * rand(20, 120), vy: rand(-30, 60), at: now, life: rand(500, 1000), c: ["#fde68a", "#ffffff", "#fbbf24", "#fef9c3"][Math.floor(Math.random() * 4)] });          // (a trail of gold sparkles)
+    if (Math.random() < .5) this.fx.push({ k: "spark", x: q.x - q.d * S.W * rand(.36, .5), y: q.y + rand(-20, 60), vx: -q.d * rand(20, 120), vy: rand(-30, 60), at: now, life: rand(500, 1000), c: ["#fde68a", "#ffffff", "#fbbf24", "#fef9c3"][Math.floor(Math.random() * 4)] });          // (a trail of gold sparkles)
     if (q.d > 0 ? q.x - S.W / 2 > 2560 + 40 : q.x + S.W / 2 < -40) this.sleigh = null; },
   sleighTick(t, now, dt) { const L = t.sl, S = this.SL, d = L.d, w = this.size(t).w;
     if (L.ph === 0) { t.x += t.v * dt; if (t.s ? t.x - w > 2560 + 20 : t.x + w < -20) { L.ph = 1; t.v = 0; this.sleighIn(t, d, S.Y1); } return; }
     if (L.ph === 1) { if (!this.sleigh) { L.ph = 1.5; L.until = now + S.GAP; } return; }
     if (L.ph === 1.5) { if (now >= L.until) { L.ph = 2; this.sleighIn(t, -d, S.Y2);
         // (where he jumps: so he lands about the middle of the screen, but not on top of the barrel)
-        const b = this.barrel && !this.barrel.boomAt ? this.barrel : null; let lx = 1280; if (b && Math.abs(b.x - lx) < 300) lx = b.x + (b.x >= 1280 ? -420 : 420); L.lx = lx; L.jx = lx + d * 150; } return; }
+        const b = this.barrel && !this.barrel.boomAt ? this.barrel : null; let lx = 1280; if (b && Math.abs(b.x - lx) < 300) lx = b.x + (b.x >= 1280 ? -420 : 420); L.lx = lx; L.jx = lx + d * (150 - S.W * S.SEAT); } return; }          // (jx: where the middle of the team is when he, back in the sleigh, is over his jumping spot)
     if (L.ph === 2) { const q = this.sleigh; if (!q) { L.ph = 3; L.j = { at: now, x0: L.jx, y0: S.Y2 }; return; }          // (it can't have gone without him, but if it has: he drops from where he'd have jumped)
-      if (q.d > 0 ? q.x >= L.jx : q.x <= L.jx) { q.rider = false; L.ph = 3; L.j = { at: now, x0: q.x - q.d * S.W * .28, y0: q.y - S.W * .03 };
+      if (q.d > 0 ? q.x >= L.jx : q.x <= L.jx) { q.rider = false; L.ph = 3; L.j = { at: now, x0: q.x - q.d * S.W * S.SEAT, y0: q.y - S.W * .02 };
         for (let i = 0; i < 14; i++) this.fx.push({ k: "spark", x: L.j.x0 + rand(-40, 40), y: L.j.y0 + rand(-40, 40), vx: rand(-200, 200), vy: rand(-260, 40), at: now, life: rand(400, 800), c: i % 2 ? "#ffffff" : "#fde68a" }); } return; }
     // parachuting: down to the ground; then it's his ordinary !crush from where he landed, towards the barrel
     const P = this.chuteAt(t, now); if (P.k < 1) return;
@@ -10347,7 +10347,7 @@ const Tanks = {
     g.fillStyle = "#b91c1c"; g.beginPath(); g.rect(-w * .38, -H * .03, w * .76, H * .04); g.fill(); g.stroke();
     g.fillStyle = "rgba(255,255,255,.3)"; g.beginPath(); g.rect(-w * .2, -H * .3, w * .08, H * .24); g.fill();
     g.strokeStyle = "#9ca3af"; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, w * .34, .15, Math.PI - .15); g.stroke(); g.restore(); },
-  /* 🎅🛷 Santa's sleigh and reindeer (his !crush: see sleighGo), facing the way it flies, bobbing a little. Its art (a
+  /* 🎅🛷 Santa's sleigh and his eight reindeer (his !crush: see sleighGo), facing the way it flies, bobbing a little. Its art (a
      flying loop, with Santa driving or with nobody in it), sized to SL.W across; or drawn. */
   sleighDraw(g, q, now) { const S = this.SL, A = this.sp("santa_" + q.team + (q.rider ? "_sleigh" : "_sleigh_empty")) || this.sp("santa_" + q.team + "_sleigh"), y = q.y + Math.sin((now - q.t0) / 290) * 12, tilt = Math.cos((now - q.t0) / 290) * .025;
     g.save(); g.translate(q.x, y); if (q.d < 0) g.scale(-1, 1); g.rotate(tilt);
@@ -10355,19 +10355,20 @@ const Tanks = {
       g.drawImage(this.fr(A, i), u.x0 * b.fw, u.y0 * b.fh, (u.x1 - u.x0) * b.fw, (u.y1 - u.y0) * b.fh, -S.W / 2, -(u.y1 - u.y0) * b.fh * k / 2, S.W, (u.y1 - u.y0) * b.fh * k); }
     else this.sleighDrawn(g, q, now);
     g.restore(); },
-  // (drawn: two reindeer galloping in front, the lead one's nose red; the red sleigh on gold runners behind, a gift sack
-  // in it; Santa driving, unless he's jumped)
-  sleighDrawn(g, q, now) { const W = 900, k0 = this.SL.W / W; g.scale(k0, k0); const col = q.team === "blue" ? "#2563eb" : "#16a34a", ph = now / 110; g.lineJoin = g.lineCap = "round";
-    g.strokeStyle = "#7c2d12"; g.lineWidth = 4; g.beginPath(); g.moveTo(-W * .17, -20); g.lineTo(W * .12, -8); g.lineTo(W * .34, -8); g.stroke();          // the reins
-    [[.14, 0], [.36, 1]].forEach(([fx, lead]) => { const x = W * fx, gal = Math.sin(ph + lead * 1.3);
-      g.strokeStyle = "#5b3413"; g.lineWidth = 9; [[-.045, 1], [-.02, -1], [.03, -1], [.055, 1]].forEach(([dx, sg]) => { g.beginPath(); g.moveTo(x + W * dx, 12); g.lineTo(x + W * dx + sg * gal * 26, 66 - Math.abs(gal) * 10); g.stroke(); });          // legs
-      g.fillStyle = "#8a5a2b"; g.strokeStyle = "#3f2410"; g.lineWidth = 3; g.beginPath(); g.ellipse(x, 0, W * .075, 26, 0, 0, 6.283); g.fill(); g.stroke();          // body, neck, head
-      g.beginPath(); g.moveTo(x + W * .05, -14); g.lineTo(x + W * .085, -52); g.lineTo(x + W * .105, -44); g.lineTo(x + W * .075, 4); g.closePath(); g.fill(); g.stroke();
-      g.beginPath(); g.ellipse(x + W * .105, -54, 24, 15, .25, 0, 6.283); g.fill(); g.stroke();
-      g.strokeStyle = "#d6c19a"; g.lineWidth = 5; g.beginPath(); g.moveTo(x + W * .092, -66); g.lineTo(x + W * .08, -98); g.moveTo(x + W * .084, -84); g.lineTo(x + W * .062, -96); g.moveTo(x + W * .086, -80); g.lineTo(x + W * .105, -100); g.stroke();          // antlers
-      g.fillStyle = lead ? "#ef4444" : "#1c1008"; if (lead) { g.shadowColor = "#ef4444"; g.shadowBlur = 16; } g.beginPath(); g.arc(x + W * .13, -50, 7, 0, 6.283); g.fill(); g.shadowBlur = 0;
-      g.fillStyle = "#0f172a"; g.beginPath(); g.arc(x + W * .108, -60, 3.5, 0, 6.283); g.fill();
-      g.strokeStyle = "#dc2626"; g.lineWidth = 7; g.beginPath(); g.moveTo(x + W * .058, -18); g.lineTo(x + W * .07, 10); g.stroke(); });          // a red collar
+  // (drawn: eight reindeer in four pairs galloping in front (Dasher and Dancer leading, then Prancer and Vixen, Comet
+  // and Cupid, Donner and Blitzen nearest the sleigh), each pair side by side so the far one shows just behind the near
+  // one; the red sleigh on gold runners behind, a gift sack in it; Santa driving, unless he's jumped)
+  sleighDrawn(g, q, now) { const W = 900, k0 = this.SL.W / 1300; g.scale(k0, k0); g.translate(-211, 0); const col = q.team === "blue" ? "#2563eb" : "#16a34a", ph = now / 110; g.lineJoin = g.lineCap = "round";
+    g.strokeStyle = "#7c2d12"; g.lineWidth = 4; g.beginPath(); g.moveTo(-W * .17, -20); g.lineTo(W * .12, -8); g.lineTo(726 + W * .05, -8); g.stroke();          // the reins, along the whole line
+    const deer = (x, y, ph1, far) => { const gal = Math.sin(ph1), body = far ? "#74491f" : "#8a5a2b"; g.save(); g.translate(x, y);
+      g.strokeStyle = far ? "#4a2a10" : "#5b3413"; g.lineWidth = 9; [[-.045, 1], [-.02, -1], [.03, -1], [.055, 1]].forEach(([dx, sg]) => { g.beginPath(); g.moveTo(W * dx, 12); g.lineTo(W * dx + sg * gal * 26, 66 - Math.abs(gal) * 10); g.stroke(); });          // legs
+      g.fillStyle = body; g.strokeStyle = "#3f2410"; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, W * .075, 26, 0, 0, 6.283); g.fill(); g.stroke();          // body, neck, head
+      g.beginPath(); g.moveTo(W * .05, -14); g.lineTo(W * .085, -52); g.lineTo(W * .105, -44); g.lineTo(W * .075, 4); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(W * .105, -54, 24, 15, .25, 0, 6.283); g.fill(); g.stroke();
+      g.strokeStyle = "#d6c19a"; g.lineWidth = 5; g.beginPath(); g.moveTo(W * .092, -66); g.lineTo(W * .08, -98); g.moveTo(W * .084, -84); g.lineTo(W * .062, -96); g.moveTo(W * .086, -80); g.lineTo(W * .105, -100); g.stroke();          // antlers
+      g.fillStyle = "#1c1008"; g.beginPath(); g.arc(W * .13, -50, 6, 0, 6.283); g.fill(); g.fillStyle = "#0f172a"; g.beginPath(); g.arc(W * .108, -60, 3.5, 0, 6.283); g.fill();          // nose, eye
+      g.strokeStyle = "#dc2626"; g.lineWidth = 7; g.beginPath(); g.moveTo(W * .058, -18); g.lineTo(W * .07, 10); g.stroke(); g.restore(); };          // a red collar
+    for (let i = 0; i < 4; i++) { const x = 126 + i * 200; deer(x + 30, -16, ph + i * 1.3 + .9, true); deer(x, 0, ph + i * 1.3, false); }
     g.strokeStyle = "#eab308"; g.lineWidth = 8; g.beginPath(); g.moveTo(-W * .46, 62); g.lineTo(-W * .16, 62); g.quadraticCurveTo(-W * .1, 60, -W * .1, 30); g.stroke();          // the sleigh: its runner, its body, its trim
     g.lineWidth = 5; g.beginPath(); g.moveTo(-W * .4, 62); g.lineTo(-W * .4, 40); g.moveTo(-W * .22, 62); g.lineTo(-W * .22, 40); g.stroke();
     g.fillStyle = "#b91c1c"; g.strokeStyle = "#7f1d1d"; g.lineWidth = 3; g.beginPath(); g.moveTo(-W * .47, -34); g.quadraticCurveTo(-W * .49, 42, -W * .4, 42); g.lineTo(-W * .2, 42); g.quadraticCurveTo(-W * .13, 40, -W * .14, -6); g.lineTo(-W * .19, -6); g.lineTo(-W * .2, 12); g.lineTo(-W * .4, 12); g.lineTo(-W * .42, -34); g.closePath(); g.fill(); g.stroke();
@@ -10381,7 +10382,7 @@ const Tanks = {
      (his art: Santa hanging under his parachute, drawn so he's as tall as he stands; or his still picture under a
      drawn parachute in his team's colour), his name over the canopy. */
   sleighRider(g, t, now) { const L = t.sl, S = this.SL, H = this.H * this.bun(t), w = this.size(t).w; let nx, ny;
-    if (L.ph < 3) { const q = this.sleigh; if (!q || L.ph !== Math.floor(L.ph)) return; nx = q.x - q.d * S.W * .28; ny = q.y - S.W * .2; }
+    if (L.ph < 3) { const q = this.sleigh; if (!q || L.ph !== Math.floor(L.ph)) return; nx = q.x - q.d * S.W * S.SEAT; ny = q.y - S.W * .15; }
     else { const P = this.chuteAt(t, now), A = this.sp("santa_" + t.team + "_chute"), a = this.sp(this.pf(t)), dir = (this.barrel && !this.barrel.boomAt ? (this.barrel.x >= L.lx ? 1 : -1) : L.d), pop = Math.min(1, (now - L.j.at) / 260);
       g.save(); g.translate(P.x, P.y); if (dir < 0) g.scale(-1, 1); g.translate(0, -H * 2.5); g.rotate(P.sw); g.translate(0, H * 2.5);          // (he swings from the top of the canopy)
       if (A) { const b = this.bunBox(A), u = b.u, n = A.frames || 1, i = Math.floor(now / (A.ms || 110)) % n, hh = H * 2.6 * (.35 + .65 * pop), k = hh / Math.max(1, (u.y1 - u.y0) * b.fh), ww = (u.x1 - u.x0) * b.fw * k;
@@ -12634,7 +12635,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "5c64b88", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "db4478c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
