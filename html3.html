@@ -2788,6 +2788,7 @@ const Scrap = {
   FIRST: 60000, GAP: [60000, 600000], MAX: 1,     // first pile a minute after load, then a new one 1-10 minutes after each claim; one pile at a time
   SLOTS: [2400, 2400],                             // one pile at a time on its own, bottom-right (its right edge picked at random, 25-100px from the right
                                                    // side, each time it appears); the second is for a destroyed tank's pile (see fromTank)
+  LEFT_UP: 25, up(x) { return x < 1280 ? this.LEFT_UP : 0; },          // (a pile on the left side sits this much higher than one on the right, and so does whoever digs it)
   piles: [], timer: 0, boardT: 0, built: false, teams: {}, teamAt: {},
   build() {
     if (this.built) return; this.built = true;
@@ -2866,11 +2867,11 @@ const Scrap = {
     if (!free.length) return null;
     const p = i != null && this.piles[i] && this.piles[i].state === "none" ? this.piles[i] : free[0];          // (the copy: the same pile as OBS's)
     p.state = "up"; p.at = Date.now(); const h = p.el;
-    p.x = atX != null ? atX : Math.round(2560 - 190 - rand(25, 100)); h.style.left = p.x + "px";      // the pile is 190px wide
+    p.x = atX != null ? atX : Math.round(2560 - 190 - rand(25, 100)); h.style.left = p.x + "px"; h.style.bottom = this.up(p.x) + "px";      // the pile is 190px wide
     Mirror.fwd("Scrap.spawn", [p.x, this.piles.indexOf(p)]);
     h.innerHTML = heapSVG();      // a new look every time
     h.classList.remove("gone", "up", "hit"); void h.offsetWidth; h.classList.add("up");     // silent: no sound when a pile appears
-    for (let j = 0; j < 18; j++) P.push({ type: "spark", x: p.x + rand(10, 180), y: 1426, vx: rand(-2.5, 2.5), vy: rand(-3, -.5), life: 0, max: rand(500, 900),
+    for (let j = 0; j < 18; j++) P.push({ type: "spark", x: p.x + rand(10, 180), y: 1426 - this.up(p.x), vx: rand(-2.5, 2.5), vy: rand(-3, -.5), life: 0, max: rand(500, 900),
       c: [110, 115, 125], s: rand(3, 6), drag: .95, g: .05 });
     kick();
     this.next();
@@ -3053,7 +3054,7 @@ const Scrap = {
     // the soldier stands just left of the pile, facing it (toward the right edge). A pile on the left side of the
     // screen (a destroyed left tank's) is the mirror of that: he stands just right of it, facing left
     const box = $("#scrap"), uc = css(bright(job.color)), M = p.x < 1280, X = M ? p.x + 137 : p.x - 67;
-    const w = el("div", "scroop" + (job.team ? " " + job.team : "") + (M ? " flip" : "")); w.style.left = X + "px"; w.style.setProperty("--uc", uc); w.dataset.k = job.k; w._job = job;
+    const w = el("div", "scroop" + (job.team ? " " + job.team : "") + (M ? " flip" : "")); w.style.left = X + "px"; w.style.bottom = this.up(p.x) + "px"; w.style.setProperty("--uc", uc); w.dataset.k = job.k; w._job = job;
     w.innerHTML = SOLDIER_SVG;
     // wearing Uniform 1: its art (swinging the hammer in step with the usual swing) in place of the drawn soldier
     const ua = job.uni ? this.uniArt(job.team) : null;
@@ -3077,7 +3078,7 @@ const Scrap = {
       { duration: SW, iterations: HITS, delay: 500, fill: "both" })
       .onfinish = () => arm.animate([{ transform: "rotate(-60deg)" }, { transform: "rotate(0deg)" }], { duration: 400, easing: "ease-out", fill: "forwards" });
     // where the hammer head lands (bottom of the head at 100deg)
-    const hitX = M ? X + 22 : X + 98, hitY = 1440 - 160 + 128;
+    const hitX = M ? X + 22 : X + 98, hitY = 1440 - 160 + 128 - this.up(p.x);
     const h = p.el;
     for (let i = 0; i < HITS; i++) setTimeout(() => {
       const last = i === HITS - 1;
@@ -3094,16 +3095,16 @@ const Scrap = {
   },
   /* the claimed pile bursts into chunks of metal, the haul pops out, and a new pile is on its way */
   breakApart(p, job) {
-    const h = p.el, ox = p.x, M = ox < 1280;          // (M: a pile on the left side, everything mirrored)
+    const h = p.el, ox = p.x, M = ox < 1280, FL = 1440 - this.up(ox);          // (M: a pile on the left side, everything mirrored)
     h.classList.remove("up", "hit"); h.classList.add("gone");
     const cols = ["#8c8f96", "#6b6f78", "#9aa0a8", "#5d626b", "#7a4a2a", "#8b5a32", "#a7abb2", "#4b4b50"];
     const shapes = [[[-1, -.6], [.9, -.8], [.7, .7], [-.8, .6]], [[-1, 0], [0, -1], [1, -.2], [.4, .9], [-.6, .7]], [[-1, -.3], [1, -.5], [.8, .4], [-.9, .3]], [[0, -1], [1, .8], [-1, .7]]];
     for (let j = 0; j < 28; j++) {
-      const x = ox + rand(15, 175), y = 1440 - rand(8, 95);
+      const x = ox + rand(15, 175), y = FL - rand(8, 95);
       P.push({ type: "chunk", x, y, vx: (x - ox - (M ? 140 : 50)) / 16 + (M ? rand(-3, 2) : rand(-2, 3)), vy: rand(-12, -4), a: rand(0, 6.28), va: rand(-.25, .25), r: rand(6, 14),
         pts: shapes[j % shapes.length], c: cols[j % cols.length], hi: Math.random() < .5 ? "#e6e8ec" : null, life: 0, max: rand(2200, 3200) });
     }
-    for (let j = 0; j < 22; j++) P.push({ type: "spark", x: ox + rand(20, 170), y: 1440 - rand(8, 60), vx: rand(-2, 2), vy: rand(-3, -.5), life: 0, max: rand(600, 1100),
+    for (let j = 0; j < 22; j++) P.push({ type: "spark", x: ox + rand(20, 170), y: FL - rand(8, 60), vx: rand(-2, 2), vy: rand(-3, -.5), life: 0, max: rand(600, 1100),
       c: [105, 110, 120], s: rand(4, 7), drag: .95, g: .04 });
     kick();
     const l = SCRAP_LOOT[job.roll[0]] || LOOT[0], n = job.roll[1];
@@ -3119,7 +3120,7 @@ const Scrap = {
           if (shown < gain) requestAnimationFrame(tick); else setTimeout(() => num.classList.remove("up"), 900); };
         requestAnimationFrame(tick); } }
     const shared = MIRROR || !job.share ? (job.share || 0) : this.shareOut(l);
-    const sx = ox + 95, sy = 1440 - 90; let ex = M ? ox + 150 : ox + 40; const ey = 1440 - (l.rare ? 400 : 330);
+    const sx = ox + 95, sy = FL - 90; let ex = M ? ox + 150 : ox + 40; const ey = 1440 - (l.rare ? 400 : 330);
     const o = el("div", "loot" + (l.rare ? " rare" : "")); o.style.setProperty("--lc", l.c);
     const art = l.gold && ChefArt.sprites[l.art];
     if (art) { const im = document.createElement("img"); im.src = art.img.src; im.className = "gb"; o.append(im); } else o.innerHTML = l.svg;
@@ -13130,7 +13131,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "33e1216", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2efca92", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
