@@ -35,7 +35,33 @@ body.pos-bottom .stage{align-items:end}
 
 /* ---------- stage + cards ---------- */
 #stage{display:grid;justify-items:center;align-items:start;padding:24px 12px;transform-origin:top center}
-#stage>.card{grid-area:1/1}
+#stage>.card,#predStack{grid-area:1/1}
+/* the prediction card with its two small boxes above it: the highest bets, then the bet just made. Their room is kept
+   the whole time (they fade in and out of it), so the card itself never moves */
+#predStack{display:flex;flex-direction:column;align-items:center;gap:12px}
+.card.mini{border-radius:18px;padding:10px 18px}
+.card.mini::before{border-radius:15px}
+#betCard{width:auto;min-width:min(380px,96vw);max-width:min(860px,96vw);transform:translateY(14px) scale(.96);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+#betCard.show{transform:none}
+.bet{display:flex;align-items:baseline;justify-content:center;gap:9px;font-size:clamp(16px,4vw,24px);line-height:1.25;font-weight:800;white-space:nowrap;text-shadow:0 2px 0 #000}
+.bet .who{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bet .w{flex:none;color:var(--mute);font-size:.78em;font-weight:700}
+.bet .amt{flex:none;font-weight:900;font-variant-numeric:tabular-nums;color:var(--c);text-shadow:0 0 14px var(--c),0 2px 0 #000}
+.bet .on{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;color:var(--c)}
+.tops{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.tops .pill{flex:none;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:4px 12px}
+.tp{flex:1 1 0;min-width:0}
+.tp.right{text-align:right}
+.tp .o{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp .l{display:flex;align-items:baseline;gap:9px;font-size:clamp(15px,3.8vw,22px);line-height:1.25;font-weight:900;white-space:nowrap;text-shadow:0 2px 0 #000}
+.tp.right .l{flex-direction:row-reverse}
+.tp .who{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tp .amt{flex:none;color:var(--c);font-variant-numeric:tabular-nums}
+.tp.none .who{color:var(--mute);font-weight:700}
+.tp.new .l{animation:topnew .9s ease}
+@keyframes topnew{0%{filter:brightness(1)}25%{filter:brightness(1.9) drop-shadow(0 0 10px var(--c));transform:scale(1.05)}100%{filter:none;transform:none}}
+.tops.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 16px}
+.tops.multi .pill{grid-column:1/-1;justify-self:center}
 .card{
   position:relative;width:min(860px,96vw);padding:18px 22px 22px;border-radius:24px;
   border:3px solid var(--ring);
@@ -118,6 +144,10 @@ body.pos-bottom .stage{align-items:end}
 
 .labels:not(.multi) .side{max-width:40%}
 @media (max-width:600px){
+  .tops:not(.multi){flex-wrap:wrap;gap:5px 14px}
+  .tops:not(.multi) .pill{order:-1;margin:0 auto}
+  .tops:not(.multi)::before{content:"";order:0;flex-basis:100%;height:0}
+  .tops:not(.multi) .tp{order:1}
   .card{padding:14px 14px 16px;border-radius:20px}
   .logo{width:48px;height:48px}
   .kicker{font-size:11px;gap:6px}
@@ -187,7 +217,10 @@ code{background:#000;padding:2px 6px;border-radius:6px;font-size:12px;word-break
 
 <div id="previewWrap">
 <div id="stage" class="stage">
-  <!-- live prediction card -->
+  <!-- live prediction: the highest bet on each choice, the bet just made, and the card -->
+  <div id="predStack">
+  <section id="topCard" class="card stars mini"><div id="tops" class="tops"></div></section>
+  <section id="betCard" class="card stars mini"><div id="bet" class="bet">&nbsp;</div></section>
   <section id="predCard" class="card stars" aria-live="polite">
     <div class="hd">
       <img class="logo" data-logo alt="">
@@ -201,6 +234,7 @@ code{background:#000;padding:2px 6px;border-radius:6px;font-size:12px;word-break
     <div class="track"><div id="pSegs" class="segs"></div>
     </div>
   </section>
+  </div>
 
   <!-- results card -->
   <section id="resCard" class="card stars">
@@ -379,6 +413,39 @@ function noteFlush() { const q = window.kzNoteQ || []; if (!q.length) return; if
 const show = s => $(s).classList.add("show");
 const hide = s => $(s).classList.remove("show");
 
+/* ================= the bets =================
+   Two small boxes above the prediction card while betting is open:
+   - the bet just made (#betCard): who, how much and on what, for a few seconds each. Several at once wait their turn
+     (a little quicker when there are a lot), so everyone gets shown.
+   - the highest bet on each choice (#topCard), from the first bet until betting locks.
+   Twitch doesn't send single bets: it sends each choice's total and its 10 biggest bettors every time that changes.
+   So a bet is worked out by comparing with the last update. Points that came from nobody in the top 10 are shown as
+   "A viewer" (Twitch doesn't say who). */
+const Bets = {
+  known: [], pts: [], users: [], lead: [], q: [], t: null, on: false,
+  build(p) { this.stop(); this.known = p.outcomes.map(() => new Map()); this.pts = p.outcomes.map(() => 0); this.users = p.outcomes.map(() => 0); this.lead = p.outcomes.map(() => "");
+    const n = p.outcomes.length, box = $("#tops"), pill = el("span", "pill", "👑 Highest bets"); box.className = "tops" + (n > 2 ? " multi" : ""); box.innerHTML = "";
+    this.rows = p.outcomes.map((o, i) => { const d = el("div", "tp none" + (n === 2 && i === 1 ? " right" : "")); d.style.setProperty("--c", col(i).c); const l = el("div", "l"); l.append(el("span", "who", "No bets yet"), el("span", "amt")); d.append(el("div", "o", o.title), l); return d; });
+    if (n > 2) box.append(pill, ...this.rows); else box.append(this.rows[0], pill, ...this.rows.slice(1)); },
+  see(p) { p.outcomes.forEach((o, i) => { const K = this.known[i]; if (!K) return; let named = 0, best = null;
+      for (const t of o.top || []) { const was = K.get(t.name) || 0, more = t.used - was; if (!best || t.used > best.used) best = t; if (more <= 0) continue;
+        K.set(t.name, t.used); named += more; if (!p.resume) this.add({ name: t.name, amt: more, i, on: o.title, again: was > 0 }); }
+      const rest = (o.points || 0) - this.pts[i] - named, ppl = Math.max(1, (o.users || 0) - this.users[i]);
+      if (rest > 0 && !p.resume) this.add({ name: "", ppl, amt: rest, i, on: o.title });
+      this.pts[i] = Math.max(this.pts[i], o.points || 0); this.users[i] = Math.max(this.users[i], o.users || 0);
+      if (best) { const d = this.rows[i], sig = best.name + "/" + best.used; if (sig !== this.lead[i]) { this.lead[i] = sig; d.classList.remove("none", "new"); void d.offsetWidth; d.classList.add("new");
+          d.querySelector(".who").textContent = best.name; d.querySelector(".amt").textContent = fmtFull(best.used); }
+        show("#topCard"); } }); },
+  // (someone still waiting to be shown who bets again: one box with both)
+  add(b) { const w = this.q.find(x => x.name === b.name && x.i === b.i); if (w) { w.amt += b.amt; if (!b.name) w.ppl += b.ppl; } else this.q.push(b); if (!this.on) this.next(); },
+  next() { const b = this.q.shift(); if (!b) { this.on = false; hide("#betCard"); return; } this.on = true;
+    const put = () => { const d = $("#bet"); d.style.setProperty("--c", col(b.i).c); d.innerHTML = "";
+      d.append(el("span", "who", b.name || (b.ppl > 1 ? fmtFull(b.ppl) + " viewers" : "A viewer")), el("span", "w", b.again ? "added" : "bet"), el("span", "amt", fmtFull(b.amt)), el("span", "w", b.again ? "more on" : "on"), el("span", "on", b.on)); show("#betCard"); };
+    const wait = $("#betCard").classList.contains("show") ? 300 : 0; if (wait) hide("#betCard"); clearTimeout(this.t);
+    this.t = setTimeout(() => { put(); const n = this.q.length; this.t = setTimeout(() => this.next(), n > 8 ? 1500 : n > 3 ? 2200 : 3500); }, wait); },
+  stop() { clearTimeout(this.t); this.q = []; this.on = false; hide("#betCard"); hide("#topCard"); }
+};
+
 /* ================= overlay renderer =================
    A prediction looks like:
    { id, title, locksAt(ms), winningId?,
@@ -396,7 +463,7 @@ const Overlay = {
   },
 
   build(p) {
-    this.pid = p.id; this.prev = [];
+    this.pid = p.id; this.prev = []; Bets.build(p);
     $("#pTitle").textContent = p.title; fitTitle($("#pTitle"));
     const n = p.outcomes.length, labels = $("#pLabels"), segs = $("#pSegs");
     labels.className = "labels" + (n > 2 ? " multi" : "");
@@ -428,7 +495,7 @@ const Overlay = {
   },
 
   update(p) {
-    this.p = p;
+    this.p = p; Bets.see(p);
     const total = p.outcomes.reduce((s, o) => s + (o.points || 0), 0);
     const n = p.outcomes.length;
     tween($("#pPool"), total, fmtC);
@@ -465,14 +532,14 @@ const Overlay = {
 
   lock() {
     if (this.pid) this.locked.add(this.pid);
-    clearInterval(this.tick);
+    clearInterval(this.tick); Bets.stop();
     hide("#predCard");
   },
 
   showResults(p) {
     this.locked.add(p.id);
     clearInterval(this.tick); clearTimeout(this.resT); clearTimeout(this.cxT);
-    hide("#predCard"); hide("#cxCard");
+    hide("#predCard"); Bets.stop(); hide("#cxCard");
 
     const total = p.outcomes.reduce((s, o) => s + (o.points || 0), 0);
     const wi = Math.max(0, p.outcomes.findIndex(o => o.id === p.winningId));
@@ -525,7 +592,7 @@ const Overlay = {
   showCanceled(p) {
     this.locked.add(p.id);
     clearInterval(this.tick); clearTimeout(this.resT); clearTimeout(this.cxT);
-    hide("#predCard"); hide("#resCard");
+    hide("#predCard"); Bets.stop(); hide("#resCard");
     $("#cxTitle").textContent = p.title; fitTitle($("#cxTitle"));
     show("#cxCard");
     this.cxT = setTimeout(() => hide("#cxCard"), CANCEL_MS);
@@ -818,7 +885,7 @@ const Live = {
       const r = await this.helix("predictions?first=1&broadcaster_id=" + this.uid);
       if (!r.ok) return;
       const p = (await r.json()).data?.[0];
-      if (p && p.status === "ACTIVE") Overlay.showPrediction({ id: p.id, title: p.title, outcomes: this.outcomes(p.outcomes),
+      if (p && p.status === "ACTIVE") Overlay.showPrediction({ id: p.id, title: p.title, resume: true, outcomes: this.outcomes(p.outcomes),
         locksAt: Date.parse(p.created_at) + p.prediction_window * 1000 });
     } catch (e) {}
   },
@@ -1083,7 +1150,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "ce6afbb", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "ee73fd2", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
