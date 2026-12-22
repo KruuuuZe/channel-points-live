@@ -3820,15 +3820,24 @@ const Balloons = {
     const AF = this.ok("balloon_float"), AB = this.ok("balloon_bump"), AP = this.ok("balloon_pop"), AS = this.ok("balloon");
     for (const b of this.list) { const H = this.R * 2.5;
       if (b.popAt) { if (AP) { const n = AP.frames || 1, i = Math.min(n - 1, Math.floor((now - b.popAt) / (AP.ms || 60))); this.sprite(g, AP, i, b, H * 1.2, 0, 0); } continue; }
-      // the string: hangs from the knot, trailing behind the way it's moving, with a lazy wave
-      const kx = b.x - Math.sin(b.ang) * this.R * 1.05, ky = b.y + Math.cos(b.ang) * this.R * 1.05, L = 170, wv = Math.sin(now / 420 + b.ph) * 14;
-      g.save(); g.strokeStyle = "rgba(240,240,240,.85)"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(kx, ky);
-      g.bezierCurveTo(kx - b.vx * .08 + wv, ky + L * .35, kx - b.vx * .16 - wv, ky + L * .7 - b.vy * .05, kx - b.vx * .22 + wv * .5, ky + L - Math.max(0, -b.vy) * .08); g.stroke(); g.restore();
-      const sinceBump = now - b.bumpAt;
-      if (AB && sinceBump < (AB.frames || 1) * (AB.ms || 60)) this.sprite(g, AB, Math.floor(sinceBump / (AB.ms || 60)), b, H, b.ang, 0);
-      else if (AF) this.sprite(g, AF, Math.floor((now + b.ph * 1000) / (AF.ms || 110)) % (AF.frames || 1), b, H, b.ang, b.sq);
-      else if (AS) this.sprite(g, AS, 0, b, H, b.ang, b.sq);
-      else this.drawn(g, b); } },
+      // which picture shows (its art and frame), and where the balloon's knot is in it
+      const sinceBump = now - b.bumpAt, bump = AB && sinceBump < (AB.frames || 1) * (AB.ms || 60), A = bump ? AB : AF || AS, i = bump ? Math.floor(sinceBump / (AB.ms || 60)) : AF ? Math.floor((now + b.ph * 1000) / (AF.ms || 110)) % (AF.frames || 1) : 0, sq = bump ? 0 : b.sq;
+      const kn = A ? this.knot(A, i, H) : [0, this.R * 1.08], lx = kn[0] * (1 + sq), ly = (kn[1] - 4) * (1 - sq), ca = Math.cos(b.ang), sa = Math.sin(b.ang);
+      // the string: tied to the knot at the very bottom of the balloon (it moves with the balloon's lean, wobble and
+      // squash), leaving it the way the knot points, then hanging down, trailing behind the way it's moving, with a lazy wave
+      const kx = b.x + lx * ca - ly * sa, ky = b.y + lx * sa + ly * ca, L = 170, wv = Math.sin(now / 420 + b.ph) * 14;
+      g.save(); g.strokeStyle = "rgba(240,240,240,.85)"; g.lineWidth = 2.5; g.lineCap = "round"; g.beginPath(); g.moveTo(kx, ky);
+      g.bezierCurveTo(kx - sa * L * .35, ky + ca * L * .35, kx - b.vx * .16 - wv, ky + L * .7 - b.vy * .05, kx - b.vx * .22 + wv * .5, ky + L - Math.max(0, -b.vy) * .08); g.stroke(); g.restore();
+      if (A) this.sprite(g, A, i, b, H, b.ang, sq); else this.drawn(g, b); } },
+  // where the knot is in a frame of the art (from the balloon's middle, for a picture H tall): the bottom of the balloon
+  // itself, found from its pixels: down from its widest row to where it ends. Worked out once and kept with the picture
+  knot(A, i, H) { const n = A.frames || 1; i %= n;
+    if (!A._kn) { A._kn = []; try { const fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 240 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(A.img, 0, 0, c.width, ch); const d = x.getImageData(0, 0, c.width, ch).data;
+        for (let f = 0; f < n; f++) { const row = []; let wy = 0; for (let y = 0; y < ch; y++) { let k = 0, sx = 0; for (let X = 0; X < cw; X++) if (d[(y * c.width + f * cw + X) * 4 + 3] > 110) { k++; sx += X; } row.push([k, k ? sx / k : 0]); if (k > row[wy][0]) wy = y; }
+          let y = wy; while (y + 1 < ch && row[y + 1][0] > 0) y++; const q = row.slice(Math.max(wy, y - 3), y + 1).filter(r => r[0]);
+          A._kn.push(q.length ? [(q.reduce((m, r) => m + r[1], 0) / q.length + .5) / cw - .5, (y + 1) / ch, fw / fh] : null); } } catch (e) {} }
+    const k = A._kn[i]; return k ? [k[0] * H * k[2], (k[1] - .46) * H] : [0, H * .54]; },
   // one picture of the art, turned to this balloon's colour, squashed along the way it was hit
   sprite(g, A, i, b, H, ang, sq) { const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, W = H * fw / fh;
     g.save(); g.translate(b.x, b.y); g.rotate(ang); if (sq) g.scale(1 + sq, 1 - sq); if (b.hue) g.filter = "hue-rotate(" + b.hue + "deg)";
@@ -13121,7 +13130,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "d4d353b", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "ce6afbb", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
