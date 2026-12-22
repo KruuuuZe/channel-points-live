@@ -36,7 +36,7 @@ body.pos-bottom .stage{align-items:end}
 /* ---------- stage + cards ---------- */
 #stage{display:grid;justify-items:center;align-items:start;padding:24px 12px;transform-origin:top center}
 #stage>.card,#predStack{grid-area:1/1}
-/* the prediction card with its two small boxes above it: the highest bets, then the bet just made. Their room is kept
+/* the prediction card with its two small boxes above it: the bet just made at the top, then the highest bets. Their room is kept
    the whole time (they fade in and out of it), so the card itself never moves */
 #predStack{display:flex;flex-direction:column;align-items:center;gap:12px}
 .card.mini{border-radius:18px;padding:10px 18px}
@@ -217,10 +217,10 @@ code{background:#000;padding:2px 6px;border-radius:6px;font-size:12px;word-break
 
 <div id="previewWrap">
 <div id="stage" class="stage">
-  <!-- live prediction: the highest bet on each choice, the bet just made, and the card -->
+  <!-- live prediction: the bet just made, the highest bet on each choice, and the card -->
   <div id="predStack">
-  <section id="topCard" class="card stars mini"><div id="tops" class="tops"></div></section>
   <section id="betCard" class="card stars mini"><div id="bet" class="bet">&nbsp;</div></section>
+  <section id="topCard" class="card stars mini"><div id="tops" class="tops"></div></section>
   <section id="predCard" class="card stars" aria-live="polite">
     <div class="hd">
       <img class="logo" data-logo alt="">
@@ -1150,7 +1150,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "ee73fd2", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "33e1216", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
