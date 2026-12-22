@@ -2848,6 +2848,9 @@ const Scrap = {
   busy() { return this.piles.filter(p => p.state !== "none").length; },
   schedule(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => { this.timer = 0; if (this.busy() < this.MAX) this.spawn(); }, ms); },       // (not while a pile is already out, a tank's one too: the next comes after it's scrooped)
   next() { if (!MIRROR && !this.timer && this.busy() < this.MAX) this.schedule(rand(this.GAP[0], this.GAP[1])); },
+  // the pile that something hw either side of x would be standing on, if any: gems walk off it and dice are tossed off it
+  // (see BitGems.roomAt and offPile, and the dice's frame loop), so nothing ever covers a pile that's out
+  on(x, hw) { return this.piles.find(p => p.state !== "none" && x + hw > p.x - 6 && x - hw < p.x + 196) || null; },
   // the touchpad copy: the same piles as OBS ([waiting?, x] for each)
   sync(sp) { this.build(); sp.forEach(([st, x], i) => { const p = this.piles[i]; if (!p) return;
     if (st === 1 && p.state === "none") this.spawn(x, i);
@@ -7831,11 +7834,17 @@ const BitGems = {
   // ---- keeping their distance: where each other gem is settling (where it's heading, if it's walking or rolling about),
   // and the nearest spot to x where this gem has room (null if there's none). Moving gems may pass through each other.
   restAt(o) { return o.walk ? o.walk.to : o.lie && o.lie.phase === "rest" ? o.lie.x0 + o.lie.dist : o.x; },
-  roomAt(c, x) { return this.list.every(o => o === c || o.held || o.air || Math.abs(this.restAt(o) - x) >= (c.w + o.w) / 2 + 10); },
+  roomAt(c, x) { return !Scrap.on(x, c.w / 2) && this.list.every(o => o === c || o.held || o.air || Math.abs(this.restAt(o) - x) >= (c.w + o.w) / 2 + 10); },
   nearestRoom(c, x) { const lo = this.lo(c), hi = this.hi(c); x = Math.max(lo, Math.min(hi, x));
     for (let d = 0; d <= this.RIGHT; d += 10) { if (x - d < lo && x + d > hi) break;
       for (const t of d ? [x - d, x + d] : [x]) if (t >= lo && t <= hi && this.roomAt(c, t)) return t; }
     return null; },
+  // 🔩 a scrap pile has just come up where this gem is (or where it was heading): it gets up if it was lying down, and
+  // waddles off to the nearest free spot beside the pile (squeezed in right beside it if the floor is full)
+  offPile(c, now) { if (MIRROR || c.held || c.air || c.shat || c.topSpin || Math.abs(c.vx || 0) > .2) return; const at = this.restAt(c), p = Scrap.on(at, c.w / 2) || (c.walk ? null : Scrap.on(c.x, c.w / 2)); if (!p) return;
+    if (c.lie) { if (c.lie.phase !== "up") { c.roll = 0; c.lie = { phase: "up", at: now, ms: 450, from: c.tilt, to: 0 }; } return; }
+    let to = this.nearestRoom(c, c.x); if (to == null) to = p.x < 1280 ? p.x + 200 + c.w / 2 : p.x - 10 - c.w / 2;
+    c.anim = null; c.walk = { x0: c.x, to, at: now, ms: Math.abs(to - c.x) * 4 + 500, steps: Math.max(2, Math.round(Math.abs(to - c.x) / 55)), lean: Math.sign(to - c.x) * .06 }; },
   make(o) { const w = this.Wd(o.bits); const c = { name: o.name, bits: o.bits, color: o.color || "", w, x: o.x || rand(200, this.RIGHT - 200), y: this.FLOOR, vy: 0, vx: 0, tilt: 0, tv: 0, air: false,
     next: performance.now() + rand(4000, 14000), walk: null, pulse: 0, born: performance.now() }; c.x = Math.max(this.lo(c), Math.min(this.hi(c), c.x)); return c; },
   reset() { this.list = []; this.fx = []; this.save(); this.report(true); },
@@ -8102,7 +8111,7 @@ const BitGems = {
       }
       // gems keep their distance: one that ends up standing too close to another (or outside its area) calmly waddles to
       // the nearest spot with room; they never push or bump each other
-      this.list.forEach(c => { if (!MIRROR && !c.shat && !c.held && !c.air && !c.topSpin && !c.vx && !c.walk && !c.lie && (c.x < this.lo(c) - 1 || c.x > this.hi(c) + 1 || !this.roomAt(c, c.x))) {
+      this.list.forEach(c => { this.offPile(c, now); if (!MIRROR && !c.shat && !c.held && !c.air && !c.topSpin && !c.vx && !c.walk && !c.lie && (c.x < this.lo(c) - 1 || c.x > this.hi(c) + 1 || !this.roomAt(c, c.x))) {
           let to = this.nearestRoom(c, c.x); if (to == null) to = Math.max(this.lo(c), Math.min(this.hi(c), c.x)); if (Math.abs(to - c.x) >= 2) c.walk = { x0: c.x, to, at: now, ms: Math.abs(to - c.x) * 4 + 600, steps: Math.max(2, Math.round(Math.abs(to - c.x) / 55)), lean: Math.sign(to - c.x) * .06 }; }
         this.draw(g, c, now); });
       for (let i = this.fx.length - 1; i >= 0; i--) { const p = this.fx[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .08 * dt; p.life -= .025 * dt; if (p.life <= 0) { this.fx.splice(i, 1); continue; }
@@ -8221,6 +8230,8 @@ const Dice = {
           c.a += (c.ta - c.a) * Math.min(1, .22 * dt); c.vx *= .8; c.x += c.vx * dt; c.y = this.FLOOR - this.half(c);
           if (Math.abs(c.ta - c.a) < .01) { c.a = 0; c.st = "rest"; c.y = this.FLOOR - this.S / 2; c.restAt = now; this.clack(.25); this.save();
             this.puff("land", c); } }
+        else if (!MIRROR && Scrap.on(c.x, this.S / 2)) {          // 🔩 a scrap pile has come up under it: it's tossed up into the air, away from the pile, and lands on a new face
+          const dir = Scrap.on(c.x, this.S / 2).x < 1280 ? 1 : -1; c.st = "air"; c.glow = 0; c.restAt = null; c.kickAt = now + 900; c.q = Math.floor(c.a / Q); c.vx = dir * rand(11, 19); c.vy = -rand(23, 33); c.va = dir * rand(.2, .45); this.puff("kick", c); }
         else { c.y = this.FLOOR - this.S / 2; if (c.restAt != null || c.glow > 0) c.glow = Math.min(1, c.glow + .03 * dt); }
       }
       // a moving bit gem that bumps into a die sends it flying: a really hard toss all over the screen (sometimes up to the top)
@@ -13110,7 +13121,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "f3ff99e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "d4d353b", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
