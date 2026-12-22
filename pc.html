@@ -113,6 +113,13 @@ button:disabled{opacity:.45;cursor:default;filter:none} button.danger{background
 <div id="setup" hidden><div class="box">
   <h2>⚙ KZ Chat settings</h2>
   <div class="muted">Everything here is saved on this PC only.</div>
+  <h3>STREAM TITLE</h3>
+  <div class="row"><span class="lab">Twitch title</span><input id="ttlTw" type="text" maxlength="140" placeholder="your Twitch stream title"><button class="go" id="ttlTwGo">Save</button></div>
+  <div class="row"><span class="lab">Kick title</span><input id="ttlKk" type="text" placeholder="your Kick stream title"><button class="go" id="ttlKkGo">Save</button></div>
+  <div class="row"><button id="ttlBoth">Save both</button><button id="ttlSame">⬇ Put the Twitch title in the Kick box</button></div>
+  <div class="muted" id="ttlNote"></div>
+  <div class="row"><span class="lab">Go-live notification</span><input id="glText" type="text" maxlength="140" placeholder="what your followers' Twitch notification says"><button id="glGo">📋 Copy &amp; open Twitch</button></div>
+  <div class="muted" id="glNote">Twitch gives programs no way to set the go-live notification, so this one takes one paste: the button copies what you typed and opens Twitch's own <b>Edit Stream Info</b> box in your browser. Click its <b>Go Live Notification</b> box, press Ctrl+V, then <b>Done</b>.</div>
   <h3>QUICK SETUP FROM YOUR PHONE</h3>
   <div class="muted">In the Channel Points app: Control › CONNECT OBS TO THIS APP › <b>💻 Copy PC chat setup code</b>. Send it to this PC and paste it here: it fills in everything below.</div>
   <div class="row"><input id="code" type="password" placeholder="Paste the setup code (starts with KZPC1.)" autocomplete="off" spellcheck="false"><button class="go" id="codeGo">Use it</button></div>
@@ -131,7 +138,7 @@ button:disabled{opacity:.45;cursor:default;filter:none} button.danger{background
   <div class="row"><span class="lab">Kick channel</span><input id="kkChan" type="text" placeholder="your Kick name" spellcheck="false"><button id="kkFind">Find</button></div>
   <div class="row"><span class="lab">Kick chatroom #</span><input id="kkRoom" type="text" inputmode="numeric" placeholder="found automatically" spellcheck="false"></div>
   <div class="muted" id="kkNote">The chatroom number is in the phone app's Chat settings too.</div>
-  <div class="muted" style="margin-top:10px">To type in Kick chat from here, log in with your Kick app (the same Client ID and Secret as in the phone app):</div>
+  <div class="muted" style="margin-top:10px">To type in Kick chat and change your Kick title from here, log in with your Kick app (the same Client ID and Secret as in the phone app). The login asks Kick for five permissions, so on kick.com › Settings › Developer your app needs all five ticked: <b>user:read</b>, <b>chat:write</b>, <b>moderation:ban</b>, <b>channel:read</b> and <b>channel:write</b>.</div>
   <div class="row"><input id="kkId" type="text" placeholder="Kick app Client ID" spellcheck="false"></div>
   <div class="row"><input id="kkSecret" type="password" placeholder="Kick app Client Secret" spellcheck="false" autocomplete="off"></div>
   <div class="row"><button class="go" id="kkLogin">Log in to Kick</button><input id="kkCode" type="text" placeholder="Kick login code" spellcheck="false"><button id="kkCodeGo">OK</button></div>
@@ -437,12 +444,12 @@ const tokOf = s => { s = String(s || "").trim(); const m = s.match(/(?:access_to
 const chatCfg = () => ({ twitch: store.get("twChan", "kruuuuze"), kickRoom: store.get("kkRoom", ""), kickKey: store.get("kkKey", ""), kickCluster: store.get("kkCluster", "") });
 function fillSetup() { $("#twChan").value = store.get("twChan", "kruuuuze"); $("#kkChan").value = store.get("kkChan", "kruuuuze"); $("#kkRoom").value = store.get("kkRoom", "");
   $("#kkId").value = store.get("kkId", ""); $("#kkSecret").value = store.get("kkSecret", ""); $("#tok").value = ""; $("#tok").placeholder = store.get("tok", "") ? "Token saved ✓ (paste a new one to replace it)" : "Twitch token, or one of your OBS links";
-  $("#ctl").value = ""; $("#ctl").placeholder = store.get("ctl", "") ? "Pairing key saved ✓ (paste a new one to replace it)" : "the key from the app (the ctl= part of an OBS link)"; kkNote(); tokNote(); }
-function openSetup() { fillSetup(); $("#setup").hidden = false; Ev.info(); Ev.send({ cmd: "pcHi" }); }
+  $("#ctl").value = ""; $("#ctl").placeholder = store.get("ctl", "") ? "Pairing key saved ✓ (paste a new one to replace it)" : "the key from the app (the ctl= part of an OBS link)"; $("#glText").value = store.get("glText", ""); kkNote(); tokNote(); }
+function openSetup() { fillSetup(); $("#setup").hidden = false; Ev.info(); Ev.send({ cmd: "pcHi" }); Ttl.load(); }
 $("#gear").onclick = openSetup; $("#setupDone").onclick = () => { $("#setup").hidden = true; };
-const NEED = { "user:write:chat": "type in chat", "moderator:manage:banned_users": "time people out", "channel:manage:predictions": "start channel point predictions" };
+const NEED = { "user:write:chat": "type in chat", "moderator:manage:banned_users": "time people out", "channel:manage:predictions": "start channel point predictions", "channel:manage:broadcast": "change your stream title" };
 // every permission the overlays, the app and this program use (the same list as the Prediction overlay's Connect tab)
-const SCOPES = ["channel:read:predictions", "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:read:redemptions", "user:write:chat", "moderator:manage:banned_users", "channel:manage:predictions"];
+const SCOPES = ["channel:read:predictions", "moderator:read:followers", "channel:read:subscriptions", "bits:read", "channel:read:redemptions", "user:write:chat", "moderator:manage:banned_users", "channel:manage:predictions", "channel:manage:broadcast"];
 // a new token, the same way the Connect tab does it: Twitch's login opens in the browser and ends on a page that can't
 // load (http://localhost), whose address holds the token: that whole address is pasted into the token box
 async function newToken() { const me = await twWho(), n = $("#tokNewNote");
@@ -546,7 +553,7 @@ $("#kkId").onchange = () => store.set("kkId", $("#kkId").value.trim()); $("#kkSe
 $("#kkLogin").onclick = async () => { const id = $("#kkId").value.trim(); if (!id) return toast("Paste your Kick app's Client ID first"); store.set("kkId", id); store.set("kkSecret", $("#kkSecret").value.trim());
   const ver = b64u(crypto.getRandomValues(new Uint8Array(32))), chal = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver))), state = b64u(crypto.getRandomValues(new Uint8Array(12)));
   store.set("kkVer", ver); store.set("kkState", state);
-  window.open("https://id.kick.com/oauth/authorize?" + new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: KREDIR, scope: "user:read chat:write moderation:ban", code_challenge: chal, code_challenge_method: "S256", state }), "_blank", "noopener");
+  window.open("https://id.kick.com/oauth/authorize?" + new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: KREDIR, scope: "user:read chat:write moderation:ban channel:read channel:write", code_challenge: chal, code_challenge_method: "S256", state }), "_blank", "noopener");
   $("#kkAuthNote").innerHTML = "Kick's login opened in your browser. Log in there, copy the code it shows, paste it into <b>Kick login code</b> here and press OK."; };
 async function kkToken(form) {
   const body = new URLSearchParams(Object.assign({ client_id: store.get("kkId", ""), client_secret: store.get("kkSecret", "") }, form)).toString();
@@ -568,6 +575,48 @@ async function kkSend(text) { const typed = typeof text !== "string"; let msg = 
   try { const r = await kkApi("chat", "POST", { type: "user", content: msg, broadcaster_user_id: +store.get("kkUid", "0") || undefined });
     if (!r.ok) throw new Error(r.j.message || r.j.error || r.status); if (typed) $("#kkSay").value = ""; } catch (e) { toast("Kick didn't send it: " + kkWhy(e)); } }
 $("#kkSend").onclick = () => kkSend(); $("#kkSay").onkeydown = e => { if (e.key === "Enter") kkSend(); };
+
+/* ---------------- stream title (⚙ Settings) ----------------
+   Twitch: the title is read and changed through Twitch's API with your token (changing it needs the
+   channel:manage:broadcast permission: 🔑 Get a new Twitch token adds it). Kick: through Kick's API with your Kick login
+   (channel:read to show the title you have now, channel:write to change it). The Twitch go-live notification can't be
+   set by any program (Twitch has no API for it), so that one is copied and Twitch's own Edit Stream Info box is opened. */
+const Ttl = { msg: { tw: "", kk: "" },
+  say(k, html) { this.msg[k] = html || ""; $("#ttlNote").innerHTML = [this.msg.tw, this.msg.kk].filter(Boolean).join("<br>"); },
+  TWNEED: '<span class="bad">Your Twitch token can\'t change the title yet.</span> Press <b>🔑 Get a new Twitch token</b> below, log in, and paste what it gives you into the token box.',
+  KKNEED: '<span class="bad">Your Kick login can\'t read or change your title yet.</span> On kick.com › Settings › Developer, tick <b>channel:read</b> and <b>channel:write</b> on your app, then press <b>Log in to Kick</b> below and log in again.',
+  // the titles you have now, into the two boxes (when Settings opens)
+  async load() { this.say("tw", ""); this.say("kk", "");
+    (async () => { const me = await twWho(); if (!me) return this.say("tw", '<span class="muted">Twitch title: paste your Twitch token below first.</span>');
+      try { const r = await fetch("https://api.twitch.tv/helix/channels?broadcaster_id=" + me.id, { headers: { Authorization: "Bearer " + me.tok, "Client-Id": me.cid } }); const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.message || r.status); const c = (j.data || [])[0] || {}; if (document.activeElement !== $("#ttlTw")) $("#ttlTw").value = c.title || "";
+        if (!me.scopes.includes("channel:manage:broadcast")) this.say("tw", this.TWNEED); } catch (e) { this.say("tw", '<span class="bad">Couldn\'t read your Twitch title: ' + e.message + "</span>"); } })();
+    (async () => { if (!store.get("kkTok", "")) return this.say("kk", '<span class="muted">Kick title: log in to Kick below first.</span>');
+      try { const r = await kkApi("channels"); if (r.status === 401 || r.status === 403) return this.say("kk", this.KKNEED); if (!r.ok) throw new Error(r.j.message || r.j.error || "Kick said " + r.status);
+        const c = (r.j.data || [])[0] || {}; if (document.activeElement !== $("#ttlKk")) $("#ttlKk").value = c.stream_title || ""; } catch (e) { this.say("kk", '<span class="bad">Couldn\'t read your Kick title: ' + kkWhy(e) + "</span>"); } })(); },
+  async saveTw() { const title = $("#ttlTw").value.trim(); if (!title) { toast("Type a Twitch title first"); return false; } const me = await twWho();
+    if (!me) { toast(twBad ? "Your Twitch token has expired: paste a new one below" : "Paste your Twitch token below first"); return false; }
+    if (!me.scopes.includes("channel:manage:broadcast")) { this.say("tw", this.TWNEED); toast("Your Twitch token can't change the title yet: see the note under the title boxes", 6000); return false; }
+    try { const r = await fetch("https://api.twitch.tv/helix/channels?broadcaster_id=" + me.id, { method: "PATCH", headers: { Authorization: "Bearer " + me.tok, "Client-Id": me.cid, "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || r.status); }
+      this.say("tw", '<span class="ok">✓ Twitch title changed</span> at ' + hhmm(Date.now())); toast("Twitch title changed"); return true;
+    } catch (e) { this.say("tw", '<span class="bad">Twitch didn\'t change the title: ' + e.message + "</span>"); toast("Twitch didn't change the title: " + e.message, 6000); return false; } },
+  async saveKk() { const title = $("#ttlKk").value.trim(); if (!title) { toast("Type a Kick title first"); return false; }
+    if (!store.get("kkTok", "")) { toast("Log in to Kick below first"); return false; }
+    try { const r = await kkApi("channels", "PATCH", { stream_title: title });
+      if (r.status === 401 || r.status === 403) { this.say("kk", this.KKNEED); toast("Your Kick login can't change the title yet: see the note under the title boxes", 6000); return false; }
+      if (!r.ok) throw new Error(r.j.message || r.j.error || "Kick said " + r.status);
+      this.say("kk", '<span class="ok">✓ Kick title changed</span> at ' + hhmm(Date.now())); toast("Kick title changed"); return true;
+    } catch (e) { this.say("kk", '<span class="bad">Kick didn\'t change the title: ' + kkWhy(e) + "</span>"); toast("Kick didn't change the title: " + kkWhy(e), 6000); return false; } },
+  // the go-live notification: Twitch's own box, with what you typed on the clipboard
+  async golive() { const text = $("#glText").value.trim(); store.set("glText", text); let copied = false;
+    if (text) { try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { try { const i = $("#glText"); i.select(); copied = document.execCommand("copy"); } catch (e2) {} } }
+    window.open("https://dashboard.twitch.tv/popout/stream-manager/edit-stream-info", "_blank", "noopener");
+    toast(copied ? "Copied. In Twitch's box: click Go Live Notification, Ctrl+V, Done" : text ? "Twitch's box is open: type it into Go Live Notification, then Done" : "Twitch's box is open: type your Go Live Notification there, then Done", 8000); } };
+$("#ttlTwGo").onclick = () => Ttl.saveTw(); $("#ttlKkGo").onclick = () => Ttl.saveKk(); $("#ttlBoth").onclick = () => { Ttl.saveTw(); Ttl.saveKk(); };
+$("#ttlSame").onclick = () => { $("#ttlKk").value = $("#ttlTw").value; $("#ttlKk").focus(); };
+$("#ttlTw").onkeydown = e => { if (e.key === "Enter") Ttl.saveTw(); }; $("#ttlKk").onkeydown = e => { if (e.key === "Enter") Ttl.saveKk(); };
+$("#glGo").onclick = () => Ttl.golive(); $("#glText").onkeydown = e => { if (e.key === "Enter") Ttl.golive(); }; $("#glText").onchange = () => store.set("glText", $("#glText").value.trim());
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 async function findKick() { const slug = $("#kkChan").value.trim().toLowerCase(); store.set("kkChan", slug); if (!slug) return; $("#kkNote").textContent = "Looking up " + slug + " on Kick…";
   try { const r = await kreq("https://kick.com/api/v2/channels/" + encodeURIComponent(slug), { "Accept": "application/json", "User-Agent": UA }); if (r.status !== 200) throw new Error("Kick said " + r.status);
