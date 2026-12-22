@@ -9920,13 +9920,13 @@ const Tanks = {
         for (let j = -1; j <= 1; j++) { const d = Math.min(1, a / 110), ox = j * L * .26; g.strokeStyle = "#ef4444"; g.lineWidth = 20; g.beginPath(); g.moveTo(x + ox - dir * L * .45, y - L * .5); g.lineTo(x + ox - dir * L * .45 + dir * L * .9 * d, y - L * .5 + L * d); g.stroke(); g.strokeStyle = "#ffffff"; g.lineWidth = 7; g.stroke(); }
         g.restore(); } } },
   // the ⭐ beside its health: its super is still there to use. Drawn here, in the channel logo's colours (a star, lime
-  // green into purple, on the logo's starry black disc with its green ring): the picture maker cuts pictures out of a
+  // green into purple, on the logo's starry black disc, with a gold ring): the picture maker cuts pictures out of a
   // green or a magenta screen, so it can't make one that has both that green and that purple in it
-  supIcon(g, x, y, S, now) { const k = 1 + .07 * Math.sin(now / 260), R = S / 2, lw = Math.max(2.5, S * .085), r = R * .74;
+  supIcon(g, x, y, S, now) { const k = 1 + .03 * Math.sin(now / 260), R = S / 2, lw = Math.max(2.5, S * .085), r = R * .74;
     g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = "round";
-    g.shadowColor = "#00bf63"; g.shadowBlur = 10; g.fillStyle = "#06050c"; g.beginPath(); g.arc(0, 0, R, 0, 6.283); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = "#06050c"; g.beginPath(); g.arc(0, 0, R, 0, 6.283); g.fill();
     g.fillStyle = "rgba(255,255,255,.75)"; [[-.56, -.36], [.5, -.5], [.64, .3], [-.44, .58], [.04, -.74], [-.72, .12], [.3, .66]].forEach(q => g.fillRect(q[0] * R, q[1] * R, 1.6, 1.6));
-    g.strokeStyle = "#00bf63"; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, R - lw / 2, 0, 6.283); g.stroke();
+    const au = g.createLinearGradient(-R, -R, R, R); au.addColorStop(0, "#fff0a8"); au.addColorStop(.35, "#ffc928"); au.addColorStop(1, "#d18f00"); g.strokeStyle = au; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, R - lw / 2, 0, 6.283); g.stroke();
     const P = new Path2D(); for (let j = 0; j < 10; j++) { const an = j * Math.PI / 5 - Math.PI / 2, q = j % 2 ? r * .47 : r; j ? P.lineTo(Math.cos(an) * q, Math.sin(an) * q + r * .05) : P.moveTo(Math.cos(an) * q, Math.sin(an) * q + r * .05); } P.closePath();
     const gr = g.createLinearGradient(-r, r * .28, r, -r * .28); gr.addColorStop(0, "#a2db3e"); gr.addColorStop(.46, "#86c547"); gr.addColorStop(.54, "#6a1b9a"); gr.addColorStop(1, "#4a1178");
     g.fillStyle = gr; g.fill(P); g.strokeStyle = "rgba(255,255,255,.3)"; g.lineWidth = 1; g.stroke(P); g.restore(); },
@@ -11192,7 +11192,8 @@ const Tanks = {
       const txt = Math.round(t.hp * 100) + "%" + this.stat(t), tw = g.measureText(txt).width, n = Math.max(this.REPAIRS, t.rep || 0), S = 36, x0 = cx - tw / 2 - 10 - n * S;
       for (let i = 0; i < n; i++) { const has = i < (t.rep || 0), gold = has && i >= this.REPAIRS, fresh = gold && now - (t.repAt || 0) < 900 ? 1 + .5 * Math.sin((now - t.repAt) / 900 * Math.PI) : 1;
         g.globalAlpha = has ? 1 : .22; this.wrench(g, x0 + i * S + S / 2, ny + 63, S * fresh, gold); } g.globalAlpha = 1;
-      if (t.sup) { this.supIcon(g, cx + tw / 2 + 12 + 21, ny + 62, 44, now); g.font = "800 22px 'Segoe UI', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; } } }          // (⭐ its super move, still to use: on the other side from the wrenches; gone once it's used)
+      if (t.sup) { this.supIcon(g, cx + tw / 2 + 10 + 16, ny + 66, 31, now);          // (its top is under the health bar (which ends at ny + 48), its bottom level with the wrenches', and it's clear of the text: no glow round it, so nothing spills over)
+        g.font = "800 22px 'Segoe UI', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; } } }          // (⭐ its super move, still to use: on the other side from the wrenches; gone once it's used)
     if (t.say && now - t.sayAt < 3500) { const a2 = Math.min(1, (3500 - (now - t.sayAt)) / 400); g.globalAlpha = a2; g.font = "800 30px 'Segoe UI', sans-serif"; g.lineWidth = 6; const hw = g.measureText(t.say).width / 2 + 14, sx = Math.max(hw, Math.min(g.canvas.width - hw, cx)); g.strokeText(t.say, sx, ny - 46); g.fillStyle = "#fde68a"; g.fillText(t.say, sx, ny - 46); g.globalAlpha = 1; }
     g.restore(); },
   // stand-in until the art is made (facing right): tracks, hull in the team color, turret and gun
@@ -13107,7 +13108,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "d762b45", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "bc3b0a8", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
