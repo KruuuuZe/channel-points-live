@@ -9532,12 +9532,12 @@ const Tanks = {
         for (let i = 0; i < 14; i++) this.fx.push({ k: "spark", x: seat + rand(-40, 40), y: q.y + rand(-50, 30), vx: rand(-200, 200), vy: rand(-260, 40), at: now, life: rand(400, 800), c: i % 2 ? "#ffffff" : "#fde68a" }); } return; }
     // parachuting: down to the ground; then it's his ordinary !crush from where he landed, towards the barrel
     const P = this.chuteAt(t, now); if (P.k < 1) return;
-    const b = this.barrel && !this.barrel.boomAt ? this.barrel : null, dir = b ? (b.x >= L.lx ? 1 : -1) : d; t.sl = null; t.s = dir > 0 ? 0 : 1; t.x = L.lx - dir * w / 2; t.v = this.CSPEED * dir; t.last = now; t.landed = now;
+    const b = this.barrel && !this.barrel.boomAt ? this.barrel : null, dir = b ? (b.x >= L.lx ? 1 : -1) : d; t.sl = null; t.nameUp = 0; t.s = dir > 0 ? 0 : 1; t.x = L.lx - dir * w / 2; t.v = this.CSPEED * dir; t.last = now; t.landed = now;
     for (let i = 0; i < 16; i++) this.fx.push({ k: "spark", x: L.lx + rand(-90, 90), y: this.GY - this.H * this.bun(t) * rand(1.1, 2.2), vx: rand(-160, 160), vy: rand(-120, 140), at: now, life: rand(400, 800), c: i % 2 ? "#ffffff" : "#e0f2fe" });          // (his parachute goes in a puff of snowy sparkles)
     for (let i = 0; i < 4; i++) this.fx.push({ k: "smoke", x: L.lx + rand(-70, 70), y: this.GY - this.H * this.bun(t) * rand(1.3, 2), vx: rand(-40, 40), vy: rand(-50, -10), r: rand(30, 50), at: now, life: rand(450, 750) }); },
   // where he is under his parachute: his feet (x, y), how far down he is (k: 1 = landed), and how he's swinging
-  chuteAt(t, now) { const L = t.sl, J = L.j, S = this.SL, k = Math.min(1, (now - J.at) / S.FALL), e = 1 - (1 - k) * (1 - k), top = J.y0 + this.H * this.bun(t) * .5;
-    return { k, x: J.x0 + (L.lx - J.x0) * e + Math.sin(k * Math.PI * 4) * 50 * (1 - k), y: top + (this.GY - top) * (k * .75 + k * k * .25), sw: Math.sin(k * Math.PI * 4 + 1.2) * .16 * (1 - k * .7) }; },
+  chuteAt(t, now) { const L = t.sl, J = L.j, S = this.SL, k = Math.min(1, (now - J.at) / S.FALL), far = L.lx - J.x0, e = 1 - Math.exp(-Math.max(0, now - J.at) / 1000 * S.V / Math.max(60, Math.abs(far))), top = J.y0 + this.H * this.bun(t) * .5, mx = J.x0 + far * e, dn = k * .75 + k * k * .25;          // (he leaves at the sleigh's own speed and drifts to a stop over where he lands. mx, dn: that without his swinging about, and how far down: what his name follows)
+    return { k, mx, dn, x: mx + Math.sin(k * Math.PI * 4) * 50 * (1 - k), y: top + (this.GY - top) * dn, sw: Math.sin(k * Math.PI * 4 + 1.2) * .16 * (1 - k * .7) }; },
   crushTick(now, dt) { this.sleighMove(now, dt); const t = this.crusher; if (!t) return; if (t.sl) return this.sleighTick(t, now, dt); if (t.sit && this.sitTick(t, now, false)) return;          // (🐺 it was sitting: it stands up first)
     if (t.sld) this.slideTick(t, now);
     t.x += t.v * dt; const z = this.size(t), reach = t.sld && t.sld.ph === "slide" ? z.w / 2 + this.slideLen(t) / 2 : z.w, front = t.s ? t.x - reach : t.x + reach, b = this.barrel;          // (🐧 sliding on its belly its nose is further out in front)
@@ -10844,7 +10844,7 @@ const Tanks = {
     return { h: ph * k, w: pw * k }; },
   /* 🎅🪂 where Santa is while he's with the sleigh: riding (only his name is drawn, over the sleigh) or parachuting down
      (his art: Santa hanging under his parachute, drawn so he's as tall as he stands; or his still picture under a
-     drawn parachute in his team's colour), his name over the canopy. */
+     drawn parachute in his team's colour), his name just over his head. */
   sleighRider(g, t, now) { const L = t.sl, S = this.SL, H = this.H * this.bun(t), w = this.size(t).w; let nx, ny;
     if (L.ph < 3) { const q = this.sleigh; if (!q) return; nx = q.x - q.d * q.w * S.SEAT; ny = q.y - this.sleighSize(q.team, true).h / 2 - 44; }
     else { const P = this.chuteAt(t, now), A = this.sp("santa_" + t.team + "_chute"), a = this.sp(this.pf(t)), dir = (this.barrel && !this.barrel.boomAt ? (this.barrel.x >= L.lx ? 1 : -1) : L.d), pop = Math.min(1, (now - L.j.at) / 260);
@@ -10857,7 +10857,9 @@ const Tanks = {
         for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? "#f8fafc" : col; g.beginPath(); g.moveTo(0, cy); g.arc(0, cy, R, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); g.closePath(); g.fill(); }
         g.strokeStyle = "#0f172a"; g.lineWidth = 3; g.beginPath(); g.arc(0, cy, R, Math.PI, 0); g.closePath(); g.stroke();
         g.save(); g.translate(-w / 2, -this.GY); if (a) this.bunFrame(g, a, 0, w, H); else this.santaDrawn(g, t, w, H); g.restore(); }
-      g.restore(); nx = P.x; ny = P.y - Z.h - 46; if (ny < 34) ny = P.y + 44; }          // (while his canopy is still above the top of the screen, his name is under his boots)
+      g.restore();
+      // (his name: one smooth path from where it was over the sleigh to exactly where it is when he's walking (see drawTank0), going down as he does, so it stays just over his head and never jumps; it doesn't swing with him)
+      const y0 = Math.max(34, S.Y1 - this.sleighSize(t.team, true).h / 2 - 44), y1 = this.GY - H - 70 - (this.H * .3 - 50); nx = P.mx; ny = y0 + (y1 - y0) * P.dn; }
     g.save(); g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 40px 'Segoe UI', sans-serif"; const nw = g.measureText(t.name).width / 2 + 20; nx = Math.max(nw, Math.min(2560 - nw, nx)); ny = Math.max(34, ny);
     g.lineWidth = 7; g.strokeStyle = "#000"; g.strokeText(t.name, nx, ny); g.fillStyle = t.color; g.fillText(t.name, nx, ny); g.restore(); },
   /* 🐺 the wolf's drawn stand-in (until its art is made), facing right: a grey wolf with a pale chest and muzzle,
@@ -13108,7 +13110,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "bc3b0a8", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f3ff99e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
