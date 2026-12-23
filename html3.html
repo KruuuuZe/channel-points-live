@@ -11127,7 +11127,7 @@ const Tanks = {
     g.fillStyle = D; [-.01, .05].forEach(x => { g.beginPath(); g.moveTo(w * x, -H * .22); g.lineTo(w * (x + .015), -H * .12); g.lineTo(w * (x + .035), -H * .235); g.closePath(); g.fill(); });
     g.fillStyle = "#fde047"; g.beginPath(); g.arc(w * .16, -H * .15, H * .032, 0, 6.283); g.fill(); g.lineWidth = 2; g.stroke(); g.fillStyle = "#111827"; g.beginPath(); g.arc(w * .168, -H * .15, H * .014, 0, 6.283); g.fill(); g.beginPath(); g.arc(w * .345, -H * .11, H * .01, 0, 6.283); g.fill(); g.lineWidth = H * .018; g.beginPath(); g.moveTo(w * .11, -H * .205); g.lineTo(w * .2, -H * .18); g.stroke(); g.restore();
     g.restore(); },
-  /* 🦫 THE BEAVER (store item 19). A chubby brown one with huge buck teeth and a big flat tail in its team's colour.
+  /* 🦫 THE BEAVER (store item 19). A chubby brown one with huge buck teeth and a big flat brown tail, edged and patterned in its team's colour.
        coming and going   it rides a rolling log, running on top of it: in to its spot, where it hops off and the log rolls
                           back off the screen; leaving, a log rolls in, it hops on, and rides away (t.ride, t.alt: how
                           high up it is, t.lgX: where the log is beside it: see beavTick)
@@ -11238,10 +11238,10 @@ const Tanks = {
       else { if (!q.hit) { q.hit = 1; q.px = q.tx; q.py = q.ty; this.fx.push({ k: "flash", x: q.px, y: q.py, at: now, life: 110, R: 70 }); for (let i = 0; i < 4; i++) this.fx.push({ k: "spark", x: q.px, y: q.py, vx: rand(-300, 300), vy: rand(-380, -40), at: now, life: rand(260, 520), c: i % 2 ? "#d6a56a" : "#8b5a2b" }); }
         q.vy += 2100 * dt; q.px += q.vx * dt; q.py += q.vy * dt; const fl = U.ge - q.r * (q.end ? 1 : .5); if (q.py > fl) { q.py = fl; if (q.vy > 160) { q.vy *= -.36; if (Math.random() < .6) this.fx.push({ k: "smoke", tan: 1, x: q.px, y: U.ge - 6, vx: rand(-80, 80), vy: rand(-60, -10), r: rand(20, 36), at: now, life: rand(350, 650) }); } else q.vy = 0; q.vx *= .985; q.va = q.end ? q.vx / q.r : q.va * .9; } }
       g.save(); g.globalAlpha *= fade; if (q.end) this.logEnd(g, q.px, q.py, q.r, q.a); else this.drawFruit(g, q.px, q.py, q.a, q.r / 34, 1, 12); g.restore(); }); },
-  // its drawn stand-in, facing right: brown, chubby, big buck teeth, its flat tail in its team's colour behind it.
+  // its drawn stand-in, facing right: brown, chubby, big buck teeth, its flat brown tail behind it, edged in its team's colour.
   // pose: "" standing, "walk", "run"; sm: how far round its tail is swinging for a smack (0 … 1)
-  beavDrawn(g, t, w, H, now, pose, sm) { const GY = this.GY, X = x => w * x, Y = y => GY - H * y, F = "#8a5a33", D = "#5b3819", O = "#331d0c", L = "#d9b48a", TC = t.team === "blue" ? ["#2f7de0", "#17427f"] : ["#2fa84f", "#14592a"], st = pose ? Math.sin(now / (pose === "run" ? 60 : 140)) : 0; sm = sm || 0; g.save(); g.lineJoin = g.lineCap = "round"; g.lineWidth = 3; g.strokeStyle = O;
-    const tail = () => { g.save(); g.translate(X(.32), Y(.16)); g.rotate(sm * 2.6 + .22 + st * .05); g.fillStyle = TC[0]; g.strokeStyle = TC[1]; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -H * .035); g.bezierCurveTo(-w * .12, -H * .13, -w * .36, -H * .13, -w * .38, 0); g.bezierCurveTo(-w * .36, H * .1, -w * .12, H * .1, 0, H * .035); g.closePath(); g.fill(); g.stroke(); g.lineWidth = 2; g.beginPath(); [-.1, -.18, -.26].forEach(x => { g.moveTo(w * x, -H * .08); g.lineTo(w * (x - .05), H * .07); g.moveTo(w * (x - .05), -H * .08); g.lineTo(w * x, H * .07); }); g.stroke(); g.restore(); };
+  beavDrawn(g, t, w, H, now, pose, sm) { const GY = this.GY, X = x => w * x, Y = y => GY - H * y, F = "#8a5a33", D = "#5b3819", O = "#331d0c", L = "#d9b48a", TC = t.team === "blue" ? ["#6b4a33", "#2f7de0"] : ["#6b4a33", "#2fb457"], st = pose ? Math.sin(now / (pose === "run" ? 60 : 140)) : 0; sm = sm || 0; g.save(); g.lineJoin = g.lineCap = "round"; g.lineWidth = 3; g.strokeStyle = O;
+    const tail = () => { g.save(); g.translate(X(.32), Y(.16)); g.rotate(sm * 2.6 + .22 + st * .05); g.fillStyle = TC[0]; g.strokeStyle = O; g.lineWidth = 13; g.beginPath(); g.moveTo(0, -H * .035); g.bezierCurveTo(-w * .12, -H * .13, -w * .36, -H * .13, -w * .38, 0); g.bezierCurveTo(-w * .36, H * .1, -w * .12, H * .1, 0, H * .035); g.closePath(); g.stroke(); g.fill(); g.strokeStyle = TC[1]; g.lineWidth = 7; g.stroke(); g.lineWidth = 2; g.beginPath(); [-.1, -.18, -.26].forEach(x => { g.moveTo(w * x, -H * .08); g.lineTo(w * (x - .05), H * .07); g.moveTo(w * (x - .05), -H * .08); g.lineTo(w * x, H * .07); }); g.stroke(); g.restore(); };
     if (sm < .5) tail();
     [[.44, 1], [.64, -1]].forEach(([x, s]) => { const f = s * st * w * .06, l = Math.max(0, s * st) * H * .05; g.fillStyle = D; g.beginPath(); g.ellipse(X(x) + f + w * .04, Y(.035) - l, w * .115, H * .037, 0, 0, 6.283); g.fill(); g.stroke(); });
     g.fillStyle = F; g.beginPath(); g.ellipse(X(.53), Y(.34), w * .27, H * .3, 0, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = L; g.beginPath(); g.ellipse(X(.62), Y(.31), w * .15, H * .21, .05, 0, 6.283); g.fill();
@@ -13525,7 +13525,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2486a66", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "2a2eb32", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
