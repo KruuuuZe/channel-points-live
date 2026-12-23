@@ -9811,6 +9811,11 @@ const Tanks = {
   // (the loop a fighter in trouble is showing right now, if that loop's art is made: both troubles', else one's)
   loopOf(t) { if (!t.bunny || t.dead || (t.tracks && t.turret)) return null; const L = this.trb(t).l, A = n => this.sp(this.pf(t) + "_" + n);
     return (!t.tracks && !t.turret && A(L[0] + "_" + L[1])) || (!t.turret && A(L[1])) || (!t.tracks && A(L[0])) || null; },
+  // (is the throw or hit it's playing one that doesn't show the trouble it's in, though there's a made loop that does? Then
+  // it's dropped and that loop shows instead: real art never has a drawn stand-in (mud, a hat…) flashing on top of it.
+  // 🎅 his throws are his own business: his sack of coal is one of his troubles. 🦖 🦫 theirs are put round them, not drawn on)
+  stale(t) { if (!t.bunny || t.dead || !t.play || t.skin === "trex" || t.skin === "beaver" || (t.tracks && t.turret)) return false; const m = /^(throw|hit|shellhit)(_.*)?$/.exec(t.play.n); if (!m || (t.skin === "santa" && m[1] === "throw")) return false;
+    const L = this.trb(t).l, need = (t.tracks ? "" : "_" + L[0]) + (t.turret ? "" : "_" + L[1]); return (m[2] || "") !== need && !!this.sp(this.pf(t) + need); },
   // A fighter (🐰 ⛄ 🎅 🎄) hit while it's in trouble (🐰 snared, dizzy, both; 🎄 the cat in it, needles shed, both; …): its
   // ordinary hit animations show it whole and untroubled, so the snare (the cat, the ice…) would vanish for a moment.
   // So it plays the hit made for that trouble (🐰 hit_snared, hit_dizzy, hit_snared_dizzy; shellhit_… the same; 🎄
@@ -10081,11 +10086,14 @@ const Tanks = {
     // only 0% is destroyed)
     if (!sh.hit || !e || e.dead) return; e.hp = Math.max(0, Math.round(e.hp * 100) - Math.round(sh.dmg * 100)) / 100;
     e.shake = now; e.heavy = sh.kind === "heavy"; e.last = now;
+    // (🐰🐃… a fighter this very hit puts in trouble: it's in it before its hit animation is chosen, so that's the one with the
+    // mud (the snare, the ice…) in it. It used to be the ordinary one, with the drawn mud put on top until it was over)
+    const bT = sh.brk === "tracks" && e.tracks, bU = sh.brk === "turret" && e.turret; if (e.bunny) { if (bT) e.tracks = false; if (bU) e.turret = false; }
     if (!sh.bowl) this.anim(e, e.bunny && !sh.carrot && this.sp(this.pf(e) + "_shellhit") ? "shellhit" : sh.kind === "heavy" ? "heavyhit" : "hit", now);          // (🐰 hit by a tank's shell, not a carrot: its own animation)          // (🐺 its bowl took the hit, not the wolf: no flinch, it just gets drenched)
     this.pop(e, (sh.sup ? "SUPER " : "") + (sh.kind === "heavy" ? "CRITICAL! " : "") + "−" + Math.round(sh.dmg * 100) + "%", sh.kind === "heavy" ? "#f87171" : "#fde68a", now);
     if (sh.bonus) { const t = this.slots[sh.s]; if (t && !t.dead) { t.rep = (t.rep || 0) + 1; t.repAt = now; this.pop(t, "🔧 +1 REPAIR!", "#a3e635", now); } }
-    if (sh.brk === "tracks" && e.tracks) { e.tracks = false; this.part(e, "tracks", now); }
-    if (sh.brk === "turret" && e.turret) { e.turret = false; this.part(e, "turret", now); }
+    if (bT) { e.tracks = false; this.part(e, "tracks", now); }
+    if (bU) { e.turret = false; this.part(e, "turret", now); }
     if (e.hp <= 0) this.kill(e, now, sh.kfx); },
   kill(t, now, kfx) { t.wasCat = t.skin === "tree" && !t.tracks;          // (🎄 destroyed with the cat in its branches: the cat jumps clear first)
     t.wasBare = t.skin === "tree" && !t.turret;          // (🎄 destroyed with its needles already shed: it burns from bare sticks, the needles don't come back first)
@@ -10157,7 +10165,7 @@ const Tanks = {
     const q = Object.keys(S).filter(n => (n.indexOf(sk + "_") === 0 && n.indexOf(other) !== 0) || (sk === "bunny" && /^carrot/.test(n)) || (sk === "snowman" && /^snowball/.test(n))).map(n => [n, S[n]]).filter(j => j[1] && j[1].img && !j[1]._warm);
     if (!q.length) return; const hot = new RegExp("^" + sk + "_(?:" + t.team + "(?:_travel|_back|_walk|_run|_hop|_throw|_hit|_shellhit)?|shot.*|bowl.*|gift.*|coal.*|orn.*)$");
     const next = () => { const j = q.shift(); if (!j) return; const n = j[0], a = j[1]; if (a._warm) return next(); a._warm = 1;
-      const go = () => { try { if (a.img.complete && a.img.naturalWidth) { this.bunBox(a); if (n.indexOf(sk + "_" + t.team) === 0) this.bunAnchor(a, all); if (hot.test(n) || /^(carrot|snowball)/.test(n)) for (let i = 0, f = a.frames || 1; i < f; i++) this.fr(a, i); } } catch (e) {} setTimeout(next, 70); };
+      const go = () => { try { if (a.img.complete && a.img.naturalWidth) { this.bunBox(a); if (n.indexOf(sk + "_" + t.team) === 0) this.bunAnchor(a, all); if (hot.test(n) || /^(carrot|snowball)/.test(n)) for (let i = 0, f = a.frames || 1; i < f; i++) this.fr(a, i); const P = sk + "_" + t.team, st = sk === "beaver" && n.indexOf(P) === 0 && this.sp(P); if (st) this.noseTrack(a, st, P); } } catch (e) {} setTimeout(next, 70); };          // (🦫 and where its nose is in it)
       (a.img.decode ? a.img.decode() : Promise.resolve()).then(go, go); };
     setTimeout(next, 300); },
   measure() { if (MIRROR || this.measuring) return; const todo = [];
@@ -11025,11 +11033,14 @@ const Tanks = {
     try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
       for (let f = 0; f < n; f++) { let K = 0, X = 0, bot = 0; for (let y = 0; y < ch; y++) { let r = 0; for (let x = 0; x < cw; x++) { const v = d[(y * c.width + f * cw + x) * 4 + 3]; if (v > 8) { K += v / 255; X += x * v / 255; if (v > 120) r++; } } if (r > 1) bot = y + 1; } out.push(K > 20 ? { r: Math.sqrt(K / (cw * ch) * fw * fh), x: (X / K + .5) / cw * fw, b: bot / ch * fh } : null); } } catch (e) { return A._rf = null; }
     const ok = out.filter(Boolean), med = k => { const v = ok.map(q => q[k]).sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; }; return A._rf = ok.length ? { f: out, r: med("r"), x: med("x"), b: med("b"), fw, fh } : null; },
-  rexPic(g, A, i, w, H) { const { a, P } = this._rex; if (A === a) return false; const F = this.rexFit(A), F0 = this.rexFit(a); if (!F || !F0 || !F0.f[0]) return false; const n = A.frames || 1; i = Math.max(0, Math.min(n - 1, i));
-    const bb = this.bunBox(a), b0 = bb.f[0], ks = H / ((b0.y1 - b0.y0) * bb.fh), R = F0.f[0].r * ks, cx = w / 2 + (F0.f[0].x - (b0.x0 + b0.x1) / 2 * bb.fw) * ks, is = q => A === this.sp(P + "_" + q);          // (R: how big it is on the screen; cx: where the middle of it is)
+  rexPic(g, A, i, w, H) { const { a, P } = this._rex; if (A === a) return false; const q = this.rexPlace(A, i, w, H, a, P); if (!q) return false; this._gp = { A, i: q.i }; g.drawImage(this.fr(A, q.i), q.x, this.GY + q.y, q.fw, q.fh); return true; },
+  // (where a picture's frame goes: its top left corner (y from the ground up is minus), its size)
+  rexPlace(A, i, w, H, a, P) { const F = this.rexFit(A), F0 = this.rexFit(a); if (!F || !F0 || !F0.f[0]) return null; const n = A.frames || 1; i = Math.max(0, Math.min(n - 1, i));
+    const bb = this.bunBox(a), b0 = bb.f[0], ks = H / ((b0.y1 - b0.y0) * bb.fh); if (A === a) return { i, k: ks, x: w / 2 - (b0.x0 + b0.x1) / 2 * bb.fw * ks, y: -b0.y1 * bb.fh * ks, fw: bb.fw * ks, fh: bb.fh * ks };
+    const R = F0.f[0].r * ks, cx = w / 2 + (F0.f[0].x - (b0.x0 + b0.x1) / 2 * bb.fw) * ks, is = q => A === this.sp(P + "_" + q);          // (R: how big it is on the screen; cx: where the middle of it is)
     const loop = is("travel") || is("storm") || is("goats") || is("storm_goats") || is("walk") || is("run") || is("fish") || is("soaked") || is("fish_soaked"), q = F.f[i], s = F.f[0] || F, e = is("defeat") ? s : F.f[n - 1] || s; let r, x, b;
     if (loop) { const o = q || F; r = Math.max(F.r * .7, Math.min(F.r * 1.4, o.r)); x = F.x; b = q ? q.b : F.b; } else { const u = n > 1 ? i / (n - 1) : 0, er = Math.abs(e.r / s.r - 1) < .2 ? e.r : s.r; r = s.r + (er - s.r) * u; x = s.x; b = s.b; }
-    const k = R / r; this._gp = { A, i, x: cx - x * k, y: this.GY - b * k, k }; g.drawImage(this.fr(A, i), cx - x * k, this.GY - b * k, F.fw * k, F.fh * k); return true; },
+    const k = R / r; return { i, k, x: cx - x * k, y: -b * k, fw: F.fw * k, fh: F.fh * k }; },
   // where each goat is: [x of its nose, how high it's hopping, facing (1 right), running backwards?, frame clock]
   rexGoats(t, now, w, H, wx) { const T = this.REX.GOAT, k = t.gtK, out = [], ease = 1 - (1 - k) * (1 - k); if (!t.gbn) t.gbn = [];
     [[1, .8, 0], [-1, .2, .36], [1, .72, .66]].forEach(([side, hx, ph], i) => { const c = now / T + ph, n = Math.floor(c), u = c - n, far = w * (i === 2 ? .62 : .5); let d, hop = 0, back = false;          // (d: how far its head is from the leg it's after)
@@ -11138,8 +11149,8 @@ const Tanks = {
      tree topples over (see gnawDraw, treeDraw). Beaten, a wave washes it away off its side of the screen (washDraw).
      Its two troubles are put on it by the overlay, like the T-Rex's (its own art has neither in it), so they never flicker
      out while it throws or is hit:
-       fish      a fish clamped on its nose, hanging off it, flapping (it's held to where its nose is in the very picture
-                 it's showing at that moment: noseAt)
+       fish      a fish clamped on its nose, hanging off it, flapping (it's held to where its nose is in the very frame
+                 it's showing at that moment: see noseTrack)
        soaked    a little dam of sticks behind it has burst: water spouts out of it onto its head and back, runs down it,
                  and makes a puddle under it
      Art (Beaver tab): each team's still, walk, run, super (its whistle), idle, throw, hit, shellhit, fish, soaked,
@@ -11161,30 +11172,52 @@ const Tanks = {
     if (t.soK > 0) this.damDraw(g, t, now, w, H);
     if (ride) { const big = !!t.crush, R = H * (big ? Q.BIG : Q.R), lx = w * .5 + (big ? -900 * Math.pow(1 - t.crU, 2) : t.lgX || 0); this.logEnd(g, lx, this.GY - R, R, big ? dir * (this.cx(t) / R) : dir * (t.lgA || 0));          // (it rolls exactly as far as it goes)
       if (Math.abs(t.v || 0) > 60 && Math.random() < (big ? .5 : .25)) this.fx.push({ k: "smoke", tan: 1, x: wx(lx) - Math.sign(t.v) * R * rand(.2, .8), y: this.sideY(t) + this.GY - rand(2, 14), vx: -Math.sign(t.v) * rand(20, 110), vy: rand(-60, -10), r: rand(14, big ? 40 : 26), at: now, life: rand(350, 700) }); }
-    this._gp = null; this._rex = a ? { a, P: this.pf(t) } : null; g.save(); if (ride) g.translate(0, -(t.alt || 0)); const flip = ride && !t.offAt && !t.crush && (t.leaving || !fwd); if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+    this._gp = null; t.lean = 0; this._rex = a ? { a, P: this.pf(t) } : null; g.save(); if (ride) g.translate(0, -(t.alt || 0)); const flip = ride && !t.offAt && !t.crush && (t.leaving || !fwd); if (flip) { g.translate(w, 0); g.scale(-1, 1); }
     try { if (ride && !an) { const L = this.sp(this.pf(t) + "_run"), i = L ? Math.floor(now / (L.ms || 60)) % (L.frames || 1) : 0; if (L && a) this.rexPic(g, L, i, w, H); else { const b = Math.abs(Math.sin(now / 90)) * H * .03; g.translate(0, -b); if (a) this.bunFrame(g, a, 0, w, H); else this.beavDrawn(g, t, w, H, now, "run"); } }
       else this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving); } finally { this._rex = null; }
-    if (t.fiK > 0) this.fishDraw(g, t, now, w, H, this.noseAt(t, a, w, H, dt)); g.restore();
+    if (t.fiK > 0) this.fishDraw(g, t, now, w, H, this.noseAt(t, a, w, H)); g.restore();
     if (t.soK > 0) this.soakDraw(g, t, now, w, H, wx);
     if (t.tree || (t.idle && !t.crush)) this.treeDraw(g, t, now, w, H, a); },
   // on the ground: walking (backwards: its loop backwards), or standing
   beavBody(g, t, now, a, w, H) { const v = (t.v || 0) * (t.s ? -1 : 1), sp = Math.abs(v), W = sp > 3 && !t.dead && this.sp(this.pf(t) + "_walk");
     if (W) { const n = W.frames || 1, f = Math.floor(now / (W.ms || 90)) % n, i = v < 0 ? n - 1 - f : f; if (a && this.rexPic(g, W, i, w, H)) return; return this.bunFrame(g, W, i, w, H, true); }
     // (no throw animation yet: it leans back with the log held up over its head in both paws, and swings forward as it lets go)
-    const wad = sp > 3 && !t.dead ? Math.sin(now / 140) * .05 : 0, e = !t.dead && t.recoil ? now - t.recoil : 1e9, W0 = this.BEAVER.WIND, wu = e < W0 ? Math.min(1, e / 90) : 0, fw = e >= W0 && e < W0 + 380 ? Math.sin(Math.min(1, (e - W0) / 380) * Math.PI) : 0; g.save(); g.translate(w / 2, this.GY); g.rotate(wad - wu * .14 + fw * .16); g.translate(-w / 2, -this.GY);
+    const wad = sp > 3 && !t.dead ? Math.sin(now / 140) * .05 : 0, e = !t.dead && t.recoil ? now - t.recoil : 1e9, W0 = this.BEAVER.WIND, wu = e < W0 ? Math.min(1, e / 90) : 0, fw = e >= W0 && e < W0 + 380 ? Math.sin(Math.min(1, (e - W0) / 380) * Math.PI) : 0; g.save(); g.translate(w / 2, this.GY); t.lean = wad - wu * .14 + fw * .16; g.rotate(t.lean); g.translate(-w / 2, -this.GY);
     if (a) this.bunFrame(g, a, 0, w, H); else this.beavDrawn(g, t, w, H, now, sp > 3 ? "walk" : "", wu ? 1 : fw > .05 ? 2 : 0); if (wu) this.drawFruit(g, w * .6, this.GY - H * 1.1, -.1, 1, 1, 12); g.restore(); },
-  // where its nose is, in the picture it's showing right now: the furthest forward its head reaches (worked out from the picture)
-  noseMap(A) { if (A._nm !== undefined) return A._nm; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 160 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), out = [];
-    try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
-      for (let f = 0; f < n; f++) { const R = []; let y0 = -1, y1 = -1; for (let y = 0; y < ch; y++) { let r = -1, k = 0; for (let x = 0; x < cw; x++) if (d[(y * c.width + f * cw + x) * 4 + 3] > 120) { r = x; k++; } R.push(k > 2 ? r : -1); if (k > 2) { if (y0 < 0) y0 = y; y1 = y; } }
-        if (y0 < 0) { out.push(null); continue; } let best = -1; const lim = y0 + (y1 - y0) * .46; for (let y = y0; y <= lim; y++) best = Math.max(best, R[y]); let sy = 0, k = 0; for (let y = y0; y <= lim; y++) if (R[y] >= best - 2) { sy += y; k++; } out.push([(best + 1) / cw * fw, (sy / k + .5) / ch * fh]); } } catch (e) { return A._nm = null; }
-    return A._nm = out; },
-  noseAt(t, a, w, H, dt) { const GY = this.GY; let Z = [w * .92, GY - H * .74]; if (a) { const b = this.bunBox(a), f = b.f[0], k = H / Math.max(1, (f.y1 - f.y0) * b.fh), M = this.noseMap(a), G = this._gp, N = G && this.noseMap(G.A); if (M && M[0]) Z = [w / 2 - (f.x0 + f.x1) / 2 * b.fw * k + M[0][0] * k, GY - f.y1 * b.fh * k + M[0][1] * k];
-      if (N && N[G.i]) { const p = [G.x + N[G.i][0] * G.k, G.y + N[G.i][1] * G.k], cl = (v, r, m) => Math.max(r - m, Math.min(r + m, v)); Z = [cl(p[0], Z[0], w * .22), cl(p[1], Z[1], H * .2)]; } }
-    const O = t.nsAt, e = O && dt ? Math.min(1, dt * 18) : 1; return t.nsAt = O ? [O[0] + (Z[0] - O[0]) * e, O[1] + (Z[1] - O[1]) * e] : Z; },
+  /* 🐽 WHERE ITS NOSE IS, in every frame of every picture of it, so the fish stays on it the whole time. (It used to be
+     taken as whatever reached furthest forward, so a paw flapping in front, or a buck tooth, was taken for the nose, and
+     the fish jumped onto its paw; and it slid after the nose instead of being on it.)
+     In its still picture the nose is the black, solid blob furthest forward on its head. That little square of the
+     picture, its nose and the muzzle round it, is then looked for in each frame of the others, starting from where it was
+     in the frame before: the spot that looks most like it is the nose. Each picture is laid out just as it's drawn on the
+     screen (same size, same place) for this, once, so what's found is where it is on the screen.
+     Comes back as [x from the middle of it, y up from the ground], as a share of its height, for each frame. */
+  NZ: { h: 150, w: 300, H: 230, p: 13 },
+  noseShot(A, i, a, P) { const Z = this.NZ, q = this.rexPlace(A, i, 0, Z.h, a, P); if (!q) return null; const c = this._nzc || (this._nzc = document.createElement("canvas")); c.width = Z.w; c.height = Z.H; const g = c.getContext("2d", { willReadFrequently: true }), n = A.frames || 1, W = A.img.naturalWidth / n; g.drawImage(A.img, q.i * W, 0, W, A.img.naturalHeight, Z.w / 2 + q.x, Z.H - 10 + q.y, q.fw, q.fh); return g.getImageData(0, 0, Z.w, Z.H).data; },
+  noseStill(a, P) { const Z = this.NZ, D = this.noseShot(a, 0, a, P); if (!D) return null; const W = Z.w, y0 = Z.H - 10 - Z.h, y1 = Math.round(y0 + Z.h * .5), dark = (x, y) => { const o = (y * W + x) * 4; return D[o + 3] > 200 && Math.max(D[o], D[o + 1], D[o + 2]) < 78; }, solid = (x, y) => { for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (!dark(x + u, y + v)) return false; return true; };
+    let bx = -1, by = 0; for (let y = y0 + 3; y < y1; y++) for (let x = W >> 1; x < W - 4; x++) if (x > bx && solid(x, y)) { bx = x; by = y; }          // (solid: black all round it, so not just an outline)
+    if (bx >= 0) { let sx = 0, sy = 0, k = 0; for (let y = by - 12; y <= by + 12; y++) for (let x = bx - 16; x <= bx + 3; x++) if (solid(x, y)) { sx += x; sy += y; k++; } return { D, x: Math.round(sx / k), y: Math.round(sy / k) }; }
+    let m = -1, sy = 0, k = 0; for (let y = y0; y < y1; y++) for (let x = W - 1; x > m - 2 && x > 0; x--) if (D[(y * W + x) * 4 + 3] > 120) { if (x > m + 1) { m = x; sy = y; k = 1; } else { sy += y; k++; } break; } return m < 0 ? null : { D, x: m - 5, y: Math.round(sy / k) }; },          // (no black nose to be seen: the front of its head)
+  noseTrack(A, a, P) { if (A._nt && A._nt.a === a) return A._nt.f; const Z = this.NZ, W = Z.w, p = Z.p, out = []; let f = null; try { const S = a._ns !== undefined ? a._ns : (a._ns = this.noseStill(a, P)); if (S) { const px = (D, x, y, c) => { const o = (y * W + x) * 4; return D[o + 3] > 120 ? D[o + c] : 128; }, V = []; for (let v = -p; v <= p; v += 2) for (let u = -p; u <= p; u += 2) for (let c = 0; c < 3; c++) V.push([u, v, c, px(S.D, S.x + u, S.y + v, c), Math.hypot(u, v) < 7 ? 2 : 1]);
+        let cx = S.x, cy = S.y; const n = A.frames || 1, scan = (D, x0, y0, R, st) => { let best = 1e15, bx = x0, by = y0; for (let y = Math.max(p, y0 - R); y <= Math.min(Z.H - 1 - p, y0 + R); y += st) for (let x = Math.max(p, x0 - R); x <= Math.min(W - 1 - p, x0 + R); x += st) { let e = ((x - x0) * (x - x0) + (y - y0) * (y - y0)) * 260; for (let j = 0; j < V.length && e < best; j++) { const q = V[j], d = px(D, x + q[0], y + q[1], q[2]) - q[3]; e += Math.min(d * d, 22000) * q[4]; } if (e < best) { best = e; bx = x; by = y; } } return [bx, by, best]; };
+        if (A === a) for (let i = 0; i < n; i++) out.push([cx, cy]);
+        else { const D = [], Q = [], M = [0, 1, 2].map(c => { const v = V.filter(q => q[2] === c); return v.reduce((m, q) => m + q[3], 0) / v.length; }), flat = V.reduce((m, q) => m + (q[3] - M[q[2]]) * (q[3] - M[q[2]]) * q[4], 0);          // (flat: how badly a plain patch with nothing in it would match; a real match is far better than that)
+          // (only black spots are looked at: its nose is one. The best of them within reach of where it last was)
+          const seek = (D, x0, y0, R) => { let b = [x0, y0, 1e15]; const dk = (x, y) => { const o = (y * W + x) * 4; return D[o + 3] > 200 && Math.max(D[o], D[o + 1], D[o + 2]) < 92; }; for (let y = Math.max(p + 1, y0 - R); y <= Math.min(Z.H - 2 - p, y0 + R); y += 2) for (let x = Math.max(p + 1, x0 - R); x <= Math.min(W - 2 - p, x0 + R); x += 2) { if (!dk(x, y) || !dk(x - 2, y) || !dk(x + 2, y) || !dk(x, y - 1) || !dk(x, y + 1)) continue; const r = scan(D, x, y, 0, 1), e = r[2] + ((x - x0) * (x - x0) + (y - y0) * (y - y0)) * 120; if (e < b[2]) b = [x, y, e]; } if (b[2] > 1e14) return b; const r = scan(D, b[0], b[1], 2, 1); return [r[0], r[1], r[2]]; };
+          const run = from => { let c = from.slice(), miss = 0; return D.map(d => { if (!d) return [c[0], c[1], 1e15]; const r = seek(d, c[0], c[1], Math.min(66, 50 + miss * 6)); if (r[2] < flat * .5) { c = [r[0], r[1]]; miss = 0; } else miss++; return r; }); };
+          for (let i = 0; i < n; i++) D.push(this.noseShot(A, i, a, P)); Q.push(...run([S.x, S.y]));
+          // (a frame where a paw or the like is in front of its nose: there, it's where the frames either side of it say it must be)
+          const lim = flat * .5, ok = i => i >= 0 && i < n && Q[i][2] < lim;
+          for (let i = 0; i < n; i++) { if (ok(i)) { out.push([Q[i][0], Q[i][1]]); continue; } let l = i, h = i; while (l >= 0 && !ok(l)) l--; while (h < n && !ok(h)) h++; const L = ok(l) ? Q[l] : ok(h) ? Q[h] : [S.x, S.y], R = ok(h) ? Q[h] : L, u = ok(l) && ok(h) ? (i - l) / (h - l) : 0; out.push([L[0] + (R[0] - L[0]) * u, L[1] + (R[1] - L[1]) * u]); } A._nq = Q.map(q => +(q[2] / flat).toFixed(2)); }
+        f = out.map(q => [(q[0] - W / 2) / Z.h, (Z.H - 10 - q[1]) / Z.h]); } } catch (e) {} A._nt = { a, f }; return f; },
+  noseAt(t, a, w, H) { const GY = this.GY; let Z = null; if (a) { const P = this.pf(t), G = this._gp, A = G ? G.A : a, f = this.noseTrack(A, a, P) || this.noseTrack(a, a, P), q = f && f[Math.min(f.length - 1, G ? G.i : 0)]; if (q) Z = [w / 2 + q[0] * H, GY - q[1] * H]; } if (!Z) Z = [w * .88, GY - H * .775];
+    if (t.lean) { const x = Z[0] - w / 2, y = Z[1] - GY, c = Math.cos(t.lean), s = Math.sin(t.lean); Z = [w / 2 + x * c - y * s, GY + x * s + y * c]; } return Z; },          // (leaning, with no throw animation made)
+  // (a picture whose tip, at its right, holds on to something: where that tip is in each frame: the fish's mouth)
+  tipOf(A) { if (A._tp) return A._tp; const b = this.bunBox(A), n = A.frames || 1, S = Math.min(1, 160 / b.fh), cw = Math.max(1, Math.round(b.fw * S)), ch = Math.max(1, Math.round(b.fh * S)), out = []; try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
+      for (let f = 0; f < n; f++) { const x1 = Math.round(b.f[f].x1 * cw), x0 = Math.max(0, x1 - Math.max(3, Math.round(cw * .05))); let sy = 0, k = 0; for (let y = 0; y < ch; y++) for (let x = x0; x < x1; x++) if (d[(y * c.width + f * cw + x) * 4 + 3] > 120) { sy += y; k++; } out.push([b.f[f].x1 * b.fw, (k ? (sy / k + .5) / ch : (b.f[f].y0 + b.f[f].y1) / 2) * b.fh]); } } catch (e) { for (let f = 0; f < n; f++) out.push([b.f[f].x1 * b.fw, (b.f[f].y0 + b.f[f].y1) / 2 * b.fh]); } return A._tp = out; },
   // the fish: its jaws on the end of the nose, the rest of it hanging down in front, flapping; now and then a big thrash
-  fishDraw(g, t, now, w, H, Z) { const K = t.fiK, S = this.sp("beaver_fish"), L = H * .4, c = (now % 2300) / 2300, th = c < .25 ? Math.sin(c / .25 * Math.PI * 4) * (1 - c / .25) * .4 : 0; g.save(); g.globalAlpha *= K; g.translate(Z[0] - w * .035, Z[1] + H * .01 - (1 - K) * H * .5); g.scale(-1, 1); g.rotate(-(.72 + Math.sin(now / 260) * .14 + th));          // (made facing right, its mouth at 0; turned to face the beaver)
-    if (S) { const b = this.bunBox(S), u = b.u, k = L / Math.max(1, (u.x1 - u.x0) * b.fw), n = S.frames || 1, i = Math.floor(now / (S.ms || 80)) % n, f = b.f[i]; g.drawImage(this.fr(S, i), -f.x1 * b.fw * k, -(f.y0 + f.y1) / 2 * b.fh * k, b.fw * k, b.fh * k); }
+  fishDraw(g, t, now, w, H, Z) { const K = t.fiK, S = this.sp("beaver_fish"), L = H * .4, c = (now % 2300) / 2300, th = c < .25 ? Math.sin(c / .25 * Math.PI * 4) * (1 - c / .25) * .4 : 0; g.save(); g.globalAlpha *= K; g.translate(Z[0] - H * .012, Z[1] - (1 - K) * H * .5); g.scale(-1, 1); g.rotate(-(.72 + Math.sin(now / 260) * .14 + th));          // (made facing right, its mouth at 0; turned to face the beaver)
+    if (S) { const b = this.bunBox(S), u = b.u, k = L / Math.max(1, (u.x1 - u.x0) * b.fw), n = S.frames || 1, i = Math.floor(now / (S.ms || 80)) % n, m = this.tipOf(S)[i]; g.drawImage(this.fr(S, i), -m[0] * k, -m[1] * k, b.fw * k, b.fh * k); }
     else { const fl = Math.sin(now / 70) * .5; g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = "#7c2d12"; g.fillStyle = "#ea580c"; g.save(); g.translate(-L * .78, 0); g.rotate(fl); g.beginPath(); g.moveTo(L * .06, 0); g.lineTo(-L * .22, -L * .2); g.lineTo(-L * .14, 0); g.lineTo(-L * .22, L * .2); g.closePath(); g.fill(); g.stroke(); g.restore();
       g.fillStyle = "#fb923c"; g.beginPath(); g.moveTo(-L * .82, 0); g.quadraticCurveTo(-L * .45, -L * .34, -L * .04, -L * .12); g.lineTo(-L * .12, 0); g.lineTo(-L * .04, L * .1); g.quadraticCurveTo(-L * .45, L * .3, -L * .82, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#fed7aa"; g.beginPath(); g.ellipse(-L * .42, L * .09, L * .22, L * .06, 0, 0, 6.283); g.fill(); g.fillStyle = "#ea580c"; g.beginPath(); g.moveTo(-L * .55, -L * .17); g.lineTo(-L * .45, -L * .32); g.lineTo(-L * .3, -L * .19); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = "#fff"; g.beginPath(); g.arc(-L * .2, -L * .08, L * .055, 0, 6.283); g.fill(); g.lineWidth = 1.5; g.stroke(); g.fillStyle = "#111"; g.beginPath(); g.arc(-L * .185, -L * .08, L * .024, 0, 6.283); g.fill(); g.lineWidth = 3; g.beginPath(); g.moveTo(-L * .27, -L * .17); g.lineTo(-L * .14, -L * .12); g.stroke(); }
@@ -11213,7 +11246,7 @@ const Tanks = {
     const c = this.gnawCut(t), k = I.e / t.idle.tS, e = Math.max(0, Math.min(1, k / .08)) * Math.max(0, Math.min(1, (c - k) / .04 + 1)), px = w * .5; g.save(); g.translate(px, GY); g.rotate(e * (.2 + Math.sin(now / 45) * .02)); g.translate(-px, -GY); if (a) this.bunFrame(g, a, 0, w, H); else this.beavDrawn(g, t, w, H, now); g.restore(); return true; },
   treeDraw(g, t, now, w, H, a) { const Q = this.BEAVER, I = t.idle && !t.dead && !t.crush ? this.santaIdle(t, now, w) : null, dir = t.s ? -1 : 1, GY = this.GY; let R = t.tree; if (!I && !R) return;
     if (!R) { const lp = this.sp(this.pf(t) + "_idle"); let nx = w * 1.02, ny = H * Q.CUT;          // (the trunk just where its teeth reach, as high up as they are)
-      if (lp && a) { const F = this.rexFit(lp), M = this.noseMap(lp), F0 = this.rexFit(a), b = this.bunBox(a), f = b.f[0], j = Math.min((lp.frames || 1) - 1, 6), s = F && F.f[0]; if (s && F0 && F0.f[0] && M && M[j]) { const ks = H / ((f.y1 - f.y0) * b.fh), k = F0.f[0].r * ks / s.r, cx = w / 2 + (F0.f[0].x - (f.x0 + f.x1) / 2 * b.fw) * ks; nx = Math.max(w * .75, Math.min(w * 1.4, cx + (M[j][0] - s.x) * k)); ny = Math.max(H * .18, Math.min(H * .6, (s.b - M[j][1]) * k)); } }
+      if (lp && a) { const M = this.noseTrack(lp, a, this.pf(t)), q = M && M[Math.min(M.length - 1, 6)]; if (q) { nx = Math.max(w * .7, Math.min(w * 1.4, w / 2 + q[0] * H + H * .035)); ny = Math.max(H * .18, Math.min(H * .6, q[1] * H - H * .05)); } }
       R = t.tree = { x: (t.s ? 2560 : 0) - dir * w * this.parkBack(t) + dir * (w * .42 + nx + H * .035), c: ny, k: 0, t: now, fell: 0 }; }
     const dt = Math.max(0, Math.min(.1, (now - R.t) / 1000)); R.t = now; const cut = this.gnawCut(t), u = I && I.ph === "swing" ? I.e / t.idle.tS : 0, up = I && I.ph !== "back"; R.k = Math.max(0, Math.min(1, R.k + (up ? dt / 1.1 : -dt / (I ? 1.3 : .45)))); if (!up && R.k <= 0) { t.tree = null; return; }
     if (u >= cut && !R.fell) R.fell = now; const x = dir * (R.x - t.x), wy = this.sideY(t) + GY, Ht = H * Q.TREE, c = R.c, gn = Math.max(0, Math.min(1, u / cut));
@@ -11543,7 +11576,7 @@ const Tanks = {
       const nm = t.skin === "tree" ? ["defeat" + (t.wasCat ? "_cat" : "") + (t.wasBare ? "_bare" : ""), t.wasBare ? "defeat_bare" : "", t.wasCat ? "defeat_cat" : "", "defeat"].find(n => n && A(n)) : t.bunny ? "defeat" : "destroyed"; t.dfn = nm; an = A(nm);
       // (🎄 already bare, and no bare burning-up is made: the one chosen, from the frame where the needles are gone)
       const skip = t.wasBare && nm.indexOf("_bare") < 0 ? Math.round((an.frames || 1) * 5 / 16) : 0; fi = Math.min((an.frames || 1) - 1, skip + Math.floor((now - t.dead) / (an.ms || 90))); }
-    else if (t.play) { const p = A(t.play.n), f = p ? Math.floor((now - t.play.at) / (p.ms || 80)) : 99; if (p && f < (p.frames || 1)) { an = p; fi = f; } else t.play = null; }
+    else if (t.play) { const p = A(t.play.n), f = p ? Math.floor((now - t.play.at) / (p.ms || 80)) : 99; if (p && f < (p.frames || 1)) { an = p; fi = f; } else t.play = null; if (an && this.stale(t)) { an = null; fi = 0; t.play = null; } }
     // (tracked: drawn from its normal picture, whole, its wheels wobbling as it moves (below): its "tracked" animation
     // isn't used, it drew some tanks broken in two and dropping to the bottom)
     // (the turret-on-fire animation isn't used: its frames are framed differently from the still and the tank came out cut off at the bottom; the still is drawn and flames are added on the turret instead)
@@ -13528,7 +13561,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "de87639", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "db45c84", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
