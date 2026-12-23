@@ -10322,7 +10322,7 @@ const Tanks = {
   // centred on the whole loop, its lowest point on the ground)
   // (byLen: 🐺 the wolf's sneaking loop, crouched low: sized by its length (its middling frame width against how wide
   // it stands), so crouching makes it lower, not bigger)
-  bunFrame(g, A, i, w, H, loop, byLen) { const b = this.bunBox(A), n = A.frames || 1, f0 = b.f[0], u = b.u;
+  bunFrame(g, A, i, w, H, loop, byLen) { if (this._rex && this.rexPic(g, A, i, w, H)) return; const b = this.bunBox(A), n = A.frames || 1, f0 = b.f[0], u = b.u;
     let k = H / ((f0.y1 - f0.y0) * b.fh), cx0 = (f0.x0 + f0.x1) / 2 * b.fw, by = f0.y1;
     if (loop) { const hs = b.f.map(f => f.y1 - f.y0).sort((x, y) => x - y); k = H / (hs[Math.floor(hs.length / 2)] * b.fh); cx0 = (u.x0 + u.x1) / 2 * b.fw; by = u.y1;
       if (byLen) { const ws = b.f.map(f => f.x1 - f.x0).sort((x, y) => x - y), mw = ws[Math.floor(ws.length / 2)] * b.fw; if (mw > 0) k = Math.min(k, w / mw); } }
@@ -10698,7 +10698,7 @@ const Tanks = {
     const q = first && lp0.f[0], lp = q ? { h: q.bot - q.top, bot: q.bot, ux: q.ux, fw: lp0.fw, fh: lp0.fh } : lp0;
     const bb = this.bunBox(a), f0 = bb.f[0], ks = H / ((f0.y1 - f0.y0) * bb.fh), s0 = st.f[0], kl = (s0.bot - s0.top) * st.fh * ks / (lp.h * lp.fh) * (sk || 1), ux = w / 2 + (s0.ux * st.fw - (f0.x0 + f0.x1) / 2 * bb.fw) * ks;
     return { x: ux - lp.ux * lp.fw * kl, y: this.GY - lp.bot * lp.fh * kl, k: kl, fw: lp.fw, fh: lp.fh }; },
-  bunState(g, S, i, w, H, a, all, first, pin, sk) { const P = this.bunPlace(S, w, H, a, all, first, sk); if (!P) return this.bunFrame(g, S, i, w, H * (sk || 1), true);
+  bunState(g, S, i, w, H, a, all, first, pin, sk) { if (this._rex && this.rexPic(g, S, i, w, H)) return; const P = this.bunPlace(S, w, H, a, all, first, sk); if (!P) return this.bunFrame(g, S, i, w, H * (sk || 1), true);
     let dx = 0; if (pin != null) { const pg = this.pegOf(S); if (pg) { const v = pg.f[i], use = v != null && Math.abs(v - pg.med) < P.fw * .05 ? v : pg.med, d = pin - (P.x + use * P.k); if (Math.abs(d) < H * .6) dx = d; } }
     g.drawImage(this.fr(S, i), P.x + dx, P.y, P.fw * P.k, P.fh * P.k); },
   /* 🐰 its snare's peg (⛄ the ice round its base) is stuck in the ground: it must not move at all, whatever the fighter
@@ -10995,9 +10995,25 @@ const Tanks = {
     const wx = x => this.cx(t) + dir * (x - w / 2), G = t.gtK > 0 ? this.rexGoats(t, now, w, H, wx) : null;
     if (G) this.goatsDraw(g, now, G, true, H);
     const j = t.bonkAt && now - t.bonkAt < 260 ? Math.sin((now - t.bonkAt) / 22) * 5 * (1 - (now - t.bonkAt) / 260) : 0;          // (a goat just got it: a jolt)
-    g.save(); g.translate(j, 0); try { this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving); } finally { g.restore(); }
+    g.save(); g.translate(j, 0); this._rex = a ? { a, P: this.pf(t) } : null; try { this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving); } finally { this._rex = null; g.restore(); }
     if (G) this.goatsDraw(g, now, G, false, H);
     if (t.stK > 0) this.stormDraw(g, t, now, w, H, wx); },
+  /* 🦖📏 ITS SIZE NEVER CHANGES. Every other fighter's pictures are sized by how tall it stands in them, but the T-Rex hunches
+     and ducks (in the rain, hopping over goats): going by its height drew it bigger while it hunched and smaller again for
+     a throw; and the frames of its art aren't all quite the same size either. So each picture of it is sized by HOW MUCH
+     T-REX is in it (the area it covers), which ducking its head doesn't change, to match its still picture; its feet on
+     the ground, the middle of it in the same place.
+     A loop (stomping, in the rain, with the goats) frame by frame; something played once (its fire, its smoke and its bone
+     aren't part of it) by its first and last frames, where it's just standing; its collapse by its first frame. */
+  rexFit(A) { if (A._rf !== undefined) return A._rf; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 220 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), out = [];
+    try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
+      for (let f = 0; f < n; f++) { let K = 0, X = 0, bot = 0; for (let y = 0; y < ch; y++) { let r = 0; for (let x = 0; x < cw; x++) { const v = d[(y * c.width + f * cw + x) * 4 + 3]; if (v > 8) { K += v / 255; X += x * v / 255; if (v > 120) r++; } } if (r > 1) bot = y + 1; } out.push(K > 20 ? { r: Math.sqrt(K / (cw * ch) * fw * fh), x: (X / K + .5) / cw * fw, b: bot / ch * fh } : null); } } catch (e) { return A._rf = null; }
+    const ok = out.filter(Boolean), med = k => { const v = ok.map(q => q[k]).sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; }; return A._rf = ok.length ? { f: out, r: med("r"), x: med("x"), b: med("b"), fw, fh } : null; },
+  rexPic(g, A, i, w, H) { const { a, P } = this._rex; if (A === a) return false; const F = this.rexFit(A), F0 = this.rexFit(a); if (!F || !F0 || !F0.f[0]) return false; const n = A.frames || 1; i = Math.max(0, Math.min(n - 1, i));
+    const bb = this.bunBox(a), b0 = bb.f[0], ks = H / ((b0.y1 - b0.y0) * bb.fh), R = F0.f[0].r * ks, cx = w / 2 + (F0.f[0].x - (b0.x0 + b0.x1) / 2 * bb.fw) * ks, is = q => A === this.sp(P + "_" + q);          // (R: how big it is on the screen; cx: where the middle of it is)
+    const loop = is("travel") || is("storm") || is("goats") || is("storm_goats"), q = F.f[i], s = F.f[0] || F, e = is("defeat") ? s : F.f[n - 1] || s; let r, x, b;
+    if (loop) { const o = q || F; r = Math.max(F.r * .7, Math.min(F.r * 1.4, o.r)); x = F.x; b = q ? q.b : F.b; } else { const u = n > 1 ? i / (n - 1) : 0, er = Math.abs(e.r / s.r - 1) < .2 ? e.r : s.r; r = s.r + (er - s.r) * u; x = s.x; b = s.b; }
+    const k = R / r; g.drawImage(this.fr(A, i), cx - x * k, this.GY - b * k, F.fw * k, F.fh * k); return true; },
   // where each goat is: [x of its nose, how high it's hopping, facing (1 right), running backwards?, frame clock]
   rexGoats(t, now, w, H, wx) { const T = this.REX.GOAT, k = t.gtK, out = [], ease = 1 - (1 - k) * (1 - k); if (!t.gbn) t.gbn = [];
     [[1, .8, 0], [-1, .2, .36], [1, .72, .66]].forEach(([side, hx, ph], i) => { const c = now / T + ph, n = Math.floor(c), u = c - n, far = w * (i === 2 ? .62 : .5); let d, hop = 0, back = false;          // (d: how far its head is from the leg it's after)
@@ -13371,7 +13387,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "487f918", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8748282", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
