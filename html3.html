@@ -3187,8 +3187,8 @@ const Store = {
     { id: "wolf", kind: "skin", name: "Wolf", what: "you fight in the tank game as a wolf, howling out little glowing moons", cost: 10000, icon: "icon_wolf", emo: "🐺" },
     // (🦖 T-Rex: a tenth skin. It stomps in shaking up dust, roars out flaming meteors, and gnaws on a big bone when it's idle.)
     { id: "trex", kind: "skin", name: "T-Rex", what: "you fight in the tank game as a T-Rex, roaring out flaming meteors", cost: 10000, icon: "icon_trex", emo: "🦖" },
-    // (🦫 Beaver: an eleventh skin. It rides in on a rolling log, smacks logs with its tail, and gnaws down a small tree when it's idle.)
-    { id: "beaver", kind: "skin", name: "Beaver", what: "you fight in the tank game as a beaver, smacking logs with your tail", cost: 10000, icon: "icon_beaver", emo: "🦫" }
+    // (🦫 Beaver: an eleventh skin. It rides in on a rolling log, throws logs overhand with both paws, and gnaws down a small tree when it's idle.)
+    { id: "beaver", kind: "skin", name: "Beaver", what: "you fight in the tank game as a beaver, hurling logs overhand with both paws", cost: 10000, icon: "icon_beaver", emo: "🦫" }
   ],
   data() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   save(D) { try { localStorage.setItem(this.KEY, JSON.stringify(D)); } catch (e) {} },
@@ -9334,7 +9334,7 @@ const Tanks = {
   // a tank shoots the barrel (a straight round, as in battle)
   fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x - dir * 25, ty = this.GY + this.BDY - this.BH * .8;          // (it hits near the top of the barrel, on the side facing the tank)
     t.recoil = now; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
-    this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / (t.bunny ? 2.4 : 4.5), hit: true, kind: "hit", straight: t.bunny ? 0 : 1, carrot: this.ammo(t), gv: this.giftNo(t), barrel: 1 });
+    this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now + (t.skin === "beaver" ? this.BEAVER.WIND : 0), dur: Math.hypot(tx - m[0], ty - m[1]) / (t.bunny ? 2.4 : 4.5), hit: true, kind: "hit", straight: t.bunny ? 0 : 1, carrot: this.ammo(t), gv: this.giftNo(t), barrel: 1 });
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });
     for (let i = 0; i < 6; i++) this.fx.push({ k: "smoke", x: m[0], y: m[1], vx: dir * rand(30, 120), vy: rand(-60, -10), r: rand(20, 40), at: now, life: rand(700, 1200) }); },
   // it blows up: a fireball (its explosion art if made), burning oil flying, and the loot (double a scrap pile's) for the tank that shot it
@@ -10059,7 +10059,7 @@ const Tanks = {
     const wide = !+hit && miss !== "over", tx = bowl ? bowl[0] : this.cx(e) + (+hit ? rand(-60, 60) : 0), ty = bowl ? bowl[1] : (+hit ? this.GY - this.H * rand(.35, .6) : wide ? this.GY - this.H * rand(.4, .65) : this.GY - this.H * rand(1.15, 1.5)) + this.sideY(e);
     t.recoil = now; if (+bonus) t.bonus = true; { const thr = !t.bunny ? "fire" : t.skin === "santa" && !t.turret && this.sp(this.pf(t) + "_throwcoal") ? "throwcoal" : this.thrFor(t);          // (🎅 his sack full of coal: his coal throw, if it's made)
       if (thr && (t.bunny || (t.turret && t.tracks)) && this.sp(this.pf(t) + "_" + thr) && (!t.play || t.play.n === "idle")) t.play = { n: thr, at: now }; }          // (a throw cuts in on its idle fidget)
-    if (t.bunny && !kfx) { this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / 2.4, hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: 0, carrot: this.ammo(t), gv: this.giftNo(t), rico: +rico || 0, bonus: +bonus || 0, kfx: "", bowl: !!bowl }); return; }          // (🐰 a carrot, lobbed in an arc: no muzzle blast)
+    if (t.bunny && !kfx) { this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now + (t.skin === "beaver" ? this.BEAVER.WIND : 0), dur: Math.hypot(tx - m[0], ty - m[1]) / 2.4, hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: 0, carrot: this.ammo(t), gv: this.giftNo(t), rico: +rico || 0, bonus: +bonus || 0, kfx: "", bowl: !!bowl }); return; }          // (🐰 a carrot, lobbed in an arc: no muzzle blast)
     if ((kfx === "zap" || kfx === "slime") && !t.bunny && t.turret && t.tracks && this.sp("tank_" + t.team + "_shot_" + kfx)) t.play = { n: "shot_" + kfx, at: now };          // (🛒 its lightning / slime kill shot art)
     this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / (kfx === "zap" ? 9 : kfx === "slime" ? 2.6 : 4.5), hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: kfx === "slime" ? 0 : 1, rico: +rico || 0, bonus: +bonus || 0, kfx: kfx || "", bowl: !!bowl });          // (a lightning kill shot is near instant; a slime one arcs over)
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });         // the muzzle blast
@@ -10200,7 +10200,7 @@ const Tanks = {
     const k = this.H / ((c.y1 - c.y0) * fh), dw = (c.x1 - c.x0) * fw * k; g.drawImage(FI, (w - dw) / 2 - c.x0 * fw * k, top - c.y0 * fh * k, FI.width * k, fh * k); },
   size(t) { if (t.bunny) return this.bunSize(t); const a = this.sp("tank_" + t.team); if (!a) return { w: this.H * 1.75, h: this.H }; const c = this.cut(a), iw = a.img.naturalWidth, ih = a.img.naturalHeight, k = this.H / ((c.y1 - c.y0) * ih); return { w: (c.x1 - c.x0) * iw * k, h: this.H, k }; },
   muzzle(t) { const m = this.muzzle0(t); m[1] += this.sideY(t); return m; },          // (the right-hand fighter stands a little lower)
-  muzzle0(t) { if (t.skin === "beaver") { const w = this.size(t).w; return [t.s ? t.x - w * .95 : t.x + w * .95, this.GY - this.H * this.bun(t) * .4]; }          // (🦫 smacked off its tail)
+  muzzle0(t) { if (t.skin === "beaver") { const w = this.size(t).w; return [t.s ? t.x - w * .82 : t.x + w * .82, this.GY - this.H * this.bun(t) * 1.02]; }          // (🦫 hurled from over its head)
     if (t.skin === "trex") { const w = this.size(t).w; return [t.s ? t.x - w * .95 : t.x + w * .95, this.GY - this.H * this.bun(t) * .8]; }          // (🦖 roared out of its mouth)
     if (t.skin === "wolf") { const w = this.size(t).w, k = this.pupNow(t) || 1, f = .5 + .45 * k; return [t.s ? t.x - w * f : t.x + w * f, this.GY - this.H * this.bun(t) * .92 * k]; }          // (🐺 howled out of its mouth; lower down while it's a puppy)
     if (t.skin === "buffalo") { const w = this.size(t).w; return [t.s ? t.x - w * .9 : t.x + w * .9, this.GY - this.H * this.bun(t) * .74]; }          // (🐃 tossed off its horns)
@@ -10292,7 +10292,7 @@ const Tanks = {
     // shells: a tank round, a white-hot tracer streaking dead straight (a wide miss fades and thins as it goes off past the side)
     this.shells.forEach(sh => { const k = (now - sh.at) / sh.dur, arc = sh.straight ? 0 : sh.carrot ? 2.6 : 1, P = u => [sh.x0 + (sh.tx - sh.x0) * u, sh.y0 + (sh.ty - sh.y0) * u - Math.sin(Math.min(1, u) * Math.PI) * 90 * arc];
       // 🐰 a thrown carrot, tumbling end over end
-      if (sh.carrot) { const fade = sh.wide ? Math.max(0, Math.min(1, 1 - (k - .8) / .7)) : 1; if (fade <= 0 || (sh.ric && k > 1.2)) return; const [x, y] = P(k); if (sh.carrot === 11) this.meteorDraw(g, sh, k, P, now, fade); else if (sh.carrot >= 6) this.drawFruit(g, x, y, (now - sh.at) / 1000 * (sh.carrot === 6 ? 12 : sh.carrot === 8 ? 10 : sh.carrot === 9 ? 9 : sh.carrot === 10 ? 3 : 8) * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade, sh.carrot, sh.s); else if (sh.carrot === 5) this.drawOrn(g, x, y, (now - sh.at) / 1000 * 8 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade, sh.gv); else if (sh.carrot === 4) this.drawCoal(g, x, y, (now - sh.at) / 1000 * 10 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade); else if (sh.carrot === 3) this.drawGift(g, x, y, (now - sh.at) / 1000 * 7 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade, sh.gv); else if (sh.carrot === 2) this.drawSnowball(g, x, y, (now - sh.at) / 1000 * 9 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade); else this.drawCarrot(g, x, y, (now - sh.at) / 1000 * 14 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade); return; }
+      if (sh.carrot) { if (k < 0) return; const fade = sh.wide ? Math.max(0, Math.min(1, 1 - (k - .8) / .7)) : 1; if (fade <= 0 || (sh.ric && k > 1.2)) return; const [x, y] = P(k); if (sh.carrot === 11) this.meteorDraw(g, sh, k, P, now, fade); else if (sh.carrot >= 6) this.drawFruit(g, x, y, (now - sh.at) / 1000 * (sh.carrot === 6 ? 12 : sh.carrot === 8 ? 10 : sh.carrot === 9 ? 9 : sh.carrot === 10 ? 3 : 8) * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade, sh.carrot, sh.s); else if (sh.carrot === 5) this.drawOrn(g, x, y, (now - sh.at) / 1000 * 8 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade, sh.gv); else if (sh.carrot === 4) this.drawCoal(g, x, y, (now - sh.at) / 1000 * 10 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade); else if (sh.carrot === 3) this.drawGift(g, x, y, (now - sh.at) / 1000 * 7 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade, sh.gv); else if (sh.carrot === 2) this.drawSnowball(g, x, y, (now - sh.at) / 1000 * 9 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade); else this.drawCarrot(g, x, y, (now - sh.at) / 1000 * 14 * (sh.s ? -1 : 1), sh.kind === "heavy" ? 1.35 : 1, fade); return; }
       // 🛒 a lightning kill shot: a jagged bolt from the barrel to the tank, flickering
       if (sh.kfx === "zap") { const e = Math.min(1, k), ex = sh.x0 + (sh.tx - sh.x0) * e, ey = sh.y0 + (sh.ty - sh.y0) * e, L = Math.hypot(ex - sh.x0, ey - sh.y0), n = Math.max(3, Math.round(L / 60));
         g.save(); g.globalCompositeOperation = "lighter"; g.lineJoin = "round"; for (let pass = 0; pass < 2; pass++) { g.beginPath(); g.moveTo(sh.x0, sh.y0); for (let j = 1; j < n; j++) { const u = j / n; g.lineTo(sh.x0 + (ex - sh.x0) * u + rand(-8, 8), sh.y0 + (ey - sh.y0) * u + rand(-30, 30)); } g.lineTo(ex, ey);
@@ -11133,7 +11133,8 @@ const Tanks = {
                           high up it is, t.lgX: where the log is beside it: see beavTick)
        short ways         (between its fighting and standby spots; its idle) it walks, backwards too
        !crush             it runs along on top of a GIANT rolling log
-     It throws by smacking a log with its tail. Idle: a small tree grows up in front of it, it gnaws through it, and the
+     It throws a log overhand, with both paws: up over its head, back, and away. (The log is in its own animation until it
+     lets go; the flying one starts just then, WIND ms in, so there's only ever one: see fire.) Idle: a small tree grows up in front of it, it gnaws through it, and the
      tree topples over (see gnawDraw, treeDraw). Beaten, a wave washes it away off its side of the screen (washDraw).
      Its two troubles are put on it by the overlay, like the T-Rex's (its own art has neither in it), so they never flicker
      out while it throws or is hit:
@@ -11144,7 +11145,7 @@ const Tanks = {
      Art (Beaver tab): each team's still, walk, run, super (its whistle), idle, throw, hit, shellhit, fish, soaked,
      fish_soaked, defeat; for both teams beaver_log (the end of a log: it's the round thing that rolls), beaver_shot (a log
      side on), beaver_shot_hit, beaver_fish, beaver_dam, beaver_tree, beaver_wave. Drawn stand-ins until they're made. */
-  BEAVER: { R: .21, BIG: .55, WALK: 95, HOP: 460, NEAR: 130, CUT: .32, TREE: 1.5, FALL: 850 },
+  BEAVER: { R: .21, BIG: .55, WALK: 95, HOP: 460, NEAR: 130, WIND: 195, CUT: .32, TREE: 1.5, FALL: 850 },
   beavTick(t, now, dx, dt) { const Q = this.BEAVER, d = Math.abs(dx), H = this.H * this.bun(t), R = H * Q.R, dir = t.s ? -1 : 1, sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }; if (t.dead) { t.ride = 0; t.alt = 0; return; }
     if (!t.ride && !t.idle && (t.leaving || t.crushB || d > 300)) { t.ride = 1; t.offAt = 0; t.lgA = t.lgA || 0; t.onAt = t.x > -20 && t.x < 2580 ? now : 0; }          // (already on the screen: a log rolls in and it hops up on it)
     if (t.ride) { let u = t.onAt ? Math.min(1, (now - t.onAt) / Q.HOP) : 1; t.lgX = -900 * (1 - u) * (1 - u); t.alt = R * 1.94 * sm(u) + (u < 1 ? Math.sin(u * Math.PI) * H * .28 : 0);
@@ -11169,7 +11170,9 @@ const Tanks = {
   // on the ground: walking (backwards: its loop backwards), or standing
   beavBody(g, t, now, a, w, H) { const v = (t.v || 0) * (t.s ? -1 : 1), sp = Math.abs(v), W = sp > 3 && !t.dead && this.sp(this.pf(t) + "_walk");
     if (W) { const n = W.frames || 1, f = Math.floor(now / (W.ms || 90)) % n, i = v < 0 ? n - 1 - f : f; if (a && this.rexPic(g, W, i, w, H)) return; return this.bunFrame(g, W, i, w, H, true); }
-    const wad = sp > 3 && !t.dead ? Math.sin(now / 140) * .05 : 0, rk = !t.dead && t.recoil ? (now - t.recoil) / 420 : 9, sm = rk >= 0 && rk < 1 ? Math.sin(rk * Math.PI) : 0; g.save(); g.translate(w / 2, this.GY); g.rotate(wad - sm * .12); g.translate(-w / 2, -this.GY); if (a) this.bunFrame(g, a, 0, w, H); else this.beavDrawn(g, t, w, H, now, sp > 3 ? "walk" : "", sm); g.restore(); },
+    // (no throw animation yet: it leans back with the log held up over its head in both paws, and swings forward as it lets go)
+    const wad = sp > 3 && !t.dead ? Math.sin(now / 140) * .05 : 0, e = !t.dead && t.recoil ? now - t.recoil : 1e9, W0 = this.BEAVER.WIND, wu = e < W0 ? Math.min(1, e / 90) : 0, fw = e >= W0 && e < W0 + 380 ? Math.sin(Math.min(1, (e - W0) / 380) * Math.PI) : 0; g.save(); g.translate(w / 2, this.GY); g.rotate(wad - wu * .14 + fw * .16); g.translate(-w / 2, -this.GY);
+    if (a) this.bunFrame(g, a, 0, w, H); else this.beavDrawn(g, t, w, H, now, sp > 3 ? "walk" : "", wu ? 1 : fw > .05 ? 2 : 0); if (wu) this.drawFruit(g, w * .6, this.GY - H * 1.1, -.1, 1, 1, 12); g.restore(); },
   // where its nose is, in the picture it's showing right now: the furthest forward its head reaches (worked out from the picture)
   noseMap(A) { if (A._nm !== undefined) return A._nm; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 160 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), out = [];
     try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
@@ -11239,16 +11242,16 @@ const Tanks = {
         q.vy += 2100 * dt; q.px += q.vx * dt; q.py += q.vy * dt; const fl = U.ge - q.r * (q.end ? 1 : .5); if (q.py > fl) { q.py = fl; if (q.vy > 160) { q.vy *= -.36; if (Math.random() < .6) this.fx.push({ k: "smoke", tan: 1, x: q.px, y: U.ge - 6, vx: rand(-80, 80), vy: rand(-60, -10), r: rand(20, 36), at: now, life: rand(350, 650) }); } else q.vy = 0; q.vx *= .985; q.va = q.end ? q.vx / q.r : q.va * .9; } }
       g.save(); g.globalAlpha *= fade; if (q.end) this.logEnd(g, q.px, q.py, q.r, q.a); else this.drawFruit(g, q.px, q.py, q.a, q.r / 34, 1, 12); g.restore(); }); },
   // its drawn stand-in, facing right: brown, chubby, big buck teeth, its flat brown tail behind it, edged in its team's colour.
-  // pose: "" standing, "walk", "run"; sm: how far round its tail is swinging for a smack (0 … 1)
-  beavDrawn(g, t, w, H, now, pose, sm) { const GY = this.GY, X = x => w * x, Y = y => GY - H * y, F = "#8a5a33", D = "#5b3819", O = "#331d0c", L = "#d9b48a", TC = t.team === "blue" ? ["#6b4a33", "#2f7de0"] : ["#6b4a33", "#2fb457"], st = pose ? Math.sin(now / (pose === "run" ? 60 : 140)) : 0; sm = sm || 0; g.save(); g.lineJoin = g.lineCap = "round"; g.lineWidth = 3; g.strokeStyle = O;
-    const tail = () => { g.save(); g.translate(X(.32), Y(.16)); g.rotate(sm * 2.6 + .22 + st * .05); g.fillStyle = TC[0]; g.strokeStyle = O; g.lineWidth = 13; g.beginPath(); g.moveTo(0, -H * .035); g.bezierCurveTo(-w * .12, -H * .13, -w * .36, -H * .13, -w * .38, 0); g.bezierCurveTo(-w * .36, H * .1, -w * .12, H * .1, 0, H * .035); g.closePath(); g.stroke(); g.fill(); g.strokeStyle = TC[1]; g.lineWidth = 7; g.stroke(); g.lineWidth = 2; g.beginPath(); [-.1, -.18, -.26].forEach(x => { g.moveTo(w * x, -H * .08); g.lineTo(w * (x - .05), H * .07); g.moveTo(w * (x - .05), -H * .08); g.lineTo(w * x, H * .07); }); g.stroke(); g.restore(); };
-    if (sm < .5) tail();
+  // pose: "" standing, "walk", "run"; up: 1 both arms up over its head, 2 both arms out in front (throwing a log)
+  beavDrawn(g, t, w, H, now, pose, up) { const GY = this.GY, X = x => w * x, Y = y => GY - H * y, F = "#8a5a33", D = "#5b3819", O = "#331d0c", L = "#d9b48a", TC = t.team === "blue" ? ["#6b4a33", "#2f7de0"] : ["#6b4a33", "#2fb457"], st = pose ? Math.sin(now / (pose === "run" ? 60 : 140)) : 0; g.save(); g.lineJoin = g.lineCap = "round"; g.lineWidth = 3; g.strokeStyle = O;
+    const tail = () => { g.save(); g.translate(X(.32), Y(.16)); g.rotate(.22 + st * .05); g.fillStyle = TC[0]; g.strokeStyle = O; g.lineWidth = 13; g.beginPath(); g.moveTo(0, -H * .035); g.bezierCurveTo(-w * .12, -H * .13, -w * .36, -H * .13, -w * .38, 0); g.bezierCurveTo(-w * .36, H * .1, -w * .12, H * .1, 0, H * .035); g.closePath(); g.stroke(); g.fill(); g.strokeStyle = TC[1]; g.lineWidth = 7; g.stroke(); g.lineWidth = 2; g.beginPath(); [-.1, -.18, -.26].forEach(x => { g.moveTo(w * x, -H * .08); g.lineTo(w * (x - .05), H * .07); g.moveTo(w * (x - .05), -H * .08); g.lineTo(w * x, H * .07); }); g.stroke(); g.restore(); };
+    tail();
     [[.44, 1], [.64, -1]].forEach(([x, s]) => { const f = s * st * w * .06, l = Math.max(0, s * st) * H * .05; g.fillStyle = D; g.beginPath(); g.ellipse(X(x) + f + w * .04, Y(.035) - l, w * .115, H * .037, 0, 0, 6.283); g.fill(); g.stroke(); });
     g.fillStyle = F; g.beginPath(); g.ellipse(X(.53), Y(.34), w * .27, H * .3, 0, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = L; g.beginPath(); g.ellipse(X(.62), Y(.31), w * .15, H * .21, .05, 0, 6.283); g.fill();
     g.fillStyle = F; g.beginPath(); g.arc(X(.44), Y(.92), H * .05, 0, 6.283); g.fill(); g.stroke(); g.beginPath(); g.ellipse(X(.6), Y(.77), w * .25, H * .2, 0, 0, 6.283); g.fill(); g.stroke(); g.beginPath(); g.arc(X(.6), Y(.96), H * .042, 0, 6.283); g.fill(); g.stroke();
     g.fillStyle = "#fffdf5"; g.lineWidth = 2; [0, 1].forEach(i => { g.beginPath(); g.rect(X(.755) + i * H * .042, Y(.695), H * .04, H * .095); g.fill(); g.stroke(); }); g.lineWidth = 3; g.fillStyle = L; g.beginPath(); g.ellipse(X(.79), Y(.73), w * .13, H * .065, 0, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = "#1c1410"; g.beginPath(); g.ellipse(X(.88), Y(.775), w * .05, H * .032, 0, 0, 6.283); g.fill();
     g.fillStyle = "#fff"; g.beginPath(); g.arc(X(.69), Y(.84), H * .034, 0, 6.283); g.fill(); g.stroke(); g.fillStyle = "#111"; g.beginPath(); g.arc(X(.705), Y(.84), H * .016, 0, 6.283); g.fill(); g.lineWidth = H * .016; g.beginPath(); g.moveTo(X(.64), Y(.9)); g.lineTo(X(.74), Y(.885)); g.stroke();
-    g.strokeStyle = O; g.lineWidth = H * .075; const arm = () => { g.beginPath(); g.moveTo(X(.52), Y(.48)); g.quadraticCurveTo(X(.62), Y(.36), X(.74), Y(.42) + st * 5); g.stroke(); }; arm(); g.lineWidth = H * .075 - 6; g.strokeStyle = D; arm(); if (sm >= .5) tail(); g.restore(); },
+    g.strokeStyle = O; g.lineWidth = H * .075; const arm = () => { g.beginPath(); if (up === 1) { g.moveTo(X(.44), Y(.5)); g.quadraticCurveTo(X(.24), Y(.8), X(.46), Y(1.05)); g.moveTo(X(.7), Y(.5)); g.quadraticCurveTo(X(1.02), Y(.8), X(.76), Y(1.05)); } else if (up === 2) { g.moveTo(X(.5), Y(.5)); g.quadraticCurveTo(X(.72), Y(.62), X(1), Y(.5)); } else { g.moveTo(X(.52), Y(.48)); g.quadraticCurveTo(X(.62), Y(.36), X(.74), Y(.42) + st * 5); } g.stroke(); }; arm(); g.lineWidth = H * .075 - 6; g.strokeStyle = D; arm(); g.restore(); },
   /* 🐺 the wolf's drawn stand-in (until its art is made), facing right: a grey wolf with a pale chest and muzzle,
      pointed ears, a bushy tail, and a bandana in its team's colour round its neck. And its two troubles drawn on top
      (until those loops are made): the water dripping off it into a puddle (soaking wet), and (turned
@@ -13525,7 +13528,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2a2eb32", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "de87639", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
