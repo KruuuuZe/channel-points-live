@@ -9336,7 +9336,7 @@ const Tanks = {
   // a tank shoots the barrel (a straight round, as in battle)
   fireBarrel(s) { const t = this.slots[s], b = this.barrel; if (!t || !b || b.boomAt) return; b.shot = s; const now = performance.now(), m = this.muzzle(t), dir = s ? -1 : 1, tx = b.x - dir * 25, ty = this.GY + this.BDY - this.BH * .8;          // (it hits near the top of the barrel, on the side facing the tank)
     t.recoil = now; if (t.turret && t.tracks && this.sp("tank_" + t.team + "_fire") && !t.play) t.play = { n: "fire", at: now };
-    this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now + (t.skin === "beaver" ? this.BEAVER.WIND : t.skin === "catapult" ? this.CATA.WIND : 0), dur: Math.hypot(tx - m[0], ty - m[1]) / (t.bunny ? 2.4 : 4.5), hit: true, kind: "hit", straight: t.bunny ? 0 : 1, carrot: this.ammo(t), gv: this.giftNo(t), barrel: 1 });
+    this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now + this.windOf(t), dur: Math.hypot(tx - m[0], ty - m[1]) / (t.bunny ? 2.4 : 4.5), hit: true, kind: "hit", straight: t.bunny ? 0 : 1, carrot: this.ammo(t), gv: this.giftNo(t), barrel: 1 });
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });
     for (let i = 0; i < 6; i++) this.fx.push({ k: "smoke", x: m[0], y: m[1], vx: dir * rand(30, 120), vy: rand(-60, -10), r: rand(20, 40), at: now, life: rand(700, 1200) }); },
   // it blows up: a fireball (its explosion art if made), burning oil flying, and the loot (double a scrap pile's) for the tank that shot it
@@ -9827,6 +9827,7 @@ const Tanks = {
   // all, where the trouble is drawn on top of it, the ordinary hit plays and the drawn trouble stays on top.)
   // (🦖 its troubles are round it, not on it, so its ordinary animations do for all of them)
   anim(t, n, now) { if (t.skin === "catapult") { t.ht = now; return; }          // (🏰 it has no animations: it rocks on its wheels)
+    if (t.skin === "trex" && t.play && t.play.n === "throw" && now - t.play.at < this.windOf(t) + 90) return;          // (🦖 its jaws are open for its meteor: they stay open till it's out)
     if (t.bunny && n === "heavyhit") n = "hit";
     if (t.bunny && t.skin !== "trex" && t.skin !== "beaver" && !(t.tracks && t.turret)) { const L = this.trb(t).l, own = n + (t.tracks ? "" : "_" + L[0]) + (t.turret ? "" : "_" + L[1]);
       if (this.sp(this.pf(t) + "_" + own)) { t.play = { n: own, at: now }; return; } if (this.loopOf(t)) { t.jolt = now; return; } }
@@ -10073,8 +10074,8 @@ const Tanks = {
     const bowl = +hit && brk === "tracks" && e.skin === "wolf" && e.tracks && e.bowl && e.bowl.st === "full" && !e.dead ? this.bowlAt(e) : null;
     const wide = !+hit && miss !== "over", tx = bowl ? bowl[0] : this.cx(e) + (+hit ? rand(-60, 60) : 0), ty = bowl ? bowl[1] : (+hit ? this.GY - this.H * rand(.35, .6) : wide ? this.GY - this.H * rand(.4, .65) : this.GY - this.H * rand(1.15, 1.5)) + this.sideY(e);
     t.recoil = now; if (+bonus) t.bonus = true; { const thr = !t.bunny ? "fire" : t.skin === "santa" && !t.turret && this.sp(this.pf(t) + "_throwcoal") ? "throwcoal" : this.thrFor(t);          // (🎅 his sack full of coal: his coal throw, if it's made)
-      if (thr && (t.bunny || (t.turret && t.tracks)) && this.sp(this.pf(t) + "_" + thr) && (!t.play || t.play.n === "idle")) t.play = { n: thr, at: now }; }          // (a throw cuts in on its idle fidget)
-    if (t.bunny && !kfx) { this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now + (t.skin === "beaver" ? this.BEAVER.WIND : t.skin === "catapult" ? this.CATA.WIND : 0), dur: Math.hypot(tx - m[0], ty - m[1]) / 2.4, hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: 0, carrot: this.ammo(t), gv: this.giftNo(t), rico: +rico || 0, bonus: +bonus || 0, kfx: "", bowl: !!bowl }); return; }          // (🐰 a carrot, lobbed in an arc: no muzzle blast)
+      if (thr && (t.bunny || (t.turret && t.tracks)) && this.sp(this.pf(t) + "_" + thr) && (!t.play || t.play.n === "idle" || (t.skin === "trex" && /^(hit|shellhit)$/.test(t.play.n)))) t.play = { n: thr, at: now }; }          // (a throw cuts in on its idle fidget)
+    if (t.bunny && !kfx) { this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now + this.windOf(t), dur: Math.hypot(tx - m[0], ty - m[1]) / 2.4, hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: 0, carrot: this.ammo(t), gv: this.giftNo(t), rico: +rico || 0, bonus: +bonus || 0, kfx: "", bowl: !!bowl }); return; }          // (🐰 a carrot, lobbed in an arc: no muzzle blast)
     if ((kfx === "zap" || kfx === "slime") && !t.bunny && t.turret && t.tracks && this.sp("tank_" + t.team + "_shot_" + kfx)) t.play = { n: "shot_" + kfx, at: now };          // (🛒 its lightning / slime kill shot art)
     this.shells.push({ s, x0: m[0], y0: m[1], tx, ty, at: now, dur: Math.hypot(tx - m[0], ty - m[1]) / (kfx === "zap" ? 9 : kfx === "slime" ? 2.6 : 4.5), hit: !!+hit, dmg: +dmg || 0, brk, kind: kind || (+hit ? "hit" : ""), over: !+hit, wide, straight: kfx === "slime" ? 0 : 1, rico: +rico || 0, bonus: +bonus || 0, kfx: kfx || "", bowl: !!bowl });          // (a lightning kill shot is near instant; a slime one arcs over)
     this.fx.push({ k: "flash", x: m[0] + dir * 30, y: m[1], at: now, life: 170, R: 150 }); this.fx.push({ k: "ring", x: m[0] + dir * 20, y: m[1], at: now, life: 320 });         // the muzzle blast
@@ -10175,7 +10176,7 @@ const Tanks = {
     const q = Object.keys(S).filter(n => (n.indexOf(sk + "_") === 0 && n.indexOf(other) !== 0) || (sk === "bunny" && /^carrot/.test(n)) || (sk === "snowman" && /^snowball/.test(n))).map(n => [n, S[n]]).filter(j => j[1] && j[1].img && !j[1]._warm);
     if (!q.length) return; const hot = new RegExp("^" + sk + "_(?:" + t.team + "(?:_travel|_back|_walk|_run|_hop|_throw|_hit|_shellhit)?|shot.*|bowl.*|gift.*|coal.*|orn.*)$");
     const next = () => { const j = q.shift(); if (!j) return; const n = j[0], a = j[1]; if (a._warm) return next(); a._warm = 1;
-      const go = () => { try { if (a.img.complete && a.img.naturalWidth) { this.bunBox(a); if (n.indexOf(sk + "_" + t.team) === 0) this.bunAnchor(a, all); if (hot.test(n) || /^(carrot|snowball)/.test(n)) for (let i = 0, f = a.frames || 1; i < f; i++) this.fr(a, i); const P = sk + "_" + t.team, st = sk === "beaver" && n.indexOf(P) === 0 && this.sp(P); if (st) this.noseTrack(a, st, P); const bs = sk === "buffalo" && n.indexOf(P) === 0 && this.sp(P); if (bs && bs !== a && !this.bufKnown(a, bs)) { let i = 0; const step = () => { try { this.bufFit1(a, bs, P, i); } catch (e) { return next(); } if (++i < (a.frames || 1)) setTimeout(step, 24); else { this.bufFit(a, bs, P); setTimeout(next, 40); } }; return setTimeout(step, 24); } } } catch (e) {} setTimeout(next, 70); };          // (🦫 and where its nose is in it)
+      const go = () => { try { if (a.img.complete && a.img.naturalWidth) { this.bunBox(a); if (n.indexOf(sk + "_" + t.team) === 0) this.bunAnchor(a, all); if (hot.test(n) || /^(carrot|snowball)/.test(n)) for (let i = 0, f = a.frames || 1; i < f; i++) this.fr(a, i); const P = sk + "_" + t.team, st = sk === "beaver" && n.indexOf(P) === 0 && this.sp(P); if (st) this.noseTrack(a, st, P); const bs = (sk === "buffalo" || (sk === "trex" && this.rexLoop(a, P))) && n.indexOf(P) === 0 && this.sp(P); if (bs && bs !== a && !this.bufKnown(a, bs)) { let i = 0; const step = () => { try { this.bufFit1(a, bs, P, i); } catch (e) { return next(); } if (++i < (a.frames || 1)) setTimeout(step, 24); else { this.bufFit(a, bs, P); setTimeout(next, 40); } }; return setTimeout(step, 24); } } } catch (e) {} setTimeout(next, 70); };          // (🦫 and where its nose is in it)
       (a.img.decode ? a.img.decode() : Promise.resolve()).then(go, go); };
     setTimeout(next, 300); },
   measure() { if (MIRROR || this.measuring) return; const todo = [];
@@ -10220,7 +10221,9 @@ const Tanks = {
   muzzle(t) { const m = this.muzzle0(t); m[1] += this.sideY(t); return m; },          // (the right-hand fighter stands a little lower)
   muzzle0(t) { if (t.skin === "catapult") { const z = this.size(t), p = this.cataTip(t, z.w, this.H * this.bun(t), this.CATA.GO); return [t.s ? t.x - p[0] : t.x + p[0], p[1]]; }          // (🏰 out of its bucket, just where the arm stops)
     if (t.skin === "beaver") { const w = this.size(t).w; return [t.s ? t.x - w * .82 : t.x + w * .82, this.GY - this.H * this.bun(t) * 1.02]; }          // (🦫 hurled from over its head)
-    if (t.skin === "trex") { const w = this.size(t).w; return [t.s ? t.x - w * .95 : t.x + w * .95, this.GY - this.H * this.bun(t) * .8]; }          // (🦖 roared out of its mouth)
+    if (t.skin === "trex") { const w = this.size(t).w, H = this.H * this.bun(t), A = this.sp(this.pf(t) + "_throw"), a = this.sp(this.pf(t)), R = A && a && this.rexRoar(A), q = R && R.at && this.rexPlace(A, R.i, w, H, a, this.pf(t));
+      if (q) { const x = Math.max(w * .7, Math.min(w * 1.3, q.x + R.at[0] * q.fw)), y = Math.max(H * .55, Math.min(H * 1.05, -(q.y + R.at[1] * q.fh))); return [t.s ? t.x - x : t.x + x, this.GY - y]; }          // (just where the fire comes out in its throw)
+      return [t.s ? t.x - w * .95 : t.x + w * .95, this.GY - this.H * this.bun(t) * .8]; }          // (🦖 roared out of its mouth)
     if (t.skin === "wolf") { const w = this.size(t).w, k = this.pupNow(t) || 1, f = .5 + .45 * k; return [t.s ? t.x - w * f : t.x + w * f, this.GY - this.H * this.bun(t) * .92 * k]; }          // (🐺 howled out of its mouth; lower down while it's a puppy)
     if (t.skin === "buffalo") { const w = this.size(t).w; return [t.s ? t.x - w * .9 : t.x + w * .9, this.GY - this.H * this.bun(t) * .74]; }          // (🐃 tossed off its horns)
     if (t.skin === "penguinf") { const w = this.size(t).w; return [t.s ? t.x - w * .85 : t.x + w * .85, this.GY - this.H * this.bun(t) * .6]; }          // (🐧 flung from its flipper)
@@ -11027,7 +11030,7 @@ const Tanks = {
      defeat, chomp (the super's huge head: shut, opening wide, slamming shut); and, for both teams, trex_shot, trex_shot_hit, trex_cloud (a loop: just the cloud, no rain or lightning),
      trex_goat (a loop: running, head down).
      Drawn stand-ins until they're made. */
-  REX: { up: .4, ZAP: 2300, GOAT: 1500, STEP: 450 },
+  REX: { WIND: 170, up: .4, ZAP: 2300, GOAT: 1500, STEP: 450 },
   rexDraw(g, t, now, an, fi, a, w, H0, top, moving) { const H = this.H * this.bun(t), dt = Math.max(0, Math.min(.1, (now - (t.rxT || now)) / 1000)), dir = t.s ? -1 : 1; t.rxT = now;
     const ease = (v, on, s) => Math.max(0, Math.min(1, (v || 0) + (on ? dt : -dt) / s)); t.stK = ease(t.stK, !t.dead && !t.tracks, .45); t.gtK = ease(t.gtK, !t.dead && !t.turret, .8);
     const wx = x => this.cx(t) + dir * (x - w / 2), G = t.gtK > 0 ? this.rexGoats(t, now, w, H, wx) : null;
@@ -11047,13 +11050,25 @@ const Tanks = {
     try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
       for (let f = 0; f < n; f++) { let K = 0, X = 0, bot = 0; for (let y = 0; y < ch; y++) { let r = 0; for (let x = 0; x < cw; x++) { const v = d[(y * c.width + f * cw + x) * 4 + 3]; if (v > 8) { K += v / 255; X += x * v / 255; if (v > 120) r++; } } if (r > 1) bot = y + 1; } out.push(K > 20 ? { r: Math.sqrt(K / (cw * ch) * fw * fh), x: (X / K + .5) / cw * fw, b: bot / ch * fh } : null); } } catch (e) { return A._rf = null; }
     const ok = out.filter(Boolean), med = k => { const v = ok.map(q => q[k]).sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; }; return A._rf = ok.length ? { f: out, r: med("r"), x: med("x"), b: med("b"), fw, fh } : null; },
-  rexPic(g, A, i, w, H) { const { a, P } = this._rex; if (A === a) return false; const q = this.rexPlace(A, i, w, H, a, P); if (!q) return false; this._gp = { A, i: q.i }; g.drawImage(this.fr(A, q.i), q.x, this.GY + q.y, q.fw, q.fh); return true; },
+  rexPic(g, A, i, w, H) { const { a, P } = this._rex; if (A === a) return false; const q = this.rexPlace(A, i, w, H, a, P); if (!q) return false; this._gp = { A, i: q.i };
+    if (q.cut > .05 && q.cut < .98 && Math.abs(q.leg - 1) > .004) { const p = this.fr(A, q.i), pw = p.naturalWidth || p.width, ph = p.naturalHeight || p.height, c = Math.round(ph * q.cut), y = this.GY + q.y, m = q.fh * c / ph; g.drawImage(p, 0, 0, pw, c, q.x, y, q.fw, m); g.drawImage(p, 0, c - 1, pw, ph - c + 1, q.x, y + m - q.fh / ph * q.leg, q.fw, (q.fh - m + q.fh / ph) * q.leg); return true; }          // (its body, then its legs: see bufFit1)
+    g.drawImage(this.fr(A, q.i), q.x, this.GY + q.y, q.fw, q.fh); return true; },
+  rexLoop(A, P) { return P.indexOf("trex") === 0 && ["storm", "goats", "storm_goats"].some(q => A === this.sp(P + "_" + q)); },          // (one of its loops for its troubles?)
+  // when its mouth's open in its throw (ms from its start), and where the fire is coming out: the first frame with a good
+  // deal more flame in it than it starts with (a bright orange nothing else on it is)
+  rexRoar(A) { if (A._rr !== undefined) return A._rr; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 160 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)); let i = Math.min(n - 1, 2), at = null;
+    try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data, V = [];
+      for (let f = 0; f < n; f++) { let K = 0, X = 0, Y = 0; for (let y = 0; y < ch; y++) for (let x = Math.round(cw * .4); x < cw; x++) { const o = (y * c.width + f * cw + x) * 4; if (d[o + 3] > 120 && d[o] > 215 && d[o + 1] > 60 && d[o + 1] < 225 && d[o + 2] < 115) { K++; X += x; Y += y; } } V.push([K, X / K / cw, Y / K / ch]); }
+      const v0 = V[0][0], mx = Math.max(...V.map(v => v[0])) - v0; if (mx > cw * ch * .003) { const j = V.findIndex(v => v[0] - v0 >= mx * .5); if (j > 0) { i = j; at = [V[j][1], V[j][2]]; } } } catch (e) {}
+    return A._rr = { i, at, ms: Math.max(90, Math.min(420, i * (A.ms || 65) + 25)) }; },
+  // (how long after its go the shot really leaves: the wind-up. 🦖 not till its jaws are open)
+  windOf(t) { if (t.skin === "beaver") return this.BEAVER.WIND; if (t.skin === "catapult") return this.CATA.WIND; if (t.skin === "trex") { const A = this.sp(this.pf(t) + "_throw"); return A ? this.rexRoar(A).ms : this.REX.WIND; } return 0; },
   // (where a picture's frame goes: its top left corner (y from the ground up is minus), its size)
   rexPlace(A, i, w, H, a, P) { const F = this.rexFit(A), F0 = this.rexFit(a); if (!F || !F0 || !F0.f[0]) return null; const n = A.frames || 1; i = Math.max(0, Math.min(n - 1, i));
     const bb = this.bunBox(a), b0 = bb.f[0], ks = H / ((b0.y1 - b0.y0) * bb.fh); if (A === a) return { i, k: ks, x: w / 2 - (b0.x0 + b0.x1) / 2 * bb.fw * ks, y: -b0.y1 * bb.fh * ks, fw: bb.fw * ks, fh: bb.fh * ks };
-    const R = F0.f[0].r * ks, cx = w / 2 + (F0.f[0].x - (b0.x0 + b0.x1) / 2 * bb.fw) * ks, is = q => A === this.sp(P + "_" + q);          // (R: how big it is on the screen; cx: where the middle of it is)
+    const R = F0.f[0].r * ks, cx = w / 2 + (F0.f[0].x - (b0.x0 + b0.x1) / 2 * bb.fw) * ks, is = q => A === this.sp(P + "_" + q), T = this.rexLoop(A, P); if (T) { const f = this.bufFit(A, a, P); if (f && f[i]) return { i, k: f[i][0] * H, x: w / 2 + f[i][1] * H, y: f[i][2] * H, fw: F.fw * f[i][0] * H, fh: F.fh * f[i][0] * H, cut: f[i][3], leg: f[i][4] }; }          // (R: how big it is on the screen; cx: where the middle of it is)
     const loop = is("travel") || is("storm") || is("goats") || is("storm_goats") || is("walk") || is("run") || is("fish") || is("soaked") || is("fish_soaked"), q = F.f[i], s = F.f[0] || F, e = is("defeat") ? s : F.f[n - 1] || s; let r, x, b;
-    if (loop) { const o = q || F; r = Math.max(F.r * .7, Math.min(F.r * 1.4, o.r)); x = F.x; b = q ? q.b : F.b; } else { const u = n > 1 ? i / (n - 1) : 0, er = Math.abs(e.r / s.r - 1) < .2 ? e.r : s.r; r = s.r + (er - s.r) * u; x = s.x; b = s.b; }
+    if (loop) { const o = q || F; r = T ? F.r : Math.max(F.r * .7, Math.min(F.r * 1.4, o.r)); x = F.x; b = q ? q.b : F.b; } else { const u = n > 1 ? i / (n - 1) : 0, er = Math.abs(e.r / s.r - 1) < .2 ? e.r : s.r; r = s.r + (er - s.r) * u; x = s.x; b = s.b; }
     const k = R / r; return { i, k, x: cx - x * k, y: -b * k, fw: F.fw * k, fh: F.fh * k }; },
   // where each goat is: [x of its nose, how high it's hopping, facing (1 right), running backwards?, frame clock]
   rexGoats(t, now, w, H, wx) { const T = this.REX.GOAT, k = t.gtK, out = [], ease = 1 - (1 - k) * (1 - k); if (!t.gbn) t.gbn = [];
@@ -11499,7 +11514,9 @@ const Tanks = {
                   hit…) are lined up by their first and last frames, where it's just standing, so what it does in between is
                   left alone. In the mud it's the MUD that stays put: the same size, in the same place, in every picture.
        its stampede is left to bound along (only its size is matched, for the whole loop).
-     Worked out once for each picture. Comes back as, for each frame, [size, left, top], for a buffalo 1 high. */
+     Worked out once for each picture. Comes back as, for each frame, [size, left, top], for a buffalo 1 high.
+     (🦖 the T-Rex's loops for its troubles are done the same way, going by its body from its hips to its shoulders: its head
+     ducks, its tail sways and its arms flap, but its body stays put. See rexPlace) */
   BF: { h: 120, w: 340, H: 190 },
   bufPic(g, A, i, w, H) { const { a, P } = this._buf; if (A === a) return false; const F = this.bufFit(A, a, P); if (!F) return false; const n = A.frames || 1; i = ((i % n) + n) % n; const q = F[i], fw = A.img.naturalWidth / n, fh = A.img.naturalHeight; g.drawImage(this.fr(A, i), w / 2 + q[1] * H, this.GY + q[2] * H, fw * q[0] * H, fh * q[0] * H); return true; },
   bufFit(A, a, P) { if (A._bf && A._bf.a === a) return A._bf.f; if (A === a) return null; const kn = "bf1:" + (a.at || 0) + ":" + (a.url || "").length, had = ArtFacts.get(A, kn); if (had) { A._bm = had.m; A._bf = { a, f: had.f }; return had.f; }          // (kept for good, with the picture's fingerprint)
@@ -11509,17 +11526,21 @@ const Tanks = {
     for (let k = 0; k < n; k++) { let y0 = -1, y1 = -1, x0 = cw, x1 = 0, K = 0, X = 0; const row = []; for (let y = 0; y < ch; y++) { let l = -1, r = -1, m = 0; for (let x = 0; x < cw; x++) if (d[(y * c.width + k * cw + x) * 4 + 3] > 120) { if (l < 0) l = x; r = x; m++; X += x; } K += m; row.push([l, r]); if (m > 2) { if (y0 < 0) y0 = y; y1 = y + 1; x0 = Math.min(x0, l); x1 = Math.max(x1, r + 1); } } if (y0 < 0) { out.push(null); continue; }
       let bl = cw, br = 0; for (let y = Math.max(y0, Math.round(y1 - (y1 - y0) * .13)); y < y1; y++) if (row[y][0] >= 0) { bl = Math.min(bl, row[y][0]); br = Math.max(br, row[y][1] + 1); }          // (bl, br: how far the bottom of it reaches: the mud, when it's in it)
       out.push({ y0: y0 / S, y1: y1 / S, x0: x0 / S, x1: x1 / S, cx: X / K / S, bl: bl / S, br: br / S }); } return A._bs = { f: out, fw, fh }; },
-  bufFit1(A, a, P, one) { const Z = this.BF, W = Z.w, B = this.bufShape(a), b0 = B.f[0], ks = Z.h / (b0.y1 - b0.y0), n = A.frames || 1, F = this.bufShape(A), ok = F.f.filter(Boolean); if (!ok.length) return null; const med = v => { v = v.slice().sort((x, y) => x - y); return v[v.length >> 1]; };
-    const nm = Object.keys(ChefArt.sprites).find(q => ChefArt.sprites[q] === A) || "", kind = nm.slice(P.length + 1), mud = /mud/.test(kind), trav = kind === "travel", hold = kind === "hat" || kind === "back", c = this._bfc || (this._bfc = document.createElement("canvas")), gy = Z.H - 14;
+  bufFit1(A, a, P, one) { const rex = P.indexOf("trex") === 0, Z = this.BF, W = Z.w, B = this.bufShape(a), b0 = B.f[0], ks = Z.h / (b0.y1 - b0.y0), n = A.frames || 1, F = this.bufShape(A), ok = F.f.filter(Boolean); if (!ok.length) return null; const med = v => { v = v.slice().sort((x, y) => x - y); return v[v.length >> 1]; };
+    const nm = Object.keys(ChefArt.sprites).find(q => ChefArt.sprites[q] === A) || "", kind = nm.slice(P.length + 1), mud = /mud/.test(kind), trav = kind === "travel", hold = kind === "hat" || kind === "back" || rex, c = this._bfc || (this._bfc = document.createElement("canvas")), gy = Z.H - 14;
     const shot = (pic, i, k, x, y) => { c.width = W; c.height = Z.H; const g = c.getContext("2d", { willReadFrequently: true }), m = pic.frames || 1, pw = pic.img.naturalWidth / m, ph = pic.img.naturalHeight; g.drawImage(pic.img, i * pw, 0, pw, ph, W / 2 + x, gy + y, pw * k, ph * k); return g.getImageData(0, 0, W, Z.H).data; };
     // its back and hump, in its still picture: [x, y from the middle of its spot at ground level, its colours there]
-    const sx = -(b0.x0 + b0.x1) / 2 * ks, T = a._bt || (a._bt = (() => { const D = shot(a, 0, ks, sx, -b0.y1 * ks), out = [], bw = (b0.x1 - b0.x0) * ks; for (let y = -Z.h - 5; y < -Z.h * .4; y += 3) for (let x = Math.round(-bw / 2 - 5); x < bw * .14; x += 3) { const o = ((gy + y) * W + Math.round(W / 2 + x)) * 4, in0 = D[o + 3] > 120; out.push([x, y, in0 ? D[o] : -1, D[o + 1], D[o + 2]]); } return out; })());
-    const memo = A._bx && A._bx.a === a ? A._bx.e : (A._bx = { a, e: {} }).e, find = i => { const q = F.f[i]; if (!q) return null; const hs = med(ok.map(v => v.y1 - v.y0)), k0 = Z.h / hs, D = shot(A, i, k0, -(q.cx * k0) + b0.cx * ks + sx, -q.y1 * k0), x00 = -(q.cx * k0) + b0.cx * ks + sx; let top = [];
+    const sx = -(b0.x0 + b0.x1) / 2 * ks, T = a._bt || (a._bt = (() => { const D = shot(a, 0, ks, sx, -b0.y1 * ks), out = [], bw = (b0.x1 - b0.x0) * ks; for (let y = -Z.h - 5; y < (rex ? -Z.h * .16 : -Z.h * .4); y += 3) for (let x = Math.round(-bw / 2 - 5); x < bw * .14; x += 3) { if (rex && (y < -Z.h * .68 || y > -Z.h * .16 || x < -bw * .36)) continue; const o = ((gy + y) * W + Math.round(W / 2 + x)) * 4, in0 = D[o + 3] > 120; out.push([x, y, in0 ? D[o] : -1, D[o + 1], D[o + 2]]); } return out; })());
+    const memo = A._bx && A._bx.a === a ? A._bx.e : (A._bx = { a, e: {} }).e, find = i => { const q = F.f[i]; if (!q) return null; const hs = med(ok.map(v => v.y1 - v.y0)), k0 = rex && this.rexFit(A) && this.rexFit(a) ? ks * this.rexFit(a).f[0].r / this.rexFit(A).r : Z.h / hs, D = shot(A, i, k0, -(q.cx * k0) + b0.cx * ks + sx, -q.y1 * k0), x00 = -(q.cx * k0) + b0.cx * ks + sx; let top = [];
       const cost = (s, dx, dy, lim) => { let e = mud ? 0 : Math.min(dy * dy * 60, 700) * T.length;          // (its hooves are most likely the lowest thing in it: then it's not up or down at all)
         for (let j = 0; j < T.length && e < lim; j++) { const v = T[j], x = Math.round(W / 2 + v[0] * s + dx), y = Math.round(gy + v[1] * s + dy); if (x < 0 || y < 0 || x >= W || y >= Z.H) { e += v[2] < 0 ? 0 : 30000; continue; } const o = (y * W + x) * 4, on = D[o + 3] > 120; if (v[2] < 0) { if (on) e += 30000; } else if (!on) e += 30000; else e += Math.min(30000, (D[o] - v[2]) ** 2 + (D[o + 1] - v[3]) ** 2 + (D[o + 2] - v[4]) ** 2); } return e; };
       for (let s = .76; s <= 1.3; s += .03) for (let dy = -12; dy <= 12; dy += 4) for (let dx = -28; dx <= 28; dx += 4) { const e = cost(s, dx, dy, top.length > 2 ? top[2][0] : 1e15); if (top.length < 3 || e < top[2][0]) { const o = top.findIndex(v => Math.abs(v[1] - s) < .05 && Math.abs(v[2] - dx) < 9 && Math.abs(v[3] - dy) < 9); if (o >= 0) { if (e < top[o][0]) top[o] = [e, s, dx, dy]; } else top.push([e, s, dx, dy]); top.sort((u, v) => u[0] - v[0]); top.length = Math.min(3, top.length); } }
-      let best = [1e15, 1, 0, 0]; for (const [, s1, x1, y1] of top) for (let s = s1 - .024; s <= s1 + .0241; s += .008) for (let dy = y1 - 3; dy <= y1 + 3; dy += 1) for (let dx = x1 - 3; dx <= x1 + 3; dx += 1.5) { const e = cost(s, dx, dy, best[0]); if (e < best[0]) best = [e, s, dx, dy]; }
-      return { e: best[0] / T.length, k: k0 / best[1], x: (x00 - best[2]) / best[1], g: (-q.y1 * k0 - best[3]) / best[1], q }; }, at = i => (memo[i] !== undefined ? memo[i] : (memo[i] = find(i))); if (one != null) return at(one); const ex = F.f.map((q, i) => at(i));          // (drawn at size k with its left edge at x and its top at g, its back is just where the still's is)
+      let best = [1e15, 1, 0, 0]; const all = []; for (const [, s1, x1, y1] of top) for (let s = s1 - .024; s <= s1 + .0241; s += .008) for (let dy = y1 - 3; dy <= y1 + 3; dy += 1) for (let dx = x1 - 3; dx <= x1 + 3; dx += 1.5) { const e = cost(s, dx, dy, rex ? best[0] * 1.15 : best[0]); if (rex) all.push([e, s, dx, dy]); if (e < best[0]) best = [e, s, dx, dy]; }
+      if (rex) { let m = [0, 0, 0, 0]; all.forEach(v => { const q = Math.max(0, best[0] * 1.12 + 1 - v[0]); if (q && Math.abs(v[1] - best[1]) < .02) { m[0] += q; m[1] += v[1] * q; m[2] += v[2] * q; m[3] += v[3] * q; } }); if (m[0]) best = [best[0], m[1] / m[0], m[2] / m[0], m[3] / m[0]]; }          // (🦖 in between the steps it was tried at)
+      const R = { e: best[0] / T.length, k: k0 / best[1], x: (x00 - best[2]) / best[1], g: (-q.y1 * k0 - best[3]) / best[1], q };
+      // (🦖 how much of it there is in the frame says how big it is, too: where the two nearly agree, half way between, its body staying where it was found)
+      if (rex) { const r = this.rexFit(A), r0 = this.rexFit(a), kr = r && r0 && r.f[i] ? ks * r0.f[0].r / r.f[i].r : 0, m = Math.abs(kr / R.k - 1) < .06 ? (R.k + kr) / 2 / R.k : 1, y = -Z.h * .5; R.g = y + (R.g - y) * m; R.x *= m; R.k *= m; }
+      return R; }, at = i => (memo[i] !== undefined ? memo[i] : (memo[i] = find(i))); if (one != null) return at(one); const ex = F.f.map((q, i) => at(i));          // (drawn at size k with its left edge at x and its top at g, its back is just where the still's is)
     const es = ex.filter(Boolean).map(q => q.e), lim = Math.min(9000, Math.max(3500, es.slice().sort((x, y) => x - y)[Math.floor(es.length * .3)] * 1.8)), good = i => i >= 0 && i < n && ex[i] && ex[i].e <= lim; if (!ex.some((q, i) => good(i))) return null;
     const fill = (v, use) => { const out = []; for (let i = 0; i < n; i++) { if (use(i)) { out.push(v(i)); continue; } let l = i, h = i; while (l >= 0 && !use(l)) l--; while (h < n && !use(h)) h++; const L = l >= 0 ? v(l) : v(h), R = h < n ? v(h) : L; out.push(l >= 0 && h < n ? L + (R - L) * (i - l) / (h - l) : L); } return out; };
     let K = fill(i => ex[i].k, good); const km = med(K.filter((v, i) => good(i))); K = K.map(v => (Math.abs(v / km - 1) < .015 ? km : v)); const bm = med(ok.map(v => v.y1)), hm = med(ok.map(v => v.y1 - v.y0)), low = i => { const q = F.f[i]; return q && Math.abs(q.y1 - bm) < hm * .16 ? q.y1 : bm; }; let X, Y;
@@ -11530,6 +11551,10 @@ const Tanks = {
     else { const c0 = F.fw / 2, ce = i => ex[i].x + c0 * ex[i].k, fr = [0, n - 1].filter(good), C = fill(ce, hold || !fr.length ? good : i => fr.includes(i)); X = C.map((v, i) => v - c0 * K[i]);
       // (its hooves on the ground; if something else hangs lower than them (its head, down past its hooves), where its back says they are)
       Y = K.map((k, i) => { const h = -low(i) * k, gr = good(i) ? ex[i].g : h; return Math.abs(h - gr) < Z.h * .035 ? h : gr; }); }
+    // (🦖 its feet on the ground AND its body always at the same height: where it's drawn a little lower or higher on its
+    // legs, only its legs are stretched or squashed to fit. Its 4th and 5th numbers: how far down the frame its body
+    // goes, and how much its legs are stretched below that)
+    if (rex) { const D = fill(i => ex[i].g + low(i) * ex[i].k, good), hip = Z.h * .3; return K.map((k, i) => { const b = low(i), d = Math.max(-Z.h * .1, Math.min(Z.h * .1, D[i])), g = -b * k + d, cut = (-hip - g) / k; return [k / Z.h, X[i] / Z.h, g / Z.h, cut / F.fh, Math.max(.4, Math.min(2, hip / Math.max(1, (b - cut) * k)))]; }); }
     return K.map((k, i) => [k / Z.h, X[i] / Z.h, Y[i] / Z.h]); },
   /* 🐃 the buffalo's drawn stand-in (until its art is made), facing right: a big brown bison with a shaggy dark hump and
      head, a pale horn, and a bandana in its team's colour round its neck. And its two troubles drawn on top (until
@@ -11670,10 +11695,18 @@ const Tanks = {
   // (a glass ornament: it shatters: its art, else a flash and a burst of glittering shards in its colour)
   // (🍌 a little banana / 🥭 a little mango: its art, else a burst of its own bits: yellow peel and cream mush / orange
   // juice and chunks)
+  // (how big what's flying shows on the screen, its longest side)
+  shotVis(kind, sc) { if (kind === 13) return this.H * this.bun({ bunny: 1, skin: "catapult" }) * this.CATA.ROCK * 2 * sc;
+    const n = { 1: "carrot", 2: "snowball", 4: "santa_coal", 8: "penguinf_shot", 9: "buffalo_shot", 10: "wolf_shot", 11: "trex_shot", 12: "beaver_shot" }[kind], a = kind === 6 ? this.sp("bananaf_shot") || this.sp("kill_banana") : kind === 7 ? this.sp("mangof_shot") || this.sp("kill_mango") : this.sp(n), L = ({ 1: 96, 2: 70, 4: 74, 6: 100, 7: 82, 8: 96, 9: 104, 10: 92, 11: 108, 12: 116 }[kind] || 96) * sc;
+    if (!a) return L * .85; const iw = a.img.naturalWidth / (a.frames || 1), ih = a.img.naturalHeight, b = this.bunBox(a).f[0]; return L / Math.max(iw, ih) * Math.max((b.x1 - b.x0) * iw, (b.y1 - b.y0) * ih); },
+  // its burst: sized so the thing in its first frame is just as big as the one that was flying, and sits where that one
+  // hit, so nothing swells as it lands (big: a super move's, as big as it's asked for)
+  hitSprite(n, x, y, size, now, kind) { const A = this.sp(n), fw = A.img.naturalWidth / (A.frames || 1), fh = A.img.naturalHeight, b = this.bunBox(A).f[0], on = b ? Math.max((b.x1 - b.x0) * fw, (b.y1 - b.y0) * fh) : 0, ok = size < 2 && on > fh * .08, h = ok ? Math.max(50, Math.min(600, fh * this.shotVis(kind, size > 1.3 ? 1.35 : 1) / on)) : size < 2 ? 130 * size : 240 * size;
+    this.fx.push({ k: "sprite", n, x, y, h, ax: ok ? (b.x0 + b.x1) / 2 : .5, ay: ok ? (b.y0 + b.y1) / 2 : .5, at: now, life: Math.max(300, (A.frames || 8) * (A.ms || 55) + 60) }); },
   splat(x, y, size, now, kind, gv) { const snow = kind === 2;
     if (kind >= 6) { const n = kind === 6 ? "bananaf_shot_hit" : kind === 8 ? "penguinf_shot_hit" : kind === 9 ? "buffalo_shot_hit" : kind === 10 ? "wolf_shot_hit" : kind === 11 ? "trex_shot_hit" : kind === 12 ? "beaver_shot_hit" : kind === 13 ? "catapult_shot_hit" : "mangof_shot_hit", C = kind === 6 ? ["#fde047", "#fef9c3", "#facc15", "#a16207"] : kind === 8 ? ["#7dd3fc", "#e0f2fe", "#94a3b8", "#38bdf8"] : kind === 9 ? ["#a16207", "#d6a56a", "#854d0e", "#fde68a"] : kind === 10 ? ["#fef9c3", "#fde68a", "#ffffff", "#c7d2fe"] : kind === 11 ? ["#fde047", "#fb923c", "#ef4444", "#57301b"] : kind === 12 ? ["#d6a56a", "#8b5a2b", "#f5deb3", "#5c3a1e"] : kind === 13 ? ["#d6d3d1", "#a8a29e", "#57534e", "#e7e5e4"] : ["#fb923c", "#fbbf24", "#f97316", "#ef4444"];          // (🐧 a fish: a splash of water and scales)
-      if (kind === 11) { this.fx.push({ k: "flash", x, y, at: now, life: 220, R: 130 * size }); for (let i = 0; i < 8 * size; i++) this.fx.push({ k: "flame", x: x + rand(-20, 20), y: y + rand(-20, 20), vx: rand(-110, 110), vy: rand(-150, 20), r: rand(16, 32) * size, at: now, life: rand(300, 600) }); }          // (🦖 a meteor: it goes up in a burst of flame)
-      if (this.sp(n)) this.fx.push({ k: "sprite", n, x, y, h: 240 * size, at: now, life: 900 });
+      if (kind === 11) { this.fx.push({ k: "flash", x, y, at: now, life: 120, R: 52 * size }); for (let i = 0; i < 6 * size; i++) this.fx.push({ k: "flame", x: x + rand(-14, 14), y: y + rand(-14, 14), vx: rand(-130, 130), vy: rand(-150, 20), r: rand(7, 14) * size, at: now, life: rand(300, 600) }); }          // (🦖 a meteor: it goes up in a burst of flame)
+      if (this.sp(n)) this.hitSprite(n, x, y, size, now, kind);
       else { for (let i = 0; i < 22 * size; i++) this.fx.push({ k: "spark", x, y, vx: rand(-500, 500), vy: rand(-600, -100), at: now, life: rand(400, 850), c: C[i % C.length] });
         for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x, y, vx: rand(-50, 50), vy: rand(-60, -20), r: rand(12, 22) * size, at: now, life: rand(350, 600) }); } return; }
     // (its own colour's shatter (tree_orn_hit_1 … 4; the old one-for-all if that colour's isn't made), sized so the
@@ -11685,7 +11718,7 @@ const Tanks = {
         this.fx.push({ k: "sprite", n, x, y, h, ax: ok ? (b.x0 + b.x1) / 2 : .5, ay: ok ? (b.y0 + b.y1) / 2 : .5, at: now, life: (A.frames || 8) * (A.ms || 55) + 60 }); }
       else { const O = this.ORNS[(+gv || 0) % this.ORNS.length]; this.fx.push({ k: "flash", x, y, at: now, life: 110, R: 46 * size });
         for (let i = 0; i < 34 * size; i++) this.fx.push({ k: "spark", x, y, vx: rand(-620, 620), vy: rand(-680, 120), at: now, life: rand(350, 850), c: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? O.c : "#e0f2fe" }); } return; }
-    if (kind === 4) { if (this.sp("santa_coal_hit")) this.fx.push({ k: "sprite", n: "santa_coal_hit", x, y, h: 240 * size, at: now, life: 900 });
+    if (kind === 4) { if (this.sp("santa_coal_hit")) this.hitSprite("santa_coal_hit", x, y, size, now, 4);
       else { for (let i = 0; i < 20 * size; i++) this.fx.push({ k: "spark", x, y, vx: rand(-480, 480), vy: rand(-600, -100), at: now, life: rand(400, 800), c: i % 3 ? "#18181b" : "#71717a" });
         for (let i = 0; i < 5; i++) this.fx.push({ k: "smoke", x, y, vx: rand(-70, 70), vy: rand(-70, -20), r: rand(16, 30) * size, at: now, life: rand(450, 800) }); } return; }
     // (🎁 a gift box: its own burst (santa_gift_hit_1 … 5: that box, tearing open into its own paper and ribbon), sized
@@ -11698,9 +11731,9 @@ const Tanks = {
       else if (this.sp("santa_gift_hit")) this.fx.push({ k: "sprite", n: "santa_gift_hit", x, y, h: 250 * size, at: now, life: 900 });
       else { const G = this.GIFTS[(+gv || 0) % this.GIFTS.length], C = [G.c, G.c, G.r, "#ffffff", "#fde047"]; for (let i = 0; i < 26 * size; i++) this.fx.push({ k: "spark", x, y, vx: rand(-520, 520), vy: rand(-640, -100), at: now, life: rand(450, 900), c: C[i % C.length] });
         for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x, y, vx: rand(-50, 50), vy: rand(-60, -20), r: rand(12, 22) * size, at: now, life: rand(350, 600) }); } return; }
-    if (snow) { if (this.sp("snowball_hit")) this.fx.push({ k: "sprite", n: "snowball_hit", x, y, h: 240 * size, at: now, life: 900 });
+    if (snow) { if (this.sp("snowball_hit")) this.hitSprite("snowball_hit", x, y, size, now, 2);
       else for (let i = 0; i < 22 * size; i++) this.fx.push({ k: "spark", x, y, vx: rand(-480, 480), vy: rand(-560, -80), at: now, life: rand(400, 800), c: i % 3 ? "#ffffff" : "#bfe3ff" }); return; }
-    if (this.sp("carrot_hit")) this.fx.push({ k: "sprite", n: "carrot_hit", x, y, h: 220 * size, at: now, life: 900 });
+    if (this.sp("carrot_hit")) this.hitSprite("carrot_hit", x, y, size, now, 1);
     else { for (let i = 0; i < 18 * size; i++) this.fx.push({ k: "spark", x, y, vx: rand(-520, 520), vy: rand(-620, -120), at: now, life: rand(400, 800), c: i % 4 ? "#f97316" : "#22c55e" });
       for (let i = 0; i < 4; i++) this.fx.push({ k: "smoke", x, y, vx: rand(-50, 50), vy: rand(-60, -20), r: rand(14, 26) * size, at: now, life: rand(400, 700) }); } },
   // ---- 🛒 kill effects: how the destroyed tank looks while it goes (faded, lit up, tinted, melting), and the effect itself
@@ -13749,7 +13782,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "81172e3", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8ac8b0d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
