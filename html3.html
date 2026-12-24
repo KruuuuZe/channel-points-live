@@ -13108,7 +13108,21 @@ const TwShare = {
     setTimeout(() => { if (!this.leader) bc.postMessage({ k: "hello" }); }, 300);
   },
   // called by the leader's connection
-  welcome(sid) { this.sid = sid; if (this.bc) this.bc.postMessage({ k: "sid", sid }); },
+  welcome(sid) { this.sid = sid; this.clean(this.live, sid).then(() => { if (this.bc && this.sid === sid) this.bc.postMessage({ k: "sid", sid }); }); },
+  /* After a reload or a dropped line, Twitch goes on counting the old connection as open for a while, and then refuses the
+     new one ("too many"). So the leader keeps a list (in this browser) of the connections it has had: it holds the only one
+     there is, so all the others on that list are dead, whatever Twitch still says, and what they were listening for is
+     deleted first, which frees their places at once. Only connections on this browser's own list, or ones Twitch itself
+     says are finished, are touched: never another computer's. Done once for each new connection. */
+  clean(live, sid) { if (this.cln && this.cln.sid === sid) return this.cln.p; const K = "kzTwSids-" + live.uid; let mine = [];
+    if (this.leader) try { mine = (JSON.parse(localStorage.getItem(K)) || []).filter(x => typeof x === "string" && x !== sid); localStorage.setItem(K, JSON.stringify([sid].concat(mine).slice(0, 20))); } catch (e) {}
+    const go = async () => { let after = "", n = 0; try { for (let page = 0; page < 10; page++) { const r = await live.helix("eventsub/subscriptions?first=100" + (after ? "&after=" + after : "")); if (!r.ok) return n; const j = await r.json();
+        const dead = (j.data || []).filter(q => q.transport && q.transport.method === "websocket" && q.transport.session_id !== sid && (q.status !== "enabled" || mine.includes(q.transport.session_id)));
+        await Promise.all(dead.map(q => live.helix("eventsub/subscriptions?id=" + q.id, { method: "DELETE" }).then(() => n++, () => {}))); after = j.pagination && j.pagination.cursor; if (!after) break; } } catch (e) {} return n; };
+    const p = Promise.race([go(), new Promise(r => setTimeout(() => r(0), 5000))]); this.cln = { sid, p }; return p; },          // (5 s at most: Twitch closes a connection that listens for nothing in its first 10)
+  // refused as "too many": how long it's been going on (0 ms: just now), over new connections too; ok: it's stopped
+  fullAt: 0,
+  refused(ok) { if (ok) { this.fullAt = 0; return 0; } if (!this.fullAt) this.fullAt = Date.now(); return Date.now() - this.fullAt; },
   note(t, e, id) { if (this.bc) this.bc.postMessage({ k: "ev", t, e, id }); this.got(t, e, id); },
   got(t, e, id) { if (id) { if (this.seen.includes(id)) return; this.seen.push(id); if (this.seen.length > 300) this.seen.shift(); }
     if (this.again(t, e)) return;
@@ -13189,19 +13203,6 @@ const Live = {
   /* Twitch lets the same event (type + channel) be listened to only a few times per token. Old connections from
      reloads can linger and use up those slots, so: clear out our dead ones first, subscribe, and if Twitch still
      says the limit is reached, keep retrying every 30 s (the slots free up when stale or extra copies go away). */
-  async cleanStale() {
-    let after = "", n = 0;
-    try {
-      for (let page = 0; page < 10; page++) {
-        const r = await this.helix("eventsub/subscriptions?first=100" + (after ? "&after=" + after : "")); if (!r.ok) return n;
-        const j = await r.json();
-        for (const sub of j.data || []) if (sub.transport && sub.transport.method === "websocket" && sub.status !== "enabled") {
-          await this.helix("eventsub/subscriptions?id=" + sub.id, { method: "DELETE" }).catch(() => {}); n++; }
-        after = j.pagination && j.pagination.cursor; if (!after) break;
-      }
-    } catch (e) {}
-    return n;
-  },
   async subscribe(sessionId, retry) {
     if (sessionId !== this.sid) { this.sid = sessionId; clearTimeout(this.retryT); }
     const b = { broadcaster_user_id: this.uid };
@@ -13211,7 +13212,7 @@ const Live = {
       ["channel.cheer", "1", b], ["channel.raid", "1", { to_broadcaster_user_id: this.uid }],
       ["channel.channel_points_custom_reward_redemption.add", "1", b]
     ];
-    if (!retry) await this.cleanStale();
+    if (!retry) await TwShare.clean(this, sessionId);
     const todo = retry || subs, failed = [], full = []; let why = "";
     for (const sub of todo) {
       const [type, version, condition] = sub;
@@ -13228,15 +13229,15 @@ const Live = {
       } catch (e) { failed.push(type.replace("channel.", "")); }
     }
     if (sessionId !== this.sid) return;                                  // a newer connection took over
+    if (!full.length) { TwShare.refused(true); this.tries = 0; }
     // (what Twitch wouldn't let this overlay listen for, and why: the app and KZ Chat on the PC can say so)
-    window.twitchStatus = Object.assign(window.twitchStatus || {}, { full: full.map(x => x[0]), failed: failed.slice(), why: why || "", subAt: Date.now() });
+    window.twitchStatus = Object.assign(window.twitchStatus || {}, { full: full.length && TwShare.refused() >= 90000 ? full.map(x => x[0]) : [], waiting: full.map(x => x[0]), failed: failed.slice(), why: why || "", subAt: Date.now() });          // (full: only once it's been refused for a minute and a half; until then it's just waiting its turn)
     if (window.remoteSend) window.remoteSend({ cmd: "hello", tw: window.twitchStatus || null });   // tell the app what we're listening for
     if (full.length) {
-      if (!retry) await this.cleanStale();
-      // (just after a reload, the old copy's connection is often still counted by Twitch for a few seconds: retry
-      // quickly, and only say so if it's still refused a minute and a half after loading)
-      const early = Date.now() - window.kzLoadedAt < 90000; this.tries = (this.tries || 0) + 1;
-      this.retryT = setTimeout(() => this.subscribe(sessionId, full), early ? Math.min(20000, 4000 * this.tries) : 30000);
+      // (after a reload or a dropped line the old connection can still be counted by Twitch for a little while: retry
+      // quickly, and only say so if it's been refused for a minute and a half on end)
+      const early = TwShare.refused() < 90000; this.tries = (this.tries || 0) + 1;
+      this.retryT = setTimeout(() => this.subscribe(sessionId, full), early ? Math.min(20000, 3000 * this.tries) : 30000);
       if (!early && !this.fullShown) { this.fullShown = true;
         toast("Twitch says too many copies are listening for: " + full.map(x => x[0].replace("channel.", "")).join(", ") +
           ". Each overlay should be in OBS only once (the same source can be shared between scenes), and close it anywhere else it's open. Retrying every 30 s…", true, 30000); }
@@ -13989,7 +13990,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "3971792", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "89af0ef", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };

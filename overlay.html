@@ -826,7 +826,21 @@ const TwShare = {
     setTimeout(() => { if (!this.leader) bc.postMessage({ k: "hello" }); }, 300);
   },
   // called by the leader's connection
-  welcome(sid) { this.sid = sid; if (this.bc) this.bc.postMessage({ k: "sid", sid }); },
+  welcome(sid) { this.sid = sid; this.clean(this.live, sid).then(() => { if (this.bc && this.sid === sid) this.bc.postMessage({ k: "sid", sid }); }); },
+  /* After a reload or a dropped line, Twitch goes on counting the old connection as open for a while, and then refuses the
+     new one ("too many"). So the leader keeps a list (in this browser) of the connections it has had: it holds the only one
+     there is, so all the others on that list are dead, whatever Twitch still says, and what they were listening for is
+     deleted first, which frees their places at once. Only connections on this browser's own list, or ones Twitch itself
+     says are finished, are touched: never another computer's. Done once for each new connection. */
+  clean(live, sid) { if (this.cln && this.cln.sid === sid) return this.cln.p; const K = "kzTwSids-" + live.uid; let mine = [];
+    if (this.leader) try { mine = (JSON.parse(localStorage.getItem(K)) || []).filter(x => typeof x === "string" && x !== sid); localStorage.setItem(K, JSON.stringify([sid].concat(mine).slice(0, 20))); } catch (e) {}
+    const go = async () => { let after = "", n = 0; try { for (let page = 0; page < 10; page++) { const r = await live.helix("eventsub/subscriptions?first=100" + (after ? "&after=" + after : "")); if (!r.ok) return n; const j = await r.json();
+        const dead = (j.data || []).filter(q => q.transport && q.transport.method === "websocket" && q.transport.session_id !== sid && (q.status !== "enabled" || mine.includes(q.transport.session_id)));
+        await Promise.all(dead.map(q => live.helix("eventsub/subscriptions?id=" + q.id, { method: "DELETE" }).then(() => n++, () => {}))); after = j.pagination && j.pagination.cursor; if (!after) break; } } catch (e) {} return n; };
+    const p = Promise.race([go(), new Promise(r => setTimeout(() => r(0), 5000))]); this.cln = { sid, p }; return p; },          // (5 s at most: Twitch closes a connection that listens for nothing in its first 10)
+  // refused as "too many": how long it's been going on (0 ms: just now), over new connections too; ok: it's stopped
+  fullAt: 0,
+  refused(ok) { if (ok) { this.fullAt = 0; return 0; } if (!this.fullAt) this.fullAt = Date.now(); return Date.now() - this.fullAt; },
   note(t, e, id) { if (this.bc) this.bc.postMessage({ k: "ev", t, e, id }); this.got(t, e, id); },
   got(t, e, id) { if (id) { if (this.seen.includes(id)) return; this.seen.push(id); if (this.seen.length > 300) this.seen.shift(); }
     if (this.again(t, e)) return;
@@ -932,7 +946,7 @@ const Live = {
   async subscribe(sessionId) {
     if (sessionId !== this.psid) { this.psid = sessionId; this.ptries = 0; clearTimeout(this.pretryT); }
     const types = ["channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end"];
-    let ok = 0, err = "";
+    await TwShare.clean(this, sessionId); let ok = 0, err = "";
     for (const type of types) {
       try {
         const r = await this.helix("eventsub/subscriptions", { method: "POST", body: JSON.stringify({
@@ -942,11 +956,11 @@ const Live = {
       } catch (e) { err = e.message; }
     }
     if (sessionId !== this.psid) return;                                 // a newer connection took over
-    if (ok === types.length) { this.ptries = 0; toast("⚡ Prediction overlay connected to Twitch", false, 4000); return; }
+    if (ok === types.length) { this.ptries = 0; TwShare.refused(true); toast("⚡ Prediction overlay connected to Twitch", false, 4000); return; }
     // refused as "too many" (often the old copy's connection, still counted for a few seconds after a reload): try
     // again, quickly at first; only say so if it's still refused a minute and a half after loading
-    this.ptries = (this.ptries || 0) + 1; const early = Date.now() - window.kzLoadedAt < 90000, busy = /transport|too many|maximum/i.test(String(err));
-    if (busy || early) this.pretryT = setTimeout(() => this.subscribe(sessionId), early ? Math.min(20000, 4000 * this.ptries) : 30000);
+    this.ptries = (this.ptries || 0) + 1; const early = TwShare.refused() < 90000, busy = /transport|too many|maximum/i.test(String(err));
+    if (busy || early) this.pretryT = setTimeout(() => this.subscribe(sessionId), early ? Math.min(20000, 3000 * this.ptries) : 30000);
     if (!early) toast("Couldn't subscribe to predictions: " + err + (busy ? ". Retrying every 30 s…" : ""), true, 600000);
   },
   handle(type, ev) {
@@ -1150,7 +1164,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "overlay", VERSION = "3971792", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "overlay", VERSION = "89af0ef", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
