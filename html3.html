@@ -10718,13 +10718,25 @@ const Tanks = {
   /* 🐰 backwards somersaults. Going backwards the bunny rolls: how far through a roll it is (0 to 1; 0 = the right way up)
      comes from how far it still has to go (t.rem) out of the whole way (t.rollD), split into a whole number of rolls, so
      it always starts a roll upright and finishes the last one upright, facing forward, exactly on its spot (slowing into
-     it as it arrives). Art: rollback (one backwards somersault, a loop), drawn at its standing size (matched on how much
-     white fur shows, since a tucked-up bunny is much shorter than a standing one), its lowest point on the ground;
+     it as it arrives). Art: rollback (one backwards somersault, a loop), drawn at its standing size (matched on its HELMET,
+     which is as big whichever way up it is: see helmOf, rollK), its lowest point on the ground;
      until that's made, its still picture turning over backwards. */
   rollP(t, w) { if (!(t.rollD > 0) || !(t.rem > 0)) return 0; const rolls = Math.max(1, Math.round(t.rollD / (w * .8))), p = 1 - ((t.rem / (t.rollD / rolls)) % 1); return p >= 1 ? 0 : p; },
+  // how big its helmet is in each frame of a picture (the square root of how much of it shows, for a picture 1 high; 0: not
+  // found): the biggest patch of its team's colour (the green team's is olive, so the carrot's bright leaves don't count)
+  helmOf(A, team) { if (A._hlm) return A._hlm; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 220 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), out = []; try { const c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data;
+      for (let f = 0; f < n; f++) { const M = new Uint8Array(cw * ch); for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const o = (y * c.width + f * cw + x) * 4, r = d[o], g = d[o + 1], b = d[o + 2]; if (d[o + 3] > 120 && (team === "blue" ? b > r + 28 && b > g + 8 : g > b + 16 && g >= r * .96 && g <= r * 1.6 && g < 205)) M[y * cw + x] = 1; }
+        let best = 0; const st = []; for (let i = 0; i < M.length; i++) { if (M[i] !== 1) continue; let k = 0; st.push(i); M[i] = 2; while (st.length) { const q = st.pop(), x = q % cw; k++; if (x && M[q - 1] === 1) { M[q - 1] = 2; st.push(q - 1); } if (x < cw - 1 && M[q + 1] === 1) { M[q + 1] = 2; st.push(q + 1); } if (q >= cw && M[q - cw] === 1) { M[q - cw] = 2; st.push(q - cw); } if (q + cw < M.length && M[q + cw] === 1) { M[q + cw] = 2; st.push(q + cw); } } if (k > best) best = k; }
+        out.push(best > cw * ch * .0012 ? Math.sqrt(best) / ch : 0); } } catch (e) {} return A._hlm = out; },
+  // how big its roll is drawn (px of the picture to 1 of its standing height). By its helmet: in the frames where it's nearly
+  // upright (the first and last two), as it is in its still picture; else in all of them. Not found: by its white fur, as
+  // before (which drew it too big: tucked up, less of its fur shows). And never so big that, upright, it's taller than it stands
+  rollK(R, a, team, la, lr) { if (R._rk && R._rk.a === a) return R._rk.k; const bb = this.bunBox(a), f0 = bb.f[0], rb = this.bunBox(R), n = R.frames || 1, ks = 1 / ((f0.y1 - f0.y0) * bb.fh), h0 = this.helmOf(a, team)[0], hs = this.helmOf(R, team), med = v => { v = v.filter(q => q > 0).sort((x, y) => x - y); return v.length ? v[v.length >> 1] : 0; }, near = [0, 1, n - 1, n - 2].filter((q, i, L) => q >= 0 && q < n && L.indexOf(q) === i).map(i => hs[i]), kf = ks * (la * bb.fh) / (lr * rb.fh);
+    let k = kf; const hr = near.filter(q => q > 0).length > 1 ? med(near) : med(hs); if (h0 && hr) { const q = ks * (h0 * bb.fh) / (hr * rb.fh); if (q > kf * .45 && q < kf * 1.5) k = q; }
+    const up = Math.max(...[0, n - 1].map(i => (rb.f[i].y1 - rb.f[i].y0) * rb.fh)); k = Math.min(k, 1 / Math.max(1, up)); R._rk = { a, k }; return k; },
   rollDraw(g, t, p, a, w, H) { const R = this.sp(this.pf(t) + "_rollback");
     if (R) { const i = Math.floor(p * (R.frames || 1)) % (R.frames || 1), la = a ? Eggs.lite(a) : 0, lr = Eggs.lite(R); if (!(la > .05 && lr > .05)) return this.bunFrame(g, R, i, w, H, true);
-      const bb = this.bunBox(a), f0 = bb.f[0], rb = this.bunBox(R), k = H / ((f0.y1 - f0.y0) * bb.fh) * (la * bb.fh) / (lr * rb.fh), u = rb.u;
+      const rb = this.bunBox(R), k = H * this.rollK(R, a, t.team, la, lr), u = rb.u;
       g.drawImage(this.fr(R, i), w / 2 - (u.x0 + u.x1) / 2 * rb.fw * k, this.GY - u.y1 * rb.fh * k, rb.fw * k, rb.fh * k); return; }
     const cy = this.GY - H * .5; g.save(); g.translate(w / 2, cy); g.rotate(-p * Math.PI * 2); g.translate(-w / 2, -cy); if (a) this.bunFrame(g, a, 0, w, H); else this.bunDrawn(g, t, w, H); g.restore(); },
   bunBody(g, t, now, a, w, H, snow) { const A = n => this.sp(this.pf(t) + "_" + n);
@@ -13990,7 +14002,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "89af0ef", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "514166d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
