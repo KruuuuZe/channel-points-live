@@ -311,7 +311,9 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .stbx.sand{transition:none}
 #storebox.on ~ #salvbar,body.storeon #salvbar{top:413px}          /* (bubbles along the top move down under the store banner while it shows) */
 .stbx .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
-/* 🆕 "A new fighter has been added": the store banner's look, half as wide and as tall, dropping down out of the top (see NewFighter) */
+/* 🆕 "A new fighter has been added": the store banner's look, a quarter as wide and half as tall, dropping down out of the top (see NewFighter) */
+#nfwrap{position:absolute;left:0;top:0;width:2560px;height:0;z-index:9;pointer-events:none;transform-origin:50% 0;transform:scale(.5)}          /* (its size: everything in it, its broken pieces too) */
+body.nfon #salvbar{top:213px}
 .nfbx{position:absolute;left:640px;top:0;width:1280px;height:400px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-440px);transition:transform .8s cubic-bezier(.2,.8,.2,1),opacity .25s;overflow:hidden}
 .nfbx.on{opacity:1;transform:none} .nfbx.now{transition:none}
 .nfbx .bx{border-radius:0 0 40px 40px;border-width:0 8px 8px 8px;box-shadow:inset 0 0 70px #7c3aed55}
@@ -612,7 +614,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <div id="scrap"><div id="scrapboard"></div></div>
   <div id="warcd" class="warcd"></div>
   <div id="storebox" class="warcd stbx"></div>
-  <div id="nfbox" class="warcd nfbx"></div>
+  <div id="nfwrap"><div id="nfbox" class="warcd nfbx"></div></div>
   <div id="wanted"></div>
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
@@ -3724,13 +3726,13 @@ const Turkey = {
 };
 
 /* ================= 🆕 A new fighter has been added =================
-   A banner in the store's own look, half as wide as the store and as tall, drops down out of the top of the screen: the
+   A banner in the store's own look, a quarter as wide as the store and half as tall (made at twice that and shown at half: #nfwrap), drops down out of the top of the screen: the
    newest fighter in the store (the last one in its list): its icon big at the left, "A new fighter has been added!", and its
    number and name, sized to fit. It stays 10 seconds, then breaks like glass and drops away just as the store does (no
    sound). If the store's showing, it waits till that's gone; if the store's opened meanwhile, it makes way for it. */
 const NewFighter = {
   W: 1280, H: 400, SHOW: 10000,
-  off() { clearTimeout(this.t); clearTimeout(this.gt); clearTimeout(this.wt); if (this.sh) { this.sh.remove(); this.sh = null; } const b = $("#nfbox"); if (b) { b.classList.add("now"); b.classList.remove("on"); void b.offsetWidth; b.classList.remove("now"); } },
+  off() { clearTimeout(this.t); clearTimeout(this.gt); clearTimeout(this.wt); if (this.sh) { this.sh.remove(); this.sh = null; } const b = $("#nfbox"); if (b) { b.classList.add("now"); b.classList.remove("on"); void b.offsetWidth; b.classList.remove("now"); } document.body.classList.remove("nfon"); },
   run(fromObs) { const box = $("#nfbox"), st = $("#storebox"); if (!box) return; if (!fromObs && !MIRROR) Mirror.fwd("newf.show", []); this.off(); if (st && (st.classList.contains("on") || Store.sh)) { this.wt = setTimeout(() => this.run(true), 500); return; }
     let n = -1; Store.ITEMS.forEach((it, i) => { if (it.kind === "skin") n = i; }); if (n < 0) return; const it = Store.ITEMS[n], A = ChefArt.sprites[it.icon], ok = A && A.img && A.img.complete && A.img.naturalWidth;
     box.innerHTML = '<div class="bx"></div><div class="pic"></div><div class="tx"><div class="t1"><b>A new fighter<br>has been added!</b></div><div class="t2"><b></b><span></span></div></div>'; box.querySelector(".t2 b").textContent = (n + 1) + "."; box.querySelector(".t2 span").textContent = it.name;
@@ -3738,17 +3740,17 @@ const NewFighter = {
     const pic = box.querySelector(".pic"); this.pic = null; if (ok) { try { const f = Tanks.bunBox(A), b = f.f[0], sw = (b.x1 - b.x0) * f.fw, sh = (b.y1 - b.y0) * f.fh, c = this.pic = el("canvas"); c.width = c.height = 720; const g = c.getContext("2d"), k = Math.min(640 / sw, 640 / sh); g.imageSmoothingQuality = "high"; g.shadowColor = "#a855f7cc"; g.shadowBlur = 36; g.drawImage(A.img, b.x0 * f.fw, b.y0 * f.fh, sw, sh, 360 - sw * k / 2, 360 - sh * k / 2, sw * k, sh * k); pic.append(c); } catch (e) { this.pic = null; } } if (!this.pic) { pic.innerHTML = ""; pic.append(el("i", null, it.emo)); }
     // each line as big as fits
     [[".t1", 78], [".t2", 132]].forEach(([q, mx]) => { const e = box.querySelector(q); e.style.fontSize = mx + "px"; const w = e.scrollWidth, k = Math.min(1, 830 / Math.max(1, e.getBoundingClientRect().width / (box.getBoundingClientRect().width / this.W || 1), w)); e.style.fontSize = Math.floor(mx * k) + "px"; });
-    void box.offsetWidth; box.classList.add("on"); document.body.classList.add("storeon"); this.t = setTimeout(() => this.glass(box), this.SHOW); },
+    void box.offsetWidth; box.classList.add("on"); document.body.classList.add("nfon"); this.t = setTimeout(() => this.glass(box), this.SHOW); },
   // it breaks like glass: the store's own break (pieces the same size, the right side going first), see Store.glass
   glass(box) { const W = this.W, H = this.H, R = (a, b) => a + Math.random() * (b - a), C = 7, Rw = 2, cw = W / C, rh = H / Rw, SWEEP = .6, G = []; for (let r = 0; r <= Rw; r++) { G[r] = []; for (let c = 0; c <= C; c++) G[r][c] = [c * cw + (c > 0 && c < C ? R(-.32, .32) * cw : 0), r * rh + (r > 0 && r < Rw ? R(-.3, .3) * rh : 0)]; }
     const polys = []; for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) { const a = G[r][c], b = G[r][c + 1], d = G[r + 1][c + 1], e = G[r + 1][c]; if (Math.random() < .5) polys.push([a, b, d], [a, d, e]); else polys.push([a, b, e], [b, d, e]); }
-    const wrap = this.sh = el("div"); wrap.style.cssText = "position:absolute;left:640px;top:0;width:" + W + "px;height:" + H + "px;z-index:9;pointer-events:none"; const fall = 1440 + H, made = [];
+    const wrap = this.sh = el("div"); wrap.style.cssText = "position:absolute;left:640px;top:0;width:" + W + "px;height:" + H + "px;z-index:9;pointer-events:none"; const fall = 2880 + H, made = [];
     polys.forEach(poly => { const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]), cx = (xs[0] + xs[1] + xs[2]) / 3, cy = (ys[0] + ys[1] + ys[2]) / 3, x0 = Math.floor(Math.min(...xs)), y0 = Math.floor(Math.min(...ys)), bw = Math.ceil(Math.max(...xs)) - x0, bh = Math.ceil(Math.max(...ys)) - y0, d = el("div"), inner = box.cloneNode(true); inner.removeAttribute("id"); inner.className = "warcd nfbx on now"; inner.style.cssText = "left:" + -x0 + "px;top:" + -y0 + "px;z-index:auto";
       const pc = inner.querySelector(".pic canvas"); if (x0 > 390) inner.querySelector(".pic").remove(); else if (pc && this.pic) pc.getContext("2d").drawImage(this.pic, 0, 0); if (x0 + bw < 390) inner.querySelector(".tx").remove(); d.append(inner);
       d.style.cssText = "position:absolute;left:" + x0 + "px;top:" + y0 + "px;width:" + bw + "px;height:" + bh + "px;overflow:hidden;will-change:transform,opacity;clip-path:polygon(" + poly.map(q => (q[0] - x0).toFixed(1) + "px " + (q[1] - y0).toFixed(1) + "px").join(",") + ");transform-origin:" + (cx - x0).toFixed(1) + "px " + (cy - y0).toFixed(1) + "px"; wrap.append(d); made.push([d, cx]); });
     box.parentNode.append(wrap); box.classList.add("now"); box.classList.remove("on"); void box.offsetWidth; box.classList.remove("now");
     made.forEach(([d, cx]) => { const dx = R(-80, 80), rot = R(-70, 70); d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 }, { transform: "translate(" + dx.toFixed(1) + "px," + fall + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1700), delay: (W - cx) * SWEEP + R(0, 140) + 60, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
-    setTimeout(() => { if (!$("#storebox").classList.contains("on") && !$("#nfbox").classList.contains("on")) document.body.classList.remove("storeon"); }, W * SWEEP * .6); this.gt = setTimeout(() => { if (this.sh === wrap) { wrap.remove(); this.sh = null; } }, W * SWEEP + 2300); }
+    setTimeout(() => { if (!$("#nfbox").classList.contains("on")) document.body.classList.remove("nfon"); }, W * SWEEP * .6); this.gt = setTimeout(() => { if (this.sh === wrap) { wrap.remove(); this.sh = null; } }, W * SWEEP + 2300); }
 };
 /* ================= 🐷 flying pig =================
    A cute little pig with wings flies across the screen, left to right or right to left (random), bobbing up and down
@@ -13987,7 +13989,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "1162e67", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "3971792", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
