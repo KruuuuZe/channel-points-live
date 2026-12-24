@@ -311,6 +311,15 @@ body.fit #stage{background:radial-gradient(1200px 700px at 30% 20%,#1a103322,tra
 .stbx.sand{transition:none}
 #storebox.on ~ #salvbar,body.storeon #salvbar{top:413px}          /* (bubbles along the top move down under the store banner while it shows) */
 .stbx .bx{border-radius:0 0 30px 30px;border-width:0 0 8px 0}
+/* 🆕 "A new fighter has been added": the store banner's look, half as wide and as tall, dropping down out of the top (see NewFighter) */
+.nfbx{position:absolute;left:640px;top:0;width:1280px;height:400px;z-index:9;pointer-events:none;opacity:0;transform:translateY(-440px);transition:transform .8s cubic-bezier(.2,.8,.2,1),opacity .25s;overflow:hidden}
+.nfbx.on{opacity:1;transform:none} .nfbx.now{transition:none}
+.nfbx .bx{border-radius:0 0 40px 40px;border-width:0 8px 8px 8px;box-shadow:inset 0 0 70px #7c3aed55}
+.nfbx .pic{position:absolute;left:22px;top:14px;width:360px;height:360px} .nfbx .pic canvas{position:absolute;inset:0;width:100%;height:100%} .nfbx .pic i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:normal 250px/1 system-ui,"Segoe UI Emoji",sans-serif;filter:drop-shadow(0 0 14px #a855f7aa)}
+.nfbx .tx{position:absolute;left:396px;top:0;width:846px;height:388px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;white-space:nowrap;text-align:center}
+.nfbx .tx div{font:900 62px/1.08 "Segoe UI Black","Segoe UI",Arial,sans-serif}
+.nfbx .t1{letter-spacing:.04em;text-transform:uppercase} .nfbx .t1 b{font:inherit;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+.nfbx .tx .t2{font-size:112px;color:#f4ffe0;text-shadow:0 0 18px #a855f7aa,0 4px 0 #000} .nfbx .t2 b{font:inherit;color:#b6f23c;text-shadow:0 0 16px #84cc1699,0 4px 0 #000;margin-right:.28em}
 .stbx .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center;gap:26px}
 .stbx .srow + .srow{border-top:2px solid #1fd15e55}
 .stbx .vp{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}          /* (a row's window: four things across) */
@@ -603,6 +612,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <div id="scrap"><div id="scrapboard"></div></div>
   <div id="warcd" class="warcd"></div>
   <div id="storebox" class="warcd stbx"></div>
+  <div id="nfbox" class="warcd nfbx"></div>
   <div id="wanted"></div>
   <canvas id="treecv" width="2560" height="1440"></canvas>
   <canvas id="banacv" width="2560" height="1440"></canvas>
@@ -754,7 +764,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <button class="b-banana" data-t="train">🚂 mystory2d train</button><button class="b-banana" data-t="oddball">🎸 Oddball</button><button class="b-banana" data-t="yume">🥷 YumeBytes</button><button class="b-banana" data-t="eggs">🥚 1EGGonHEAD1</button><button class="b-smoke" data-t="emote">😀 Floating emote</button><button class="b-smoke" data-t="flak">💥 !flak</button><button class="b-smoke" data-t="tanksim">⚔️ Simulate tank battle</button><button class="b-smoke" data-t="barrel">🛢 Oil barrel</button><button class="b-smoke" data-t="crush">🛞 !crush</button><button class="b-smoke" data-t="super1">⭐ !super (sim green)</button><button class="b-smoke" data-t="super2">⭐ !super (sim blue)</button><button class="b-smoke" data-t="tank1">🪖 !tank1</button><button class="b-smoke" data-t="tank2">🪖 !tank2</button><button class="b-smoke" data-t="trepair">🔧 repair tanks</button><button class="b-smoke" data-t="tboard">🏆 !tankleaderboard</button><button class="b-banana" data-t="flags">🏳️ YoLoGame_WP flags</button><button class="b-banana" data-t="vinnie">🎞️ vinnie8d</button><button class="snd" data-snd="vinnie" title="Add a sound for vinnie8d">🔊+</button><button class="snd" data-snd="flags" title="Add a sound for the YoLoGame_WP flags">🔊+</button><button class="b-banana" data-t="medic">🩹 NeedYouMoree medic</button><button class="b-banana" data-t="banana">🍌 Banana</button><button class="b-banana" data-t="pirate">🏴‍☠️ Kapelan012 pirate</button><button class="b-smoke" data-t="smokeLap">🌀 Smoke lap</button><button class="b-banana" data-t="vterrible">💣 vTerrible</button><button class="snd" data-snd="vterrible" title="Add a sound for vTerrible">🔊+</button><button class="b-banana" data-t="scrap">🛞 Jawa929 scrap haul</button><button class="snd" data-snd="scrap" title="Add a sound for the scrap haul">🔊+</button><button class="snd" data-snd="smokeLap" title="Add a sound for the smoke lap">🔊+</button><button class="snd" data-snd="pirate" title="Add a sound for the pirate">🔊+</button><button class="snd" data-snd="banana" title="Add a sound for this effect">🔊+</button>
   <button class="b-turkey" data-t="turkey">🦃 Turkey</button><button class="snd" data-snd="turkey" title="Add a sound for this effect">🔊+</button>
   <button class="b-turkey" data-t="pig">🐷 Flying pig</button><button class="snd" data-snd="pig" title="Add a sound for this effect">🔊+</button>
-  <button class="b-turkey" data-t="balloon">🎈 Balloons</button>
+  <button class="b-turkey" data-t="balloon">🎈 Balloons</button><button class="b-scrap" data-t="newfighter">🆕 New fighter added</button>
   <button class="b-penguin" data-t="penguin">🐧 Penguin</button><button class="snd" data-snd="penguin" title="Add a sound for this effect">🔊+</button>
   <button class="b-fish" data-t="fish">🐟 ATT3NCHUN</button><button class="snd" data-snd="fish" title="Add a sound for this effect">🔊+</button>
   <button class="b-eagle" data-t="eagle">🦅 Eagle</button><button class="snd" data-snd="eagle" title="Add a sound for this effect">🔊+</button>
@@ -3292,7 +3302,7 @@ const Store = {
      there. The banner stays until every row has shown everything: once the last thing is in view it stays 5 seconds
      more, then breaks like glass and drops away (10 seconds in all if no row has more than four). */
   PER: 4, HOLD0: 3000, STEP: 1800, LAST: 5000,
-  show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []);
+  show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []); NewFighter.off();
     const box = $("#storebox"); if (!box) return; const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
     clearTimeout(this.t); clearTimeout(this.gt); if (this.sh) { this.sh.remove(); this.sh = null; } box.classList.remove("sand", "on");
     const row = (title, kind) => { let h = '<div class="srow"><span class="hd">' + title + '</span><div class="vp"><div class="tr">';
@@ -3713,6 +3723,33 @@ const Turkey = {
   }
 };
 
+/* ================= 🆕 A new fighter has been added =================
+   A banner in the store's own look, half as wide as the store and as tall, drops down out of the top of the screen: the
+   newest fighter in the store (the last one in its list): its icon big at the left, "A new fighter has been added!", and its
+   number and name, sized to fit. It stays 10 seconds, then breaks like glass and drops away just as the store does (no
+   sound). If the store's showing, it waits till that's gone; if the store's opened meanwhile, it makes way for it. */
+const NewFighter = {
+  W: 1280, H: 400, SHOW: 10000,
+  off() { clearTimeout(this.t); clearTimeout(this.gt); clearTimeout(this.wt); if (this.sh) { this.sh.remove(); this.sh = null; } const b = $("#nfbox"); if (b) { b.classList.add("now"); b.classList.remove("on"); void b.offsetWidth; b.classList.remove("now"); } },
+  run(fromObs) { const box = $("#nfbox"), st = $("#storebox"); if (!box) return; if (!fromObs && !MIRROR) Mirror.fwd("newf.show", []); this.off(); if (st && (st.classList.contains("on") || Store.sh)) { this.wt = setTimeout(() => this.run(true), 500); return; }
+    let n = -1; Store.ITEMS.forEach((it, i) => { if (it.kind === "skin") n = i; }); if (n < 0) return; const it = Store.ITEMS[n], A = ChefArt.sprites[it.icon], ok = A && A.img && A.img.complete && A.img.naturalWidth;
+    box.innerHTML = '<div class="bx"></div><div class="pic"></div><div class="tx"><div class="t1"><b>A new fighter<br>has been added!</b></div><div class="t2"><b></b><span></span></div></div>'; box.querySelector(".t2 b").textContent = (n + 1) + "."; box.querySelector(".t2 span").textContent = it.name;
+    // (its icon drawn once, cropped to what's in it, with the store's purple glow: a piece of the broken glass copies this)
+    const pic = box.querySelector(".pic"); this.pic = null; if (ok) { try { const f = Tanks.bunBox(A), b = f.f[0], sw = (b.x1 - b.x0) * f.fw, sh = (b.y1 - b.y0) * f.fh, c = this.pic = el("canvas"); c.width = c.height = 720; const g = c.getContext("2d"), k = Math.min(640 / sw, 640 / sh); g.imageSmoothingQuality = "high"; g.shadowColor = "#a855f7cc"; g.shadowBlur = 36; g.drawImage(A.img, b.x0 * f.fw, b.y0 * f.fh, sw, sh, 360 - sw * k / 2, 360 - sh * k / 2, sw * k, sh * k); pic.append(c); } catch (e) { this.pic = null; } } if (!this.pic) { pic.innerHTML = ""; pic.append(el("i", null, it.emo)); }
+    // each line as big as fits
+    [[".t1", 78], [".t2", 132]].forEach(([q, mx]) => { const e = box.querySelector(q); e.style.fontSize = mx + "px"; const w = e.scrollWidth, k = Math.min(1, 830 / Math.max(1, e.getBoundingClientRect().width / (box.getBoundingClientRect().width / this.W || 1), w)); e.style.fontSize = Math.floor(mx * k) + "px"; });
+    void box.offsetWidth; box.classList.add("on"); document.body.classList.add("storeon"); this.t = setTimeout(() => this.glass(box), this.SHOW); },
+  // it breaks like glass: the store's own break (pieces the same size, the right side going first), see Store.glass
+  glass(box) { const W = this.W, H = this.H, R = (a, b) => a + Math.random() * (b - a), C = 7, Rw = 2, cw = W / C, rh = H / Rw, SWEEP = .6, G = []; for (let r = 0; r <= Rw; r++) { G[r] = []; for (let c = 0; c <= C; c++) G[r][c] = [c * cw + (c > 0 && c < C ? R(-.32, .32) * cw : 0), r * rh + (r > 0 && r < Rw ? R(-.3, .3) * rh : 0)]; }
+    const polys = []; for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) { const a = G[r][c], b = G[r][c + 1], d = G[r + 1][c + 1], e = G[r + 1][c]; if (Math.random() < .5) polys.push([a, b, d], [a, d, e]); else polys.push([a, b, e], [b, d, e]); }
+    const wrap = this.sh = el("div"); wrap.style.cssText = "position:absolute;left:640px;top:0;width:" + W + "px;height:" + H + "px;z-index:9;pointer-events:none"; const fall = 1440 + H, made = [];
+    polys.forEach(poly => { const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]), cx = (xs[0] + xs[1] + xs[2]) / 3, cy = (ys[0] + ys[1] + ys[2]) / 3, x0 = Math.floor(Math.min(...xs)), y0 = Math.floor(Math.min(...ys)), bw = Math.ceil(Math.max(...xs)) - x0, bh = Math.ceil(Math.max(...ys)) - y0, d = el("div"), inner = box.cloneNode(true); inner.removeAttribute("id"); inner.className = "warcd nfbx on now"; inner.style.cssText = "left:" + -x0 + "px;top:" + -y0 + "px;z-index:auto";
+      const pc = inner.querySelector(".pic canvas"); if (x0 > 390) inner.querySelector(".pic").remove(); else if (pc && this.pic) pc.getContext("2d").drawImage(this.pic, 0, 0); if (x0 + bw < 390) inner.querySelector(".tx").remove(); d.append(inner);
+      d.style.cssText = "position:absolute;left:" + x0 + "px;top:" + y0 + "px;width:" + bw + "px;height:" + bh + "px;overflow:hidden;will-change:transform,opacity;clip-path:polygon(" + poly.map(q => (q[0] - x0).toFixed(1) + "px " + (q[1] - y0).toFixed(1) + "px").join(",") + ");transform-origin:" + (cx - x0).toFixed(1) + "px " + (cy - y0).toFixed(1) + "px"; wrap.append(d); made.push([d, cx]); });
+    box.parentNode.append(wrap); box.classList.add("now"); box.classList.remove("on"); void box.offsetWidth; box.classList.remove("now");
+    made.forEach(([d, cx]) => { const dx = R(-80, 80), rot = R(-70, 70); d.animate([{ transform: "none", opacity: 1 }, { transform: "translate(" + (dx * .15).toFixed(1) + "px,6px) rotate(" + (rot * .05).toFixed(1) + "deg)", opacity: 1, offset: .08 }, { transform: "translate(" + dx.toFixed(1) + "px," + fall + "px) rotate(" + rot.toFixed(1) + "deg)", opacity: .9 }], { duration: R(1300, 1700), delay: (W - cx) * SWEEP + R(0, 140) + 60, easing: "cubic-bezier(.5,0,.9,.55)", fill: "both" }); });
+    setTimeout(() => { if (!$("#storebox").classList.contains("on") && !$("#nfbox").classList.contains("on")) document.body.classList.remove("storeon"); }, W * SWEEP * .6); this.gt = setTimeout(() => { if (this.sh === wrap) { wrap.remove(); this.sh = null; } }, W * SWEEP + 2300); }
+};
 /* ================= 🐷 flying pig =================
    A cute little pig with wings flies across the screen, left to right or right to left (random), bobbing up and down
    as it goes, flapping, with an oink oink or two. Its art (Art screen: FLYING PIG ART) if made, else a drawn one. */
@@ -8609,6 +8646,7 @@ window.onRemote = c => {
   else if (c.cmd === "effect" && c.name === "banana") Banana.run();
   else if (c.cmd === "effect" && c.name === "turkey") Turkey.run();
   else if (c.cmd === "effect" && c.name === "penguin") Penguin.run();
+  else if (c.cmd === "effect" && c.name === "newfighter") NewFighter.run();          // 🆕 a new fighter has been added
   else if (c.cmd === "effect" && c.name === "pig") Pig.run();          // 🐷 the flying pig
   else if (c.cmd === "effect" && c.name === "balloon") Balloons.start();          // 🎈 balloons
   else if (c.cmd === "effect" && c.name === "fish") Fishy.run();
@@ -12988,6 +13026,7 @@ document.querySelectorAll("#testbar [data-t]").forEach(b => b.onclick = () => {
   else if (t === "mango") Mango.run();
   else if (t === "banana") Banana.run();
   else if (t === "turkey") Turkey.run();
+  else if (t === "newfighter") NewFighter.run();
   else if (t === "pig") Pig.run();
   else if (t === "balloon") Balloons.start();
   else if (t === "penguin") Penguin.run();
@@ -13748,7 +13787,7 @@ Mirror.ON = {
   "bag.hit": (dx, p) => PunchBag.hit(dx, p),
   emo: (id, url, seed, life) => Emotes.add(id, url, seed, life, Mirror.lag), "emo.x": (id, x, y, vx, vy) => { Emotes.shatter(id, x, y, vx, vy); }, "emo.off": () => Emotes.clear(),
   "plane.boom": () => { Plane.boom(performance.now()); },
-  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.super": (s, dmg, brk, kfx) => Tanks.superGo(s, dmg, brk, kfx), "tank.refund": (s, n) => Tanks.refundShow(s, n), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.mine": (n, c, l, p) => Store.mineShow(n, c, l, p), "store.show": () => Store.show(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
+  "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.super": (s, dmg, brk, kfx) => Tanks.superGo(s, dmg, brk, kfx), "tank.refund": (s, n) => Tanks.refundShow(s, n), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.mine": (n, c, l, p) => Store.mineShow(n, c, l, p), "store.show": () => Store.show(true), "newf.show": () => NewFighter.run(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
   flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
@@ -13932,7 +13971,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a1e5a79", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "fe646a6", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
