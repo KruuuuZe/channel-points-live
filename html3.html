@@ -10330,7 +10330,7 @@ const Tanks = {
       if (t.crushB) { const b = this.barrel; if (!b || b.boomAt || t.dead || t.leaving) t.crushB = false;
         else { const front = t.s ? t.x - w : t.x + w; if (t.s ? front <= b.x + 30 : front >= b.x - 30) { t.shake = now; t.crushB = false; this.barrelBoom(-1, now, t); } } }
       if (t.crushB) { t.parkAt = Math.max(t.parkAt || 0, now + 1500); t.park = false; }          // (it waits to back up until the barrel's done)
-      const target = t.crushB ? this.barrel.x - dir * (w - 60) : t.leaving ? edge - dir * (w + 400) : t.park ? edge - dir * w * this.parkBack(t) : t.bunny ? edge + dir * (t.skin === "catapult" ? 118 : 56) : edge + dir * (12 + 44 * (1 + Math.sin((now - t.born) / 2600 + t.s * 2))), sp = t.park ? (t.skin === "bunny" ? 170 : 70) : t.tracks ? 520 : 90;          // (🐰 it somersaults back into its standby spot, so it goes a bit quicker than the others back up)
+      const target = t.crushB ? this.barrel.x - dir * (w - 60) : t.leaving ? edge - dir * (w + 400) : t.park ? edge - dir * w * this.parkBack(t) : t.bunny ? edge + dir * (t.skin === "catapult" ? this.cataEdge(t, w) : 56) : edge + dir * (12 + 44 * (1 + Math.sin((now - t.born) / 2600 + t.s * 2))), sp = t.park ? (t.skin === "bunny" ? 170 : 70) : t.tracks ? 520 : 90;          // (🐰 it somersaults back into its standby spot, so it goes a bit quicker than the others back up)
       const dx = target - t.x; t.v = Math.abs(dx) > 2 && !t.dead ? Math.sign(dx) * Math.min(sp, Math.abs(dx) * 3) : 0;
       // (🐺 in its standby spot it sits; it stands up before it goes anywhere: see sitTick)
       if ((t.skin === "wolf" || t.sit) && this.sitTick(t, now, t.park && !t.leaving && !t.crushB && (!t.idle || t.idle.kind === "howl") && t.tracks && t.turret && Math.abs(dx) <= 2 && !(now < (t.sitHold || 0)))) t.v = 0;
@@ -11712,6 +11712,11 @@ const Tanks = {
     if (!P.W) this.barDraw(g, P, H); this.flagDraw(g, t, P, H, now, true); this.frameDraw(g, t, P, H, false); if (!P.W) this.flagDraw(g, t, P, H, now); g.restore();
     const kn = t.kn && t.kn.oil ? t.kn.spin || 0 : 0; if (P.W) { if (P.W.ok) [[P.W.l, P.wl], [P.W.rt, P.wr]].forEach(([k, x], i) => this.bodyWheel(g, P.W, k, x, this.GY - P.bh * (1 - k[1]), P.bw * k[2] * .985, roll + (i ? kn : 0))); this._cw = null; } else [P.wl, P.wr].forEach((x, i) => this.wheelDraw(g, x, this.GY - P.R, P.R, roll + i * .7 + (i ? kn : 0), false));
     g.restore(); },
+  // how far in from the edge of the screen it stands to fight: right up against it, with nothing of it off the screen. What sticks
+  // out furthest behind (its boulder, as a rule) is found from its own pictures: it's drawn once, ready to throw, and measured
+  cataEdge(t, w) { const K = [this.sp(this.pf(t) + "_body"), this.sp("catapult_arm"), this.sp("catapult_rock"), w], M = this._ced || (this._ced = {}), O = M[t.team]; if (O && O.K.every((k, i) => k === K[i])) return O.v; let v = 118;
+    try { const H = this.H * this.bun(t), pad = 400, c = document.createElement("canvas"); c.width = Math.ceil(w + pad); c.height = Math.ceil(H * 1.7); const z = c.getContext("2d", { willReadFrequently: true }); z.translate(pad, c.height - 10 - this.GY); this.cataWhole(z, { s: 0, x: 0, team: t.team, skin: "catapult", bunny: 1, tracks: true, turret: true, v: 0 }, performance.now(), w, H);
+      const d = z.getImageData(0, 0, c.width, c.height).data; let L = c.width; for (let y = 0; y < c.height; y++) for (let x = 0; x < L; x++) if (d[(y * c.width + x) * 4 + 3] > 60) { L = x; break; } if (L < c.width) v = pad - L + 8; } catch (e) {} M[t.team] = { K, v }; return v; },
   // one side of it (kept as a picture, ready to draw: once as it is, once darkened for the far side)
   frameDraw(g, t, P, H, far, bare) { if (P.W) { if (!far) g.drawImage(bare && P.W.ok ? P.W.bare : P.W.c, P.x0, this.GY - P.bh, P.bw, P.bh); return; } const key = (P.S ? "a" + (P.S.at || 0) + (P.S.url || "").length : "d") + t.team + Math.round(P.bw) + (far ? "f" : ""), M = this._cfr || (this._cfr = {}), pad = 12; let c = M[key]; if (!c || c._S !== P.S) { const q = 2; c = M[key] = document.createElement("canvas"); c._S = P.S; c.width = Math.ceil((P.bw + pad * 2) * q); c.height = Math.ceil((P.bh + pad * 2) * q); const z = c.getContext("2d"); z.scale(q, q); z.translate(pad, pad); if (P.S) { const b = this.bunBox(P.S), u = b.u; z.imageSmoothingQuality = "high"; z.drawImage(P.S.img, u.x0 * b.fw, u.y0 * b.fh, (u.x1 - u.x0) * b.fw, (u.y1 - u.y0) * b.fh, 0, 0, P.bw, P.bh); } else this.sideDrawn(z, P.bw, P.bh, H, t.team);
       if (far) { z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = "source-atop"; z.fillStyle = "rgba(18,12,6,.46)"; z.fillRect(0, 0, c.width, c.height); } }
@@ -14140,7 +14145,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "7a0642e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "caef6ac", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
