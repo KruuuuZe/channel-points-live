@@ -10175,7 +10175,7 @@ const Tanks = {
     const q = Object.keys(S).filter(n => (n.indexOf(sk + "_") === 0 && n.indexOf(other) !== 0) || (sk === "bunny" && /^carrot/.test(n)) || (sk === "snowman" && /^snowball/.test(n))).map(n => [n, S[n]]).filter(j => j[1] && j[1].img && !j[1]._warm);
     if (!q.length) return; const hot = new RegExp("^" + sk + "_(?:" + t.team + "(?:_travel|_back|_walk|_run|_hop|_throw|_hit|_shellhit)?|shot.*|bowl.*|gift.*|coal.*|orn.*)$");
     const next = () => { const j = q.shift(); if (!j) return; const n = j[0], a = j[1]; if (a._warm) return next(); a._warm = 1;
-      const go = () => { try { if (a.img.complete && a.img.naturalWidth) { this.bunBox(a); if (n.indexOf(sk + "_" + t.team) === 0) this.bunAnchor(a, all); if (hot.test(n) || /^(carrot|snowball)/.test(n)) for (let i = 0, f = a.frames || 1; i < f; i++) this.fr(a, i); const P = sk + "_" + t.team, st = sk === "beaver" && n.indexOf(P) === 0 && this.sp(P); if (st) this.noseTrack(a, st, P); } } catch (e) {} setTimeout(next, 70); };          // (🦫 and where its nose is in it)
+      const go = () => { try { if (a.img.complete && a.img.naturalWidth) { this.bunBox(a); if (n.indexOf(sk + "_" + t.team) === 0) this.bunAnchor(a, all); if (hot.test(n) || /^(carrot|snowball)/.test(n)) for (let i = 0, f = a.frames || 1; i < f; i++) this.fr(a, i); const P = sk + "_" + t.team, st = sk === "beaver" && n.indexOf(P) === 0 && this.sp(P); if (st) this.noseTrack(a, st, P); const bs = sk === "buffalo" && n.indexOf(P) === 0 && this.sp(P); if (bs && bs !== a && !this.bufKnown(a, bs)) { let i = 0; const step = () => { try { this.bufFit1(a, bs, P, i); } catch (e) { return next(); } if (++i < (a.frames || 1)) setTimeout(step, 24); else { this.bufFit(a, bs, P); setTimeout(next, 40); } }; return setTimeout(step, 24); } } } catch (e) {} setTimeout(next, 70); };          // (🦫 and where its nose is in it)
       (a.img.decode ? a.img.decode() : Promise.resolve()).then(go, go); };
     setTimeout(next, 300); },
   measure() { if (MIRROR || this.measuring) return; const todo = [];
@@ -10353,7 +10353,7 @@ const Tanks = {
   // centred on the whole loop, its lowest point on the ground)
   // (byLen: 🐺 the wolf's sneaking loop, crouched low: sized by its length (its middling frame width against how wide
   // it stands), so crouching makes it lower, not bigger)
-  bunFrame(g, A, i, w, H, loop, byLen) { if (this._rex && this.rexPic(g, A, i, w, H)) return; const b = this.bunBox(A), n = A.frames || 1, f0 = b.f[0], u = b.u;
+  bunFrame(g, A, i, w, H, loop, byLen) { if (this._buf && this.bufPic(g, A, i, w, H)) return; if (this._rex && this.rexPic(g, A, i, w, H)) return; const b = this.bunBox(A), n = A.frames || 1, f0 = b.f[0], u = b.u;
     let k = H / ((f0.y1 - f0.y0) * b.fh), cx0 = (f0.x0 + f0.x1) / 2 * b.fw, by = f0.y1;
     if (loop) { const hs = b.f.map(f => f.y1 - f.y0).sort((x, y) => x - y); k = H / (hs[Math.floor(hs.length / 2)] * b.fh); cx0 = (u.x0 + u.x1) / 2 * b.fw; by = u.y1;
       if (byLen) { const ws = b.f.map(f => f.x1 - f.x0).sort((x, y) => x - y), mw = ws[Math.floor(ws.length / 2)] * b.fw; if (mw > 0) k = Math.min(k, w / mw); } }
@@ -10369,7 +10369,7 @@ const Tanks = {
     t.fly = (t.fly || 0) + (to - (t.fly || 0)) * Math.min(1, dt * 3.2); if (!to && t.fly < .004) t.fly = 0;
     if (t.hov && (t.dead || !t.park || t.leaving || (e >= 3300 && t.fly < .02))) t.hov = 0;          // (a challenger turns up: it comes straight down)
     return t.fly * H + (t.fly > .01 ? Math.sin(now / 260) * H * .03 * Math.min(1, t.fly * 6) : 0); },
-  drawBunny(g, t, now, an, fi, a, w, H0, top, moving) { if (t.skin === "catapult") return this.cataDraw(g, t, now, w, this.H * this.bun(t)); if (t.skin === "buffalo") { this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving); return this.grassDraw(g, t, now, w, this.H * this.bun(t)); } if (t.skin === "beaver") return this.beavDraw(g, t, now, an, fi, a, w, H0, top, moving); if (t.skin === "trex") return this.rexDraw(g, t, now, an, fi, a, w, H0, top, moving); if (t.skin !== "mangof") return this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving);
+  drawBunny(g, t, now, an, fi, a, w, H0, top, moving) { if (t.skin === "catapult") return this.cataDraw(g, t, now, w, this.H * this.bun(t)); if (t.skin === "buffalo") { this._buf = a ? { a, P: this.pf(t) } : null; try { this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving); } finally { this._buf = null; } return this.grassDraw(g, t, now, w, this.H * this.bun(t)); } if (t.skin === "beaver") return this.beavDraw(g, t, now, an, fi, a, w, H0, top, moving); if (t.skin === "trex") return this.rexDraw(g, t, now, an, fi, a, w, H0, top, moving); if (t.skin !== "mangof") return this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving);
     const up = this.flyUp(t, now); if (!up) return this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving);
     g.save(); g.translate(0, -up); try { this.drawBunny1(g, t, now, an, fi, a, w, H0, top, moving); } finally { g.restore(); } },
   drawBunny1(g, t, now, an, fi, a, w, H0, top, moving) { const H = this.H * this.bun(t), A = n => this.sp(this.pf(t) + "_" + n);
@@ -10735,7 +10735,7 @@ const Tanks = {
     const q = first && lp0.f[0], lp = q ? { h: q.bot - q.top, bot: q.bot, ux: q.ux, fw: lp0.fw, fh: lp0.fh } : lp0;
     const bb = this.bunBox(a), f0 = bb.f[0], ks = H / ((f0.y1 - f0.y0) * bb.fh), s0 = st.f[0], kl = (s0.bot - s0.top) * st.fh * ks / (lp.h * lp.fh) * (sk || 1), ux = w / 2 + (s0.ux * st.fw - (f0.x0 + f0.x1) / 2 * bb.fw) * ks;
     return { x: ux - lp.ux * lp.fw * kl, y: this.GY - lp.bot * lp.fh * kl, k: kl, fw: lp.fw, fh: lp.fh }; },
-  bunState(g, S, i, w, H, a, all, first, pin, sk) { if (this._rex && this.rexPic(g, S, i, w, H)) return; const P = this.bunPlace(S, w, H, a, all, first, sk); if (!P) return this.bunFrame(g, S, i, w, H * (sk || 1), true);
+  bunState(g, S, i, w, H, a, all, first, pin, sk) { if (this._buf && this.bufPic(g, S, i, w, H)) return; if (this._rex && this.rexPic(g, S, i, w, H)) return; const P = this.bunPlace(S, w, H, a, all, first, sk); if (!P) return this.bunFrame(g, S, i, w, H * (sk || 1), true);
     let dx = 0; if (pin != null) { const pg = this.pegOf(S); if (pg) { const v = pg.f[i], use = v != null && Math.abs(v - pg.med) < P.fw * .05 ? v : pg.med, d = pin - (P.x + use * P.k); if (Math.abs(d) < H * .6) dx = d; } }
     g.drawImage(this.fr(S, i), P.x + dx, P.y, P.fw * P.k, P.fh * P.k); },
   /* 🐰 its snare's peg (⛄ the ice round its base) is stuck in the ground: it must not move at all, whatever the fighter
@@ -11456,7 +11456,7 @@ const Tanks = {
   grazeDraw(g, t, now, I, a, w, H) { const lp = this.sp(this.pf(t) + "_graze"), GY = this.GY; if (lp) { const q = this.grazeSeq(lp); this.bunState(g, lp, q[Math.min(q.length - 1, Math.floor(I.e / (lp.ms || 170)))], w, H, a, true, true); return true; }
     const k = Math.min(1, I.e / (t.idle.tS || 4400)), sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, e = sm(k / .16) * (1 - sm((k - .84) / .14)), px = w * .74; g.save(); g.translate(px, GY); g.rotate(e * (.17 + Math.sin(I.e / 120) * .014)); g.translate(-px, -GY); this.stillDraw(g, t, w, H, now); g.restore(); return true; },
   // where along the fighter the grass goes (0 … 1 … across it, and beyond): under its mouth when its head's down
-  grassAt(t, w, H) { const lp = this.sp(this.pf(t) + "_graze"), a = this.sp(this.pf(t)); let x = w * .97; if (lp) { const P = this.bunPlace(lp, w, H, a, true, true), m = P && this.mouthOf(lp); if (m) x = P.x + m[0] * P.fw * P.k; } return Math.max(w * .72, Math.min(w * 1.25, x)); },
+  grassAt(t, w, H) { const lp = this.sp(this.pf(t) + "_graze"), a = this.sp(this.pf(t)); let x = w * .97; if (lp) { const m = this.mouthOf(lp), F = a && this.bufFit(lp, a, this.pf(t)), q = F && F[Math.min(F.length - 1, 7)], P = !q && this.bunPlace(lp, w, H, a, true, true); if (m && q) x = w / 2 + (q[1] + m[0] * lp.img.naturalWidth / (lp.frames || 1) * q[0]) * H; else if (m && P) x = P.x + m[0] * P.fw * P.k; } return Math.max(w * .72, Math.min(w * 1.25, x)); },
   grassDraw(g, t, now, w, H) { const I = t.idle && t.idle.kind === "graze" && !t.dead ? this.santaIdle(t, now, w) : null, dir = t.s ? -1 : 1, Q = this.GRASS; let R = t.grs; if (!I && !R) return;
     if (!R) R = t.grs = { x: (t.s ? 2560 : 0) - dir * w * this.parkBack(t) + dir * (w * .5 + this.grassAt(t, w, H)), k: 0, n: 0, t: now, on: now };
     const u = I && I.ph === "swing" ? I.e / (t.idle.tS || 1) : 0, n = !I || I.ph === "back" ? 4 : I.ph === "out" ? 0 : Q.BITE.filter(q => u >= q).length, to = 1 - n / 4, dt = Math.max(0, Math.min(.1, (now - R.t) / 1000)); R.t = now;
@@ -11469,6 +11469,50 @@ const Tanks = {
     if (S) { const b = this.bunBox(S), q = b.u, kk = Math.min(W / Math.max(1, (q.x1 - q.x0) * b.fw), h * 1.25 / Math.max(1, (q.y1 - q.y0) * b.fh)); g.drawImage(this.fr(S, 0), -(q.x0 + q.x1) / 2 * b.fw * kk, -q.y1 * b.fh * kk, b.fw * kk, b.fh * kk); }
     else { g.lineJoin = "round"; g.lineWidth = 1.5; for (let i = 0; i < 19; i++) { const r = (i * 7 % 19) / 18 - .5, bx = r * W * .86, hh = h * (.62 + ((i * 5) % 7) / 7 * .42) * (1 - Math.abs(r) * .5), ln = r * W * .3 + Math.sin(i * 2.3) * 7; g.fillStyle = ["#22c55e", "#16a34a", "#4ade80", "#65a30d"][i % 4]; g.strokeStyle = "#14532d"; g.beginPath(); g.moveTo(bx - 6, 0); g.quadraticCurveTo(bx - 3 + ln * .3, -hh * .6, bx + ln, -hh); g.quadraticCurveTo(bx + 5 + ln * .3, -hh * .5, bx + 6, 0); g.closePath(); g.fill(); g.stroke(); } }
     g.restore(); },
+  /* 🐃📏 THE BUFFALO STANDS STILL. Its animations are drawings, and from one frame to the next the buffalo in them is a bit
+     higher or lower, bigger or smaller, or further along. A loop used to be placed as a whole (by its middling frame), so all of
+     that showed: with the hat over its eyes it bounced up and down on the spot. Now every frame is placed by itself:
+       how big    its hump and back (not its head, its legs, the hat or the mud) are looked for in the frame, a little
+                  bigger, smaller, higher, lower and to the sides, till they match its still picture: that's how big it's
+                  drawn there, so it's brought back to the still's size. A frame they can't be made out in (smoke in front
+                  of it, reared up) goes by the frames either side of it.
+       how high   its hooves (whatever's lowest) are on the ground in every frame.
+       where      hat, walking backwards: its back stays in the same place in every frame. The things it does once (a throw, a
+                  hit…) are lined up by their first and last frames, where it's just standing, so what it does in between is
+                  left alone. In the mud it's the MUD that stays put: the same size, in the same place, in every picture.
+       its stampede is left to bound along (only its size is matched, for the whole loop).
+     Worked out once for each picture. Comes back as, for each frame, [size, left, top], for a buffalo 1 high. */
+  BF: { h: 120, w: 340, H: 190 },
+  bufPic(g, A, i, w, H) { const { a, P } = this._buf; if (A === a) return false; const F = this.bufFit(A, a, P); if (!F) return false; const n = A.frames || 1; i = ((i % n) + n) % n; const q = F[i], fw = A.img.naturalWidth / n, fh = A.img.naturalHeight; g.drawImage(this.fr(A, i), w / 2 + q[1] * H, this.GY + q[2] * H, fw * q[0] * H, fh * q[0] * H); return true; },
+  bufFit(A, a, P) { if (A._bf && A._bf.a === a) return A._bf.f; if (A === a) return null; const kn = "bf1:" + (a.at || 0) + ":" + (a.url || "").length, had = ArtFacts.get(A, kn); if (had) { A._bm = had.m; A._bf = { a, f: had.f }; return had.f; }          // (kept for good, with the picture's fingerprint)
+    let f = null; try { f = this.bufFit1(A, a, P); } catch (e) {} if (f) { f = f.map(q => q.map(v => +v.toFixed(6))); ArtFacts.set(A, kn, { f, m: A._bm == null ? null : A._bm }); } A._bf = { a, f }; A._bx = null; return f; },
+  bufKnown(A, a) { return !!(A._bf && A._bf.a === a) || !!ArtFacts.get(A, "bf1:" + (a.at || 0) + ":" + (a.url || "").length); },
+  bufShape(A) { if (A._bs) return A._bs; const n = A.frames || 1, fw = A.img.naturalWidth / n, fh = A.img.naturalHeight, S = Math.min(1, 200 / fh), cw = Math.max(1, Math.round(fw * S)), ch = Math.max(1, Math.round(fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data, out = [];
+    for (let k = 0; k < n; k++) { let y0 = -1, y1 = -1, x0 = cw, x1 = 0, K = 0, X = 0; const row = []; for (let y = 0; y < ch; y++) { let l = -1, r = -1, m = 0; for (let x = 0; x < cw; x++) if (d[(y * c.width + k * cw + x) * 4 + 3] > 120) { if (l < 0) l = x; r = x; m++; X += x; } K += m; row.push([l, r]); if (m > 2) { if (y0 < 0) y0 = y; y1 = y + 1; x0 = Math.min(x0, l); x1 = Math.max(x1, r + 1); } } if (y0 < 0) { out.push(null); continue; }
+      let bl = cw, br = 0; for (let y = Math.max(y0, Math.round(y1 - (y1 - y0) * .13)); y < y1; y++) if (row[y][0] >= 0) { bl = Math.min(bl, row[y][0]); br = Math.max(br, row[y][1] + 1); }          // (bl, br: how far the bottom of it reaches: the mud, when it's in it)
+      out.push({ y0: y0 / S, y1: y1 / S, x0: x0 / S, x1: x1 / S, cx: X / K / S, bl: bl / S, br: br / S }); } return A._bs = { f: out, fw, fh }; },
+  bufFit1(A, a, P, one) { const Z = this.BF, W = Z.w, B = this.bufShape(a), b0 = B.f[0], ks = Z.h / (b0.y1 - b0.y0), n = A.frames || 1, F = this.bufShape(A), ok = F.f.filter(Boolean); if (!ok.length) return null; const med = v => { v = v.slice().sort((x, y) => x - y); return v[v.length >> 1]; };
+    const nm = Object.keys(ChefArt.sprites).find(q => ChefArt.sprites[q] === A) || "", kind = nm.slice(P.length + 1), mud = /mud/.test(kind), trav = kind === "travel", hold = kind === "hat" || kind === "back", c = this._bfc || (this._bfc = document.createElement("canvas")), gy = Z.H - 14;
+    const shot = (pic, i, k, x, y) => { c.width = W; c.height = Z.H; const g = c.getContext("2d", { willReadFrequently: true }), m = pic.frames || 1, pw = pic.img.naturalWidth / m, ph = pic.img.naturalHeight; g.drawImage(pic.img, i * pw, 0, pw, ph, W / 2 + x, gy + y, pw * k, ph * k); return g.getImageData(0, 0, W, Z.H).data; };
+    // its back and hump, in its still picture: [x, y from the middle of its spot at ground level, its colours there]
+    const sx = -(b0.x0 + b0.x1) / 2 * ks, T = a._bt || (a._bt = (() => { const D = shot(a, 0, ks, sx, -b0.y1 * ks), out = [], bw = (b0.x1 - b0.x0) * ks; for (let y = -Z.h - 5; y < -Z.h * .4; y += 3) for (let x = Math.round(-bw / 2 - 5); x < bw * .14; x += 3) { const o = ((gy + y) * W + Math.round(W / 2 + x)) * 4, in0 = D[o + 3] > 120; out.push([x, y, in0 ? D[o] : -1, D[o + 1], D[o + 2]]); } return out; })());
+    const memo = A._bx && A._bx.a === a ? A._bx.e : (A._bx = { a, e: {} }).e, find = i => { const q = F.f[i]; if (!q) return null; const hs = med(ok.map(v => v.y1 - v.y0)), k0 = Z.h / hs, D = shot(A, i, k0, -(q.cx * k0) + b0.cx * ks + sx, -q.y1 * k0), x00 = -(q.cx * k0) + b0.cx * ks + sx; let top = [];
+      const cost = (s, dx, dy, lim) => { let e = mud ? 0 : Math.min(dy * dy * 60, 700) * T.length;          // (its hooves are most likely the lowest thing in it: then it's not up or down at all)
+        for (let j = 0; j < T.length && e < lim; j++) { const v = T[j], x = Math.round(W / 2 + v[0] * s + dx), y = Math.round(gy + v[1] * s + dy); if (x < 0 || y < 0 || x >= W || y >= Z.H) { e += v[2] < 0 ? 0 : 30000; continue; } const o = (y * W + x) * 4, on = D[o + 3] > 120; if (v[2] < 0) { if (on) e += 30000; } else if (!on) e += 30000; else e += Math.min(30000, (D[o] - v[2]) ** 2 + (D[o + 1] - v[3]) ** 2 + (D[o + 2] - v[4]) ** 2); } return e; };
+      for (let s = .76; s <= 1.3; s += .03) for (let dy = -12; dy <= 12; dy += 4) for (let dx = -28; dx <= 28; dx += 4) { const e = cost(s, dx, dy, top.length > 2 ? top[2][0] : 1e15); if (top.length < 3 || e < top[2][0]) { const o = top.findIndex(v => Math.abs(v[1] - s) < .05 && Math.abs(v[2] - dx) < 9 && Math.abs(v[3] - dy) < 9); if (o >= 0) { if (e < top[o][0]) top[o] = [e, s, dx, dy]; } else top.push([e, s, dx, dy]); top.sort((u, v) => u[0] - v[0]); top.length = Math.min(3, top.length); } }
+      let best = [1e15, 1, 0, 0]; for (const [, s1, x1, y1] of top) for (let s = s1 - .024; s <= s1 + .0241; s += .008) for (let dy = y1 - 3; dy <= y1 + 3; dy += 1) for (let dx = x1 - 3; dx <= x1 + 3; dx += 1.5) { const e = cost(s, dx, dy, best[0]); if (e < best[0]) best = [e, s, dx, dy]; }
+      return { e: best[0] / T.length, k: k0 / best[1], x: (x00 - best[2]) / best[1], g: (-q.y1 * k0 - best[3]) / best[1], q }; }, at = i => (memo[i] !== undefined ? memo[i] : (memo[i] = find(i))); if (one != null) return at(one); const ex = F.f.map((q, i) => at(i));          // (drawn at size k with its left edge at x and its top at g, its back is just where the still's is)
+    const es = ex.filter(Boolean).map(q => q.e), lim = Math.min(9000, Math.max(3500, es.slice().sort((x, y) => x - y)[Math.floor(es.length * .3)] * 1.8)), good = i => i >= 0 && i < n && ex[i] && ex[i].e <= lim; if (!ex.some((q, i) => good(i))) return null;
+    const fill = (v, use) => { const out = []; for (let i = 0; i < n; i++) { if (use(i)) { out.push(v(i)); continue; } let l = i, h = i; while (l >= 0 && !use(l)) l--; while (h < n && !use(h)) h++; const L = l >= 0 ? v(l) : v(h), R = h < n ? v(h) : L; out.push(l >= 0 && h < n ? L + (R - L) * (i - l) / (h - l) : L); } return out; };
+    let K = fill(i => ex[i].k, good); const km = med(K.filter((v, i) => good(i))); K = K.map(v => (Math.abs(v / km - 1) < .015 ? km : v)); const bm = med(ok.map(v => v.y1)), hm = med(ok.map(v => v.y1 - v.y0)), low = i => { const q = F.f[i]; return q && Math.abs(q.y1 - bm) < hm * .16 ? q.y1 : bm; }; let X, Y;
+    if (trav) { K = K.map(() => km); const u0 = Math.min(...ok.map(q => q.x0)), u1 = Math.max(...ok.map(q => q.x1)), yb = Math.max(...ok.map(q => q.y1)); X = K.map(k => -(u0 + u1) / 2 * k); Y = K.map(k => -yb * k); }
+    else if (mud) { // (the mud: as wide in every frame, its middle in one place: the same place in every picture of it)
+      const wd = med(ok.map(q => q.br - q.bl)), main = this.sp(P + "_mud"), pic = k => { const o = ex[k]; return o.x + (o.q.bl + o.q.br) / 2 * km; }; let mid = med(ex.map((q, i) => (good(i) ? pic(i) : null)).filter(v => v != null)); if (main && main !== A && this.bufFit(main, a, P) && main._bm != null) mid = main._bm * Z.h; A._bm = mid / Z.h;
+      K = F.f.map(q => { const r = q ? (q.br - q.bl) / wd : 1; return km / (r > .88 && r < 1.12 ? r : 1); }); X = F.f.map((q, i) => mid - (q ? (q.bl + q.br) / 2 : F.fw / 2) * K[i]); Y = F.f.map((q, i) => -low(i) * K[i]); }
+    else { const c0 = F.fw / 2, ce = i => ex[i].x + c0 * ex[i].k, fr = [0, n - 1].filter(good), C = fill(ce, hold || !fr.length ? good : i => fr.includes(i)); X = C.map((v, i) => v - c0 * K[i]);
+      // (its hooves on the ground; if something else hangs lower than them (its head, down past its hooves), where its back says they are)
+      Y = K.map((k, i) => { const h = -low(i) * k, gr = good(i) ? ex[i].g : h; return Math.abs(h - gr) < Z.h * .035 ? h : gr; }); }
+    return K.map((k, i) => [k / Z.h, X[i] / Z.h, Y[i] / Z.h]); },
   /* 🐃 the buffalo's drawn stand-in (until its art is made), facing right: a big brown bison with a shaggy dark hump and
      head, a pale horn, and a bandana in its team's colour round its neck. And its two troubles drawn on top (until
      those loops are made): the mud puddle its legs are stuck in, and the cowboy hat pulled down over its eyes. */
@@ -13687,7 +13731,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "624df0f", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5215cdc", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
