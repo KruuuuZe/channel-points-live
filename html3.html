@@ -3222,6 +3222,11 @@ const Store = {
   // (🐰 switched on or off: a tank of theirs that's already out (in its spot or parked) changes over straight away)
   reskin(k) { k = String(k || "").toLowerCase(); const b = this.skin(k); Tanks.slots.forEach((t, i) => { if (t && t.k === k && !t.dead && (t.skin || "") !== b) { Tanks.reskin(i, b); Mirror.fwd("tank.skin", [i, b]); } }); },
   slot(w) { w = String(w || "").toLowerCase(); return /^(tank|kill)/.test(w) ? "kill" : /^scr/.test(w) ? "scroop" : /^(bun|skin|rab|snow|sant|clau|fight|tree|xmas|chris|ban|mang|fruit|peng|buff|bison|wolf|t-?rex|dino|tyran|beaver|cata|rhin|robo|frog|toad|bullf)/.test(w) ? "skin" : ""; },
+  // !frog, !beaver, !t-rex, !robot rhino…: a fighter by its name, the same as !use and its number. Its number, or 0 if that's not a
+  // fighter's name. Worked out from the store's own list, so a new fighter has its command from the start. (Any word of a
+  // name of two words does, or both run together: !rhino, !robot, !robotrhino. !banana and !mango are the fighters)
+  byName(msg) { const m = /^!\s*([a-z][a-z-]*)/i.exec(msg || ""); if (!m) return 0; const w = m[1].toLowerCase().replace(/-/g, ""); if (!this.names) { this.names = new Map([["rabbit", "bunny"], ["dino", "trex"], ["bison", "buffalo"], ["bullfrog", "frog"]].map(q => [q[0], this.ITEMS.findIndex(it => it.id === q[1]) + 1]));
+      this.ITEMS.forEach((it, i) => { if (it.kind !== "skin") return; const n = it.name.toLowerCase().replace(/-/g, ""); [n.replace(/\s+/g, ""), ...n.split(/\s+/)].forEach(q => { if (!this.names.has(q)) this.names.set(q, i + 1); }); }); } return this.names.get(w) || 0; },
   // !use 3: switch on something they own (it replaces whatever was on in that slot: tank or scroop)
   use(login, name, color, n) { if (MIRROR) return; const it = this.ITEMS[(+n || 0) - 1]; if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
     const [k, D, me] = this.me(login); if (!k) return; if (!me.own.includes(it.id)) return Scrap.note(name, color, "🛒 you don't own " + it.name + " yet: !buy " + n + " (" + fmt(it.cost) + " salvage)");
@@ -3284,7 +3289,7 @@ const Store = {
   buy(login, name, color, n) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; const it = this.ITEMS[(+n || 0) - 1];
     if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
     const D = this.data(), me = D[k] || (D[k] = { own: [] });
-    if (me.own.includes(it.id)) return Scrap.note(name, color, it.emo + " " + it.name + " is already yours · type !use " + n + " to switch it on");
+    if (me.own.includes(it.id)) return Scrap.note(name, color, it.emo + " " + it.name + " is already yours · type !use " + n + (it.kind === "skin" ? " or !" + it.name.toLowerCase().replace(/\s+/g, "") : "") + " to switch it on");
     Scrap.build(); const u = Scrap.all && Scrap.all.users[k], have = u ? u.pts || 0 : 0;
     if (have < it.cost) return Scrap.note(name, color, "🛒 " + it.name + " costs " + fmt(it.cost) + " salvage (has " + fmt(have) + ")");
     u.pts -= it.cost; const d = Scrap.data && Scrap.data.users[k]; if (d) d.pts = Math.max(0, (d.pts || 0) - it.cost); Scrap.save();
@@ -3314,7 +3319,7 @@ const Store = {
         h += '<span class="it"><span class="iti"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + "</span></span></span>"; });
       return h + "</div></div></div>"; };
     box.innerHTML = '<div class="bx"></div>' + row("💥 TANK KILL<br>EFFECTS", "kill") + row("🔨 SCROOP<br>EFFECTS", "scroop") + row("🎖 TANK<br>FIGHTERS", "skin") +       // (the 10,000 ones: a third row)
-      '<div class="srow hw"><span class="how">Buy: <b>!buy #</b> (e.g. <b>!buy 1</b>) · prices are in salvage · <b>!use #</b> to switch · <b>!off</b> / <b>!random</b> tank or scroop · <b>!off skin</b> for a tank · <b>!mine</b></span></div>';
+      '<div class="srow hw"><span class="how">Buy: <b>!buy #</b> (e.g. <b>!buy 1</b>) · prices are in salvage · <b>!use #</b> or <b>!name</b> (e.g. <b>!frog</b>) to switch · <b>!off</b> / <b>!random</b> tank or scroop · <b>!off skin</b> for a tank · <b>!mine</b></span></div>';
     // the rows line up: every title the same width, so the windows beside them match; each thing gets a quarter of its
     // window, and all of them are drawn at one size: the size at which the longest of them fits its quarter
     const rows = [...box.querySelectorAll(".srow:not(.hw)")], sc0 = box.getBoundingClientRect().width / 2560 || 1, hdW = Math.ceil(Math.max(...rows.map(r => r.querySelector(".hd").getBoundingClientRect().width)) / sc0) + 2; let extraMax = 0, k = 1;          // (sc0: the touchpad copy is shown smaller, and that measure is of what's shown)
@@ -13467,6 +13472,7 @@ const Chat = {
       else if (/^!mine\b/i.test(msg)) Store.mine(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       else if (/^!buy\s+#?\d+/i.test(msg)) Store.buy(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!buy\s+#?(\d+)/i)[1]);
       else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
+      else if (Store.byName(msg)) Store.use(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], Store.byName(msg));          // 🐸 !frog, !beaver…: that fighter, by its name
       else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
       else if (/^!uniform\s*[01]\b/i.test(msg)) Scrap.uniformCmd(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], +/[01]/.exec(msg.slice(8))[0]);
       else if (/^!(mysalvage|balance)\b/i.test(msg)) Scrap.bubble(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
@@ -14121,7 +14127,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "dcef4b8", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "f201c48", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
