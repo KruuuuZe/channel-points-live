@@ -521,6 +521,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
 #minebar .sb .ic,.sbsh .sb .ic{font-size:34px;line-height:1;display:flex;align-items:center} #minebar .sb .ic img,.sbsh .sb .ic img{height:42px;width:auto;display:block}
 #minebar .sb.hd,.sbsh .sb.hd{font-size:24px;padding:7px 18px} #minebar .sb svg,.sbsh .sb svg{width:30px;height:30px} .sbsh{position:absolute;pointer-events:none;z-index:11}
 #flakloot{position:absolute;inset:0;pointer-events:none;z-index:10} #flakloot .loot .who{margin-right:6px}
+#flakloot .miss{position:absolute;white-space:nowrap;font-weight:900;font-size:50px;line-height:1;color:#fff;-webkit-text-stroke:9px #000;paint-order:stroke fill;text-shadow:0 4px 10px rgba(0,0,0,.6)} #flakloot .miss b{color:#fde047}
 #flakcv{position:absolute;inset:0;width:2560px;height:1440px;pointer-events:none;z-index:9}
 /* 😀 floating emotes (under the plane and its bullets): each one a picture, so animated ones keep moving; .emoX: one that's been shot, in shards */
 #emo{position:absolute;inset:0;pointer-events:none;z-index:8}
@@ -12651,7 +12652,7 @@ const Flak = {
     if (!MIRROR && !c.fired && t >= T.fire) { c.fired = true; const G = this.geo(c, c.aim, 1);
       if (P && now > P.safeUntil) { const hit = Math.random() < .3, d0 = Math.hypot(P.x - G.mx, P.y - G.my), fl = d0 / this.V, px = P.x + P.vx * fl, py = P.y + P.vy * fl;
         let tx = px, ty = py; if (!hit) { const ang = Math.atan2(py - G.my, px - G.mx), side = Math.random() < .5 ? 1 : -1, off = rand(260, 420); tx += -Math.sin(ang) * off * side; ty += Math.cos(ang) * off * side; }
-        c.hit = hit; if (!hit) this.tally(c.by, false); this.shoot(tx, ty, hit ? 1 : 0, 0, 0); Mirror.fwd("flak.shot", [Math.round(tx), Math.round(ty), hit ? 1 : 0, 0, 0]); }
+        c.hit = hit; if (!hit) { c.miss = ++this.misses; this.tally(c.by, false); } this.shoot(tx, ty, hit ? 1 : 0, 0, 0); Mirror.fwd("flak.shot", [Math.round(tx), Math.round(ty), hit ? 1 : 0, 0, 0]); }
       else { const sky = c.sky; this.shoot(sky[0], sky[1], 0, 0, 1); Mirror.fwd("flak.shot", [Math.round(sky[0]), Math.round(sky[1]), 0, 0, 1]); } }
     // the shell
     const s = c.shot; if (s && s.live && s.home && !P) { s.home = false; s.x0 = s.x; s.y0 = s.y; s.at = now; s.d = 1e9; }       // (the plane's gone: it flies straight on)
@@ -12662,10 +12663,19 @@ const Flak = {
       if (dd < 70 || now - s.at > 2500) { s.reached = true; s.live = false; if (!MIRROR) { c.hitDone = true; this.burst(c, P.x, P.y, now); if (P.boom(now)) { this.tally(c.by, true); this.loot(c.by, P.x, P.y); } } else this.burst(c, P.x, P.y, now); }
       return; }
     if (s && s.live) { const k = (now - s.at) / 1000; s.x = s.x0 + s.ux * this.V * k; s.y = s.y0 + s.uy * this.V * k;
-      if (k * this.V >= s.d && !s.reached) { s.reached = true;
+      if (k * this.V >= s.d && !s.reached) { s.reached = true; this.missed(c, s);
         if (s.air) { s.live = false; this.burst(c, s.tx, s.ty, now); }
         else if (c.hit && !c.hitDone && !MIRROR) { c.hitDone = true; const P2 = this.target(); if (P2 && Math.hypot(P2.x - s.tx, P2.y - s.ty) < 600) { s.live = false; this.burst(c, P2.x, P2.y, now); if (P2.boom(now)) { this.tally(c.by, true); this.loot(c.by, P2.x, P2.y); } } } }
-      if (s.x < -300 || s.x > 2860 || s.y < -300 || s.y > 1740) s.live = false; } },
+      if (s.x < -300 || s.x > 2860 || s.y < -300 || s.y > 1740) { s.live = false; this.missed(c, s); } } },
+  // 💨 "Miss Count: 3", floating up where a shot went past the plane: how many in a row have missed this plane, whoever fired
+  // them. It's back to 0 when the plane is blown up, by anything (Plane.boom). Shots into the sky with the plane away don't count
+  misses: 0,
+  missed(c, s) { if (MIRROR || !c.miss) return; const n = c.miss; c.miss = 0; if (n !== this.misses) return;          // (the plane was blown up by something else while the shot was on its way)
+    const x = Math.round(s.tx), y = Math.round(s.ty); this.missShow(n, x, y); Mirror.fwd("flak.miss", [n, x, y]); },
+  missShow(n, x, y) { const o = el("div", "miss"); o.append("Miss Count: ", el("b", null, String(n))); $("#flakloot").append(o); const w = o.offsetWidth / 2 + 24, T = 2150;
+    o.style.left = Math.max(w, Math.min(2560 - w, x)) + "px"; o.style.top = Math.max(150, Math.min(1380, y)) + "px";
+    o.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 0 }, { transform: "translate(-50%,-65%) scale(1.12)", opacity: 1, offset: .06 }, { transform: "translate(-50%,-75%) scale(1)", opacity: 1, offset: .12 }, { transform: "translate(-50%,-150%) scale(1)", opacity: 1, offset: .8 }, { transform: "translate(-50%,-180%) scale(1)", opacity: 0 }], { duration: T, fill: "forwards" });
+    setTimeout(() => o.remove(), T + 60); },
   // the shot leaves the barrel toward (tx, ty) and keeps going (air: it bursts there, up in the sky)
   shoot(tx, ty, ex, ey, air) { const c = this.cur; if (!c) return; c.fired = true; const now = performance.now(), t = now - c.at, G = this.geo(c, c.aim, 1);
     c.aim = Math.atan2(ty - G.py, tx - G.px); const G2 = this.geo(c, c.aim, 1), dx = tx - G2.mx, dy = ty - G2.my, d = Math.hypot(dx, dy) || 1;
@@ -12892,7 +12902,7 @@ const Plane = {
   // OBS, when the copy says an emote was shot: the bullet nearest to it is spent too
   spend(x, y) { let best = -1, bd = 400 * 400; this.bullets.forEach((b, i) => { const d = (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y); if (d < bd) { bd = d; best = i; } }); if (best >= 0) this.bullets.splice(best, 1); },
   // it blows up where it is (the explosion drifts on a little the way it was going); it comes back by itself
-  boom(now) { if (!this.shown || this.dead) return false; const P = this.pose(now), r = Math.random;
+  boom(now) { if (!this.shown || this.dead) return false; Flak.misses = 0; const P = this.pose(now), r = Math.random;
     this.fx = { at: now, x: P.x, y: P.y, vx: this.vx * .3, vy: this.vy * .3, F: P.F, pd: P.pd,
       bits: Array.from({ length: 16 }, () => { const a = r() * 6.2832, v = 300 + r() * 950; return [Math.cos(a) * v, Math.sin(a) * v - 260, r() * 6.2832, (r() - .5) * 18, 16 + r() * 34, 8 + r() * 18, r() < .45 ? "#6f6a45" : r() < .5 ? "#4b4830" : "#8b8459"]; }),
       blobs: Array.from({ length: 8 }, (v, i) => [(r() - .5) * 210, (r() - .5) * 130, 120 + r() * 150, i ? r() * .18 : 0]),
@@ -14330,7 +14340,7 @@ Mirror.ON = {
   "tank.add": (s, k, n, c, team, st, bun) => Tanks.add(s, k, n, c, team, st, bun), "tank.crushFrom": s => Tanks.crushFrom(s), "tank.salv": (s, a, b, cr, wait) => Tanks.salvShow(s, a, b, cr, wait), "tank.skin": (s, b) => Tanks.reskin(s, b), "tank.fire": (...a) => Tanks.fire(...a), "tank.super": (s, dmg, brk, kfx) => Tanks.superGo(s, dmg, brk, kfx), "tank.refund": (s, n) => Tanks.refundShow(s, n), "tank.fix": (s, rep) => Tanks.fix(s, rep), "plane.appear": (x, y) => Plane.appear(x, y), "tank.barrel": x => Tanks.spawnBarrel(x), "tank.crush": (s, k, n, c, team, bun) => Tanks.crushGo(s, k, n, c, team, bun), "tank.bstate": x => Tanks.barrelSync(x), "tank.sync": a => Tanks.syncFrom(a), "tank.fireb": s => Tanks.fireBarrel(s), "tank.aim": (s, a) => Tanks.aimGun(s, a), "tank.unpark": s => Tanks.unpark(s), "store.wait": (n, c, l) => Store.wait(n, c, l), "store.mine": (n, c, l, p) => Store.mineShow(n, c, l, p), "store.show": () => Store.show(true), "newf.show": () => NewFighter.run(true), "war.auto": () => War.autoShow(), "tank.go": s => { const t = Tanks.slots[s]; if (t) t.leaving = true; },
   "tank.say": (s, text) => Tanks.say(Tanks.slots[s], text), "tank.pop": (s, text) => { const t = Tanks.slots[s]; if (t) Tanks.pop(t, text, "#c4b5fd", performance.now()); }, "tank.team": (k, team) => Tanks.recolor(k, team, true),
   salv: (login, name, color, n, pts) => Scrap.bubble(login, name, color, n, pts), snote: (name, color, text) => Scrap.note(name, color, text), salvboard: html => Scrap.salvBoard(html),
-  flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
+  flak: (x, born) => Flak.go(x, born), "flak.loot": (name, color, i, n, x, y, award, from, to) => Flak.show(name, color, i, n, x, y, award, from, to), "flak.miss": (n, x, y) => Flak.missShow(+n, +x, +y), "flak.shot": (tx, ty, ex, ey, air) => Flak.shoot(tx, ty, ex, ey, air),
   "dice.fx": (kind, i, x, y, face) => { const c = Dice.list[i]; if (c && c.local) return; Dice.puff(kind, { x, y, face }, true); }
 };
 // the app's own chat reader feeds the copy's chat box (the copy doesn't connect to chat itself)
@@ -14511,7 +14521,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "aad1477", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "d3ffd58", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
