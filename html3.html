@@ -9899,6 +9899,10 @@ const Tanks = {
   pupBox(t) { const w = this.size(t).w, H = this.H * this.bun(t), P = this.pf(t), a = this.sp(P), L = (!t.tracks && this.sp(P + "_wet_pup")) || this.sp(P + "_pup"), q = L && a && this.bunPlace(L, w, H, a, false, false, this.PUP); if (q) { const m = this.pupSpan(L); return [q.x + m[0] * q.fw * q.k, q.x + m[1] * q.fw * q.k]; }
     const A = L || this.sp(P + "_puppy"); let v = w * this.PUP; if (A) { const b = this.bunBox(A), f = b.f[0]; v = Math.min(w, H * this.PUP * (f.x1 - f.x0) * b.fw / Math.max(1, (f.y1 - f.y0) * b.fh)); } return [(w - v) / 2, (w + v) / 2]; },
   pupOff(t) { return 56 + this.pupBox(t)[0] - this.PGAP; },
+  // where a fighter counts as standing: t.x, but a puppy's as if it was still the wolf in its usual place (its own t.x is well off
+  // the screen, the puppy being so much smaller than the wolf's space it's drawn in). inPlace: is it out on the screen, ready to fight?
+  homeX(t) { return t.x + (t.pupX && !t.park && !t.leaving ? (t.s ? -1 : 1) * (t.pupO || 0) : 0); },
+  inPlace(t) { const x = this.homeX(t); return t.s ? x < 2560 + 40 : x > -40; },
   pupNow(t) { return t.skin === "wolf" && !t.dead && !t.turret ? this.PUP : 0; },
   trb(t) { return this.TRB[t.skin] || this.TRB.bunny; },
   // which throw a fighter plays. ⛄ frozen / hat on fire / both, 🐰 snared / dizzy / both: its throw made for that. 🎄 the tree: its throw for
@@ -9977,7 +9981,7 @@ const Tanks = {
   SUPN: { tank: "GIANT SHELL", bunny: "MEGA STOMP", snowman: "AVALANCHE", santa: "CANDY CANE LANCE", tree: "STAR STRIKE", bananaf: "BANANA BOOMERANG", mangof: "FLOCK ATTACK", penguinf: "PENGUIN PARADE", buffalo: "HERD STAMPEDE", wolf: "WEREWOLF", trex: "GIANT CHOMP", beaver: "LOG AVALANCHE", catapult: "FLAMING BOULDER", rhino: "LIGHTNING RAM", frog: "BELLY FLOP", washer: "LAUNDRY TWISTER", alien: "UFO FLEET" },
   supr: null,
   superCmd(login) { if (MIRROR) return; const k = String(login || "").toLowerCase(), s = this.slots.findIndex(t => t && t.k === k && !t.dead); if (s < 0) return;
-    const t = this.slots[s], e = this.slots[1 - s], now = performance.now(), no = m => { this.say(t, m); Mirror.fwd("tank.say", [s, m]); }, inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
+    const t = this.slots[s], e = this.slots[1 - s], now = performance.now(), no = m => { this.say(t, m); Mirror.fwd("tank.say", [s, m]); }, inPlace = x => this.inPlace(x);
     if (!t.sup) return no("⭐ super already used this battle");
     if (!e || e.dead || e.leaving || t.leaving || !inPlace(t) || !inPlace(e) || now < (t.intro || 0)) return no("⭐ the super needs a battle under way");
     if (this.barrel && !this.barrel.boomAt) return no("⭐ after the oil barrel");
@@ -10422,13 +10426,13 @@ const Tanks = {
     // OBS: 🛢 a barrel out and not yet shot: the first tank out and in place shoots it (once it's been there a moment)
     //   (the tank that's been out longest; a parked one drives out to its fighting place first, shoots, then parks again.
     //   A tank that joins meanwhile waits: the battle only starts once the barrel's been dealt with)
-    if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now >= this.barrel.wait && !this.crusher && !this.slots.some(x => x && x.crushB)) { const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40;
+    if (!MIRROR && this.barrel && this.barrel.shot < 0 && !this.barrel.boomAt && now >= this.barrel.wait && !this.crusher && !this.slots.some(x => x && x.crushB)) { const inPlace = x => this.inPlace(x);
       const t = this.slots.filter(x => x && !x.dead && !x.leaving && !x.arrive).sort((a, b) => a.born - b.born)[0];
       if (t && t.park) { this.unpark(t.s); Mirror.fwd("tank.unpark", [t.s]); }
       else if (t && inPlace(t) && !this.shells.some(sh => sh.s === t.s)) { this.fireBarrel(t.s); Mirror.fwd("tank.fireb", [t.s]); t.nextShot = Math.max(t.nextShot, now + 2400); } }          // (fired as it is: the gun isn't turned down)
     // OBS: they take turns firing while both are out and in place
     if (!MIRROR) this.slots.forEach(t => { const e = t && this.slots[1 - t.s]; if (!t || !e || t.dead || e.dead || t.leaving || e.leaving) return;
-      const inPlace = x => x.s ? x.x < 2560 + 40 : x.x > -40; if (!inPlace(t) || !inPlace(e)) { t.nextShot = Math.max(t.nextShot, now + 1200); return; }
+      const inPlace = x => this.inPlace(x); if (!inPlace(t) || !inPlace(e)) { t.nextShot = Math.max(t.nextShot, now + 1200); return; }
       if (this.barrel && !this.barrel.boomAt) { t.nextShot = Math.max(t.nextShot, now + 1500); return; }          // (an oil barrel out: it's shot first)
       if (this.supr) { t.nextShot = Math.max(t.nextShot, now + 900); return; }          // (⭐ a super move playing: nobody fires until it's done)
       if (now >= t.nextShot && !this.shells.some(sh => sh.s === t.s)) { t.nextShot = now + rand(2400, 3600); t.last = e.last = now; const a = this.decide(t, e); this.fire(...a); Mirror.fwd("tank.fire", a); } });
@@ -12506,7 +12510,7 @@ const Tanks = {
     // name (their Twitch color) and health bar above it
     // (parked: over its barrel, the part that shows. In between, the name's place follows how far the tank has backed
     // off the screen, so it slides along smoothly with the tank the whole way: pk is 0 at its fighting spot, 1 parked)
-    const off = t.s ? t.x - (2560 - 12) : 12 - t.x, pk = t.dead ? 0 : Math.max(0, Math.min(1, off / (12 + w * this.parkBack(t))));
+    const hx = this.homeX(t), off = t.s ? hx - (2560 - 12) : 12 - hx, pk = t.dead ? 0 : Math.max(0, Math.min(1, off / (12 + w * this.parkBack(t))));
     let cx = this.cx(t); if (pk) { const pcx = Math.max(150, Math.min(2410, this.muzzle(t)[0] - dir * 60)); cx += (pcx - cx) * pk; } // (🎅 while his sack is up over his head in his idle, his name lifts clear of it, and settles back after)
     { const I = t.idle && !t.dead ? this.santaIdle(t, now, w) : null, to = I && (I.ph === "up" || I.ph === "swing" || I.ph === "down") ? this.H * this.bun(t) * (t.skin === "bunny" ? .55 : t.skin === "wolf" ? (t.idle && t.idle.kind === "drink" ? 0 : .52) : t.skin === "bananaf" || t.skin === "penguinf" || t.skin === "buffalo" || t.skin === "trex" || t.skin === "beaver" ? .1 : t.skin === "rhino" ? .33 : t.skin === "frog" ? .06 : t.skin === "washer" ? .1 : t.skin === "alien" ? .07 : t.skin === "catapult" ? (t.idle.top && I.e > 700 && I.e < 8300 ? .5 : 0) : .42) : t.sld && t.sld.ph === "slide" ? -this.H * this.bun(t) * .5 : t.skin === "trex" ? this.H * this.bun(t) * (.1 + (t.tracks || t.dead ? 0 : this.REX.up)) : t.skin === "rhino" ? this.flyNow(t) + this.H * this.bun(t) * (t.turret || t.dead ? .07 : .33) : t.skin === "frog" ? this.flyNow(t) * .6 + this.H * this.bun(t) * (t.tracks || t.dead ? .02 : .16) : t.skin === "wolf" && t.dead && !t.kfx && !t.eat ? this.H * this.bun(t) * .42 : t.skin === "alien" ? this.H * this.bun(t) * (t.crush ? .32 : t.dead && !t.eat ? .5 : t.turret || t.dead ? .07 : 1.02) : t.skin === "washer" ? this.H * this.bun(t) * (t.crush ? .3 : t.park ? .05 : t.tracks || t.dead ? .13 : .19) : this.flyNow(t); t.nameUp = (t.nameUp || 0) + (to - (t.nameUp || 0)) * .12; if (Math.abs(t.nameUp) < .5 && !to) t.nameUp = 0; }
     const ny = top - 70 - (t.bunny ? this.H * .3 - (t.skin !== "snowman" ? 50 : 0) : 0) - (t.nameUp || 0), bw = 260;          // (🐰 higher than a tank's, over its ears; 🐰 🎅 🎄 50 px lower than that: just clear of the top of them. ⛄ the snowman's stays high, clear of its hat)
@@ -14455,7 +14459,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "6dfd255", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8fdda93", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
