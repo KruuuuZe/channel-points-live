@@ -755,7 +755,7 @@ canvas.balloons{position:absolute;left:0;top:0;width:2560px;height:1440px;pointe
   <button class="b-lurk" data-t="lurk">!lurk</button><button class="snd" data-snd="lurk" title="Add a sound for this alert">🔊+</button>
   <select id="tStars" aria-label="Wanted level"><option value="">Wanted stars…</option><option value="0">!staroff</option><option value="1">!star1</option><option value="2">!star2</option><option value="3">!star3</option><option value="4">!star4</option><option value="5">!star5</option><option value="6">!star6</option></select>
   <select id="tTeam" aria-label="Stream Avatars team"><option value="green">Green team</option><option value="blue">Blue team</option><option value="">No team</option></select>
-  <select id="tSkin" aria-label="Skin for the test tanks" onchange="Store.reskin('test1'); Store.reskin('test2')"><option value="">Skin: tank</option><option value="bunny">Skin: 🐰 bunny</option><option value="snowman">Skin: ⛄ snowman</option><option value="santa">Skin: 🎅 santa</option><option value="tree">Skin: 🎄 tree</option><option value="bananaf">Skin: 🍌 banana</option><option value="mangof">Skin: 🥭 mango</option><option value="penguinf">Skin: 🐧 penguin</option><option value="buffalo">Skin: 🐃 buffalo</option><option value="wolf">Skin: 🐺 wolf</option><option value="trex">Skin: 🦖 T-Rex</option><option value="beaver">Skin: 🦫 beaver</option><option value="catapult">Skin: 🏰 catapult</option><option value="rhino">Skin: 🦏 robot rhino</option><option value="frog">Skin: 🐸 frog</option><option value="washer">Skin: 🧺 washing machine</option><option value="alien">Skin: 👽 alien</option><option value="duck">Skin: 🦆 mallard</option></select>
+  <select id="tSkin" aria-label="Skin for the test tanks" onchange="Store.reskin('test1'); Store.reskin('test2')"><option value="">Skin: tank</option><option value="bunny">Skin: 🐰 bunny</option><option value="snowman">Skin: ⛄ snowman</option><option value="santa">Skin: 🎅 santa</option><option value="tree">Skin: 🎄 tree</option><option value="bananaf">Skin: 🍌 banana</option><option value="mangof">Skin: 🥭 mango</option><option value="penguinf">Skin: 🐧 penguin</option><option value="buffalo">Skin: 🐃 buffalo</option><option value="wolf">Skin: 🐺 wolf</option><option value="trex">Skin: 🦖 T-Rex</option><option value="beaver">Skin: 🦫 beaver</option><option value="catapult">Skin: 🏰 catapult</option><option value="rhino">Skin: 🦏 robot rhino</option><option value="frog">Skin: 🐸 frog</option><option value="washer">Skin: 🧺 washing machine</option><option value="alien">Skin: 👽 alien</option><option value="duck">Skin: 🦆 duck</option></select>
   <select id="tKfx" aria-label="Kill effect for the test tanks"><option value="">Kill: normal</option><option value="banana">Kill: 🍌 Banana</option><option value="mango">Kill: 🥭 Mango</option><option value="zap">Kill: ⚡ Lightning</option><option value="slime">Kill: 🟢 Slime</option></select>
   <select id="tSfx" aria-label="Scroop hit effect for the test"><option value="">Scroop: normal</option><option value="fire">Scroop: 🔥 Fire</option><option value="zap">Scroop: ⚡ Lightning</option><option value="banana">Scroop: 🍌 Banana Bash</option><option value="mango">Scroop: 🥭 Mango Mash</option></select><button class="b-scrap" data-t="store">🛒 !store</button>
   <select id="tUni" aria-label="Uniform for the !scroop test"><option value="0">Uniform 0 (standard)</option><option value="1">Uniform 1</option></select>
@@ -3214,8 +3214,8 @@ const Store = {
     { id: "washer", kind: "skin", name: "Washing Machine", what: "you fight in the tank game as a washing machine, flinging balled-up wet clothes", cost: 10000, icon: "icon_washer", emo: "🧺" },
     // (👽 Alien: a sixteenth skin. A chubby little dancing alien. He dances in, shoots lasers out of his eyes, and pops like a balloon.)
     { id: "alien", kind: "skin", name: "Alien", what: "you fight in the tank game as a dancing alien, shooting lasers out of his eyes", cost: 10000, icon: "icon_alien", emo: "👽" },
-    // (🦆 Mallard Duck: a seventeenth skin. He flies in at the head of a V, shoots bouncing rubber duckies, and turns into one when he's beaten.)
-    { id: "duck", kind: "skin", name: "Mallard Duck", what: "you fight in the tank game as a mallard duck with his own flying V, shooting bouncing rubber duckies", cost: 10000, icon: "icon_duck", emo: "🦆" }
+    // (🦆 Duck, a mallard: a seventeenth skin. He flies in at the head of a V, shoots bouncing rubber duckies, and turns into one when he's beaten.)
+    { id: "duck", kind: "skin", name: "Duck", what: "you fight in the tank game as a duck with his own flying V, shooting bouncing rubber duckies", cost: 10000, icon: "icon_duck", emo: "🦆" }
   ],
   data() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   save(D) { try { localStorage.setItem(this.KEY, JSON.stringify(D)); } catch (e) {} },
@@ -3234,7 +3234,7 @@ const Store = {
   // !frog, !beaver, !t-rex, !robot rhino…: a fighter by its name, the same as !use and its number. Its number, or 0 if that's not a
   // fighter's name. Worked out from the store's own list, so a new fighter has its command from the start. (Any word of a
   // name of two words does, or both run together: !rhino, !robot, !robotrhino. !banana and !mango are the fighters)
-  byName(msg) { const m = /^!\s*([a-z][a-z-]*)/i.exec(msg || ""); if (!m) return 0; const w = m[1].toLowerCase().replace(/-/g, ""); if (!this.names) { this.names = new Map([["rabbit", "bunny"], ["dino", "trex"], ["bison", "buffalo"], ["bullfrog", "frog"], ["washer", "washer"], ["laundry", "washer"], ["martian", "alien"], ["drake", "duck"]].map(q => [q[0], this.ITEMS.findIndex(it => it.id === q[1]) + 1]));
+  byName(msg) { const m = /^!\s*([a-z][a-z-]*)/i.exec(msg || ""); if (!m) return 0; const w = m[1].toLowerCase().replace(/-/g, ""); if (!this.names) { this.names = new Map([["rabbit", "bunny"], ["dino", "trex"], ["bison", "buffalo"], ["bullfrog", "frog"], ["washer", "washer"], ["laundry", "washer"], ["martian", "alien"], ["drake", "duck"], ["mallard", "duck"]].map(q => [q[0], this.ITEMS.findIndex(it => it.id === q[1]) + 1]));
       this.ITEMS.forEach((it, i) => { if (it.kind !== "skin") return; const n = it.name.toLowerCase().replace(/-/g, ""); [n.replace(/\s+/g, ""), ...n.split(/\s+/)].forEach(q => { if (!this.names.has(q)) this.names.set(q, i + 1); }); }); } return this.names.get(w) || 0; },
   // !use 3: switch on something they own (it replaces whatever was on in that slot: tank or scroop)
   use(login, name, color, n) { if (MIRROR) return; const it = this.ITEMS[(+n || 0) - 1]; if (!it) return Scrap.note(name, color, "🛒 there's no item " + n + " (type !store to see them)");
@@ -14708,7 +14708,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "2ff126c", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "4cb999c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
