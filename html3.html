@@ -10879,14 +10879,14 @@ const Tanks = {
     // (🥭 off the ground, or its leaf spinning up: its flying / hovering picture. See flyUp)
     if (!t.dead && t.skin === "mangof" && ((t.fly || 0) > .01 || t.hov)) return this.mangoFly(g, t, now, a, w, H);
     // (🐺 no fight on (backing into its spot after a win, leaving, !crush): not sneaking, just walking, with a neutral face: its walking loop, once that's made)
-    const sp = Math.abs(t.v || 0), walk = t.skin === "wolf" && !this.wolfMad(t) && sp > 20 && !t.dead ? A("walk") : null, amble = t.skin === "buffalo" && !t.dead && (t.v || 0) * (t.s ? -1 : 1) < 0, hop = walk || (amble ? (sp > 3 ? A("back") : null) : sp > 20 && !t.dead ? A("travel") || A("hop") : null);
+    const sp = Math.abs(t.v || 0), walk = t.skin === "wolf" && !this.wolfMad(t) && sp > 20 && !t.dead ? A("walk") : null, amble = t.skin === "buffalo" && !t.dead && (t.v || 0) * (t.s ? -1 : 1) < 0, hop = walk || (amble ? (sp > 3 ? A("back") || A("travel") : null) : sp > 20 && !t.dead ? A("travel") || A("hop") : null);
     if (t.skin === "frog" && !t.dead) return this.stillDraw(g, t, w, H, now);
     if (t.skin === "rhino" && !(t.dead && t.kfx)) return t.dead ? this.rhinoBust(g, t, now, a, w, H) : this.stillDraw(g, t, w, H, now);
     if (t.skin === "beaver" && !(t.dead && t.kfx)) return this.beavBody(g, t, now, a, w, H);          // (🦫 walking, standing)
     if (t.skin === "trex") { if (sp > 20 && !t.dead) this.rexStep(t, now, w); if (t.dead && !t.kfx) return this.rexBones(g, t, now, a, w, H); }          // (🦖 dust, and !crush's footprints, at each stomp; falling to bits with no art for it)
     // (🐃 a stampede: whenever it's really going somewhere it kicks up a cloud of tan dust that trails behind it. The
     // overlay makes the dust, with or without its art, so its charging loop has none in it)
-    // (backing up: no stampede and no dust: it walks backwards, casually, its own loop ("back"); until that's made, its still picture ambling back)
+    // (backing up: no stampede and no dust: it walks backwards, casually, its own loop ("back"); until that's made, its running loop, slowly, in reverse)
     if (t.skin === "buffalo" && sp > 20 && !t.dead) { const d = Math.sign(t.v || 0) || 1;
       if (!amble && Math.random() < .55) this.fx.push({ k: "smoke", tan: 1, x: this.cx(t) - d * w * rand(.2, .5), y: this.sideY(t) + this.GY - rand(4, 26), vx: -d * rand(30, 130), vy: rand(-70, -15), r: rand(22, 44), at: now, life: rand(450, 800) }); }
     // (🐰 going backwards, e.g. backing into its standby spot: it does backwards somersaults along the ground until it's
@@ -10894,7 +10894,8 @@ const Tanks = {
     if (!t.dead && t.skin === "bunny" && t.rollD && t.rem > 0) return this.rollDraw(g, t, this.rollP(t, w), a, w, H);          // (right to the end of the way, however slowly it's arriving, so it finishes its last roll upright)
     // (any other fighter going backwards: its forward loop played backwards, so it doesn't look like it's walking
     // forward while sliding back)
-    if (hop) { const back = !amble && (t.v || 0) * (t.s ? -1 : 1) < 0, n = hop.frames || 1, f = Math.floor(now / (hop.ms || 70)) % n; return this.bunFrame(g, hop, back ? n - 1 - f : f, w, H, true, t.skin === "wolf" && !walk); }
+    if (hop) { const trot = amble && hop !== A("back"), back = (!amble || trot) && (t.v || 0) * (t.s ? -1 : 1) < 0, n = hop.frames || 1, f = Math.floor(now / ((hop.ms || 70) * (trot ? 2.2 : 1))) % n;          // (🐃 trot: no backwards walk of its own there: its running one, slowly, in reverse)
+      return this.bunFrame(g, hop, back ? n - 1 - f : f, w, H, true, t.skin === "wolf" && !walk); }
     // no animation playing: the still (bouncing along if it has no hopping animation yet; tipped over and fading once knocked out)
     const hm = Math.abs(t.v || 0) > 20 && !t.dead, hp = now / (amble ? 330 : 160), hy = hm ? -Math.abs(Math.sin(hp)) * H * (t.skin === "penguinf" ? .03 : t.skin === "buffalo" ? (amble ? .014 : .06) : t.skin === "wolf" ? .025 : t.skin === "trex" ? .02 : .22) : 0, sq = hm && !amble ? 1 + (Math.abs(Math.sin(hp)) < .25 ? -.08 : .04) : 1, kd = t.dead ? Math.min(1, (now - t.dead) / 450) : 0;
     // (⛄ with no falling-apart animation yet: it slumps down into a flat puddle shape and fades)
@@ -14836,7 +14837,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "56d3bdd", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "01c715e", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
