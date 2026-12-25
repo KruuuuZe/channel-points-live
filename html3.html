@@ -8703,7 +8703,8 @@ window.onRemote = c => {
   else if (c.cmd === "art") ChefArt.receive(c);
   else if (c.cmd === "fishHats") { try { localStorage.setItem("fishHats", c.on ? "1" : "0"); } catch (e) {} }        // 🎅 ATT3NCHUN Santa hats on/off (Art screen)
   else if (c.cmd === "scroop") {
-    if (c.action === "spawn") { if (!Scrap.piles.some(p => p.state !== "none")) { clearTimeout(Scrap.timer); Scrap.timer = 0; Scrap.spawn(); } }
+    if (c.action === "spawn") { Scrap.build(); if (Scrap.piles.some(p => p.state === "none")) {          // (one already out: this one comes up on the other side)
+      clearTimeout(Scrap.timer); Scrap.timer = 0; Scrap.spawn(); } }
     else if (c.action === "board") Scrap.showBoard();
     else if (c.action === "barrel") Tanks.spawnBarrel();
     else if (c.action === "store") Store.show();          // 🛢 an oil barrel now (if there isn't one out already)
@@ -14835,7 +14836,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "9519b1d", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "56d3bdd", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
