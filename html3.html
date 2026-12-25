@@ -9828,7 +9828,7 @@ const Tanks = {
       dx = Math.max(-H * .35, Math.min(H * .35, bx - (mx * Math.cos(q) - my * Math.sin(q)))); }
     g.save(); g.translate(px + dx * e, GY); g.rotate(rot * e); g.translate(-px, -GY); this.bunState(g, lp, i, w, H, a, false, true); g.restore();
     if (e > .02 && t.bowl && t.bowl.st === "full") this.bowlDraw(g, t, now, w, H, true); },
-  bowlSpot(t) { return t.x + (t.s ? -1 : 1) * (this.wolfPaw(t) + this.BOWL.GAP + this.BOWL.W / 2); },
+  bowlSpot(t) { if (this.pupNow(t)) return t.x + (t.s ? -1 : 1) * (this.pupBox(t)[1] + this.BOWL.GAP + this.BOWL.W / 2); return t.x + (t.s ? -1 : 1) * (this.wolfPaw(t) + this.BOWL.GAP + this.BOWL.W / 2); },
   bowlX(t) { return t.bowl && t.bowl.x != null ? t.bowl.x : this.bowlSpot(t); },          // (its middle, on the screen: it stays put where it was set down)
   bowlAt(t) { return [this.bowlX(t), this.GY - 26 + this.bowlDY(t) + this.sideY(t)]; },
   bowlTick(t, now, dt) { if (t.skin !== "wolf" || t.crush) { t.bowl = null; return; } const dir = t.s ? -1 : 1, spot = this.bowlSpot(t);
@@ -9863,6 +9863,18 @@ const Tanks = {
       if (!k) { g.strokeStyle = "rgba(224,242,254,.9)"; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -BW * .36, BW * (.2 + .12 * Math.abs(drink)), BW * (.04 + .02 * Math.abs(drink)), 0, 0, 6.283); g.stroke(); } }
     g.restore(); },
   sitK(t, now) { const S = t.sit; if (!S) return 0; const k = Math.min(1, (now - S.at) / S.D); return S.st === "down" ? k : S.st === "sat" ? 1 : 1 - k; },
+  // as a puppy it stands right by its own edge of the screen, PGAP from it: how wide it is, and how much nearer the edge than the
+  // wolf that puts it (it's moved there, and back, in the poof as it changes: see tick). Its bowl comes along, in front of its paws
+  PGAP: 24,
+  // where the puppy itself is across one of its pictures (0 … 1 of a frame: its left, its right), not the sparkles round it or the
+  // puddle under it: the longest solid stretch of each row between its head and its paws; the middling frame's
+  pupSpan(A) { if (A._psp) return A._psp; let R = null; try { const b = this.bunBox(A), n = A.frames || 1, S = Math.min(1, 160 / b.fh), cw = Math.max(1, Math.round(b.fw * S)), ch = Math.max(1, Math.round(b.fh * S)), c = document.createElement("canvas"); c.width = cw * n; c.height = ch; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(A.img, 0, 0, c.width, ch); const d = z.getImageData(0, 0, c.width, ch).data, Ls = [], Rs = [];
+      for (let i = 0; i < n; i++) { const f = b.f[i], y0 = Math.round((f.y0 + (f.y1 - f.y0) * .3) * ch), y1 = Math.round((f.y0 + (f.y1 - f.y0) * .86) * ch); let l = cw, r = 0; for (let y = y0; y < y1; y++) { let run = 0, best = 0, e = 0; for (let x = 0; x <= cw; x++) { if (x < cw && d[(y * c.width + i * cw + x) * 4 + 3] > 150) run++; else { if (run > best) { best = run; e = x; } run = 0; } } if (best > cw * .06) { l = Math.min(l, e - best); r = Math.max(r, e); } } if (r > l) { Ls.push(l / cw); Rs.push(r / cw); } }
+      const md = q => q.sort((x, y) => x - y)[Math.floor(q.length / 2)]; if (Ls.length) R = [md(Ls), md(Rs)]; } catch (e) {} return A._psp = R || [.1, .9]; },
+  // where it stands in the wolf's own space (0 … w across): its left and right, in whichever picture it's shown in now
+  pupBox(t) { const w = this.size(t).w, H = this.H * this.bun(t), P = this.pf(t), a = this.sp(P), L = (!t.tracks && this.sp(P + "_wet_pup")) || this.sp(P + "_pup"), q = L && a && this.bunPlace(L, w, H, a, false, false, this.PUP); if (q) { const m = this.pupSpan(L); return [q.x + m[0] * q.fw * q.k, q.x + m[1] * q.fw * q.k]; }
+    const A = L || this.sp(P + "_puppy"); let v = w * this.PUP; if (A) { const b = this.bunBox(A), f = b.f[0]; v = Math.min(w, H * this.PUP * (f.x1 - f.x0) * b.fw / Math.max(1, (f.y1 - f.y0) * b.fh)); } return [(w - v) / 2, (w + v) / 2]; },
+  pupOff(t) { return 56 + this.pupBox(t)[0] - this.PGAP; },
   pupNow(t) { return t.skin === "wolf" && !t.dead && !t.turret ? this.PUP : 0; },
   trb(t) { return this.TRB[t.skin] || this.TRB.bunny; },
   // which throw a fighter plays. ⛄ frozen / hat on fire / both, 🐰 snared / dizzy / both: its throw made for that. 🎄 the tree: its throw for
@@ -9884,7 +9896,9 @@ const Tanks = {
   // (6: 🍌 a little banana; 7: 🥭 a little mango)
   ammo(t) { return !t.bunny ? 0 : t.skin === "snowman" ? 2 : t.skin === "santa" ? (t.turret ? 3 : 4) : t.skin === "tree" ? 5 : t.skin === "bananaf" ? 6 : t.skin === "mangof" ? 7 : t.skin === "penguinf" ? 8 : t.skin === "buffalo" ? 9 : t.skin === "wolf" ? 10 : t.skin === "trex" ? 11 : t.skin === "beaver" ? 12 : t.skin === "catapult" ? 13 : t.skin === "rhino" ? 14 : t.skin === "frog" ? (t.turret ? 15 : 16) : t.skin === "washer" ? 17 : t.skin === "alien" ? 18 : 1; },          // (8: 🐧 a fish; 9: 🐃 a tumbleweed; 10: 🐺 a little glowing full moon; 11: 🦖 a flaming meteor; 12: 🦫 a log; 13: 🏰 a boulder; 14: 🦏 a rocket; 15: 🐸 a lily pad; 16: 🐸 popcorn; 17: 🧺 a ball of wet clothes; 18: 👽 lasers)
   giftNo(t) { const n = t.skin === "santa" ? this.GIFTS.length : t.skin === "tree" ? this.ORNS.length : 0; if (!n) return 0; t.gn = (t.gn || 0) + 1; return (t.gn * (n % 2 ? 2 : 1) + t.s) % n; },
-  stat(t) { const T = this.trb(t); return (t.tracks ? "" : !t.bunny ? " · tracked" : " · " + T.st[0]) + (t.turret || t.dead ? "" : !t.bunny ? " · turret on fire" : " · " + T.st[1]); },
+  stat(t) { const T = this.trb(t); return (t.tracks ? "" : " · " + this.capit(!t.bunny ? "tracked" : T.st[0])) + (t.turret || t.dead ? "" : " · " + this.capit(!t.bunny ? "turret on fire" : T.st[1])); },
+  // what's written by its health starts with a capital (after its emoji, if it has one)
+  capit(x) { return String(x == null ? "" : x).replace(/^([^A-Za-z0-9]*)([a-z])/, (m, a, b) => a + b.toUpperCase()); },
   // (the loop a fighter in trouble is showing right now, if that loop's art is made: both troubles', else one's)
   loopOf(t) { if (!t.bunny || t.dead || (t.tracks && t.turret)) return null; const L = this.trb(t).l, A = n => this.sp(this.pf(t) + "_" + n);
     return (!t.tracks && !t.turret && A(L[0] + "_" + L[1])) || (!t.turret && A(L[1])) || (!t.tracks && A(L[0])) || null; },
@@ -9907,7 +9921,7 @@ const Tanks = {
     if ((t.bunny || (t.tracks && t.turret)) && this.sp(this.pf(t) + "_" + n)) t.play = { n, at: now }; },       // (made from the whole tank: not once it's broken)
   pop(t, text, color, now) { const n = now - (t.popAt || 0) < 700 ? (t.popN || 0) + 1 : 0; t.popAt = now; t.popN = n;           // (two at once: the second above the first)
     this.fx.push({ k: "label", x: this.cx(t), y: this.sideY(t) + this.GY - this.H - 175 - n * 56, text, color, at: now, life: 1600, big: /CRIT|BOUNCE|⭐/.test(text) }); },
-  say(t, text) { if (!t) return; t.say = text; t.sayAt = performance.now(); },
+  say(t, text) { if (!t) return; t.say = this.capit(text); t.sayAt = performance.now(); },
   /* ⭐ SUPER MOVES: !super (or the kruuuuWeeWoo emote), once a battle for each fighter. A GUARANTEED CRITICAL HIT: it
      can't miss or bounce, it does a critical's damage (20 to 32%), and it has a critical's ordinary chance of giving
      the other fighter one of its troubles. Each fighter has its own:
@@ -10210,7 +10224,7 @@ const Tanks = {
       // the winner's loot, as for !flak: over the winning tank. And their salvage counts up under their win streak (once
       // they're back to 100% and waiting, their win streak showing)
       if (w && !w.dead) this.tankLoot(w, 1, eat ? eat + 3100 : 1900); }
-    if (eat) this.say(t, "👅 lunch"); else if (t.bunny) { if (t.kfx) this.kfxStart(t, now); else for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-50, 50), y: this.sideY(t) + this.GY - this.H * .4, vx: rand(-40, 40), vy: rand(-70, -20), r: rand(30, 50), at: now, life: rand(600, 900) }); this.say(t, t.skin === "snowman" ? "💧 melted" : t.skin === "santa" ? "💤 nap time" : t.skin === "tree" ? "🔥 burnt out" : t.skin === "bananaf" ? "🍌 squished" : t.skin === "mangof" ? "🥭 splattered" : t.skin === "penguinf" ? "🐧 slipped over" : t.skin === "buffalo" ? "🐃 flopped down" : t.skin === "wolf" ? "🐺 rolled over" : t.skin === "trex" ? "🦴 fell to bits" : t.skin === "beaver" ? "🌊 washed away" : t.skin === "catapult" ? "🪵 fell to pieces" : t.skin === "rhino" ? "🔩 blew a gasket" : t.skin === "frog" ? "💨 poof!" : t.skin === "washer" ? "🫧 drowned in suds" : t.skin === "alien" ? "🎈 pffffffft!" : "😵 knocked out"); }          // (🐰 a soft poof, not an explosion)
+    if (eat) this.say(t, "👅 lunch"); else if (t.bunny) { if (t.kfx) this.kfxStart(t, now); else for (let i = 0; i < 3; i++) this.fx.push({ k: "smoke", x: this.cx(t) + rand(-50, 50), y: this.sideY(t) + this.GY - this.H * .4, vx: rand(-40, 40), vy: rand(-70, -20), r: rand(30, 50), at: now, life: rand(600, 900) }); this.say(t, t.skin === "snowman" ? "💧 melted" : t.skin === "santa" ? "💤 nap time" : t.skin === "tree" ? "🔥 burnt out" : t.skin === "bananaf" ? "🍌 squished" : t.skin === "mangof" ? "🥭 splattered" : t.skin === "penguinf" ? "🐧 slipped over" : t.skin === "buffalo" ? "🐃 flopped down" : t.skin === "wolf" ? "🐺 rolled over" : t.skin === "trex" ? "🦴 fell to bits" : t.skin === "beaver" ? "🌊 washed away" : t.skin === "catapult" ? "🪵 fell to pieces" : t.skin === "rhino" ? "🔩 blew a gasket" : t.skin === "frog" ? "💨 poof!" : t.skin === "washer" ? "🫧 covered in suds" : t.skin === "alien" ? "🎈 pffffffft!" : "😵 knocked out"); }          // (🐰 a soft poof, not an explosion)
     else { if (t.turret) { t.turret = false; this.part(t, "turret", now); } if (t.kfx) this.kfxStart(t, now); else this.boom(this.cx(t), this.GY - this.H * .5, 2.2, now); this.say(t, "💥 destroyed"); }
     if (!MIRROR) setTimeout(() => Scrap.fromTank(t.s), eat ? eat + 1500 : 1200);                     // its scrap pile, on its side (as the blast clears)
     const D = t.kfa ? this.sp(this.pf(t) + "_" + t.kfa) : t.obl && this.sp(this.pf(t) + (t.bunny ? "_defeat" : "_destroyed")); setTimeout(() => { if (this.slots[t.s] === t) { this.slots[t.s] = null; this.saveOut(); } }, Math.max(eat ? eat + 4000 : 4500, D ? (D.frames || 1) * (D.ms || 90) + 2500 : 0)); },
@@ -10351,6 +10365,7 @@ const Tanks = {
     this.crushTick(now, dt); this.superTick(now);
     this.slots.forEach(t => { if (!t) return;
       if (t.aimUntil && now > t.aimUntil) { t.aimTo = 0; t.aimUntil = 0; } const aT = t.aimTo || 0; if (aT || t.aimA) { t.aimA = (t.aimA || 0) + (aT - (t.aimA || 0)) * Math.min(1, dt * 7); if (!aT && t.aimA < .004) t.aimA = 0; }          // (its gun turning down to the barrel and back)
+      if (t.skin === "wolf") { const p = !!this.pupNow(t); if (t.pupX !== undefined && p !== t.pupX && !t.park && !t.leaving) t.x += (t.s ? 1 : -1) * (p ? this.pupOff(t) : -(t.pupO || 0)); t.pupX = p; if (p) t.pupO = this.pupOff(t); }          // (🐺 it's a puppy now, by its edge; or a wolf again, back in its place)
       if (now - (t.heldAt || 0) > 1000) { t.heldAt = now; this.prep(t.team, this.lone(t)); }      // (its pictures are kept ready to draw while it's out: all of them while there's a battle)
       if (t.arrive) { if (now < t.arrive && !this.primed(t.team, this.lone(t))) { t.born = t.last = now; return; } t.arrive = 0; }       // waits off screen (a moment at most) until they are
       const z = this.size(t), w = z.w, edge = t.s ? 2560 : 0, dir = t.s ? -1 : 1;
@@ -10359,7 +10374,7 @@ const Tanks = {
       if (t.crushB) { const b = this.barrel; if (!b || b.boomAt || t.dead || t.leaving) t.crushB = false;
         else { const front = t.s ? t.x - w : t.x + w; if (t.s ? front <= b.x + 30 : front >= b.x - 30) { t.shake = now; t.crushB = false; this.barrelBoom(-1, now, t); } } }
       if (t.crushB) { t.parkAt = Math.max(t.parkAt || 0, now + 1500); t.park = false; }          // (it waits to back up until the barrel's done)
-      const target = t.crushB ? this.barrel.x - dir * (w - 60) : t.leaving ? edge - dir * (w + 400) : t.park ? edge - dir * w * this.parkBack(t) : t.bunny ? edge + dir * (t.skin === "catapult" ? this.cataEdge(t, w) : 56) : edge + dir * (12 + 44 * (1 + Math.sin((now - t.born) / 2600 + t.s * 2))), sp = t.park ? (t.skin === "bunny" || t.skin === "alien" ? 170 : 70) : t.skin === "wolf" && t.leaving ? 260 : t.skin === "catapult" || t.skin === "washer" || t.skin === "alien" ? (t.tracks || t.skin === "alien" ? 240 : t.skin === "washer" ? 150 : 90) : t.tracks ? 520 : 90;          // (🐰 it somersaults back into its standby spot, so it goes a bit quicker than the others back up)
+      const target = t.crushB ? this.barrel.x - dir * (w - 60) : t.leaving ? edge - dir * (w + 400) : t.park ? edge - dir * w * this.parkBack(t) : t.bunny ? edge + dir * (t.skin === "catapult" ? this.cataEdge(t, w) : 56 - (this.pupNow(t) ? this.pupOff(t) : 0)) : edge + dir * (12 + 44 * (1 + Math.sin((now - t.born) / 2600 + t.s * 2))), sp = t.park ? (t.skin === "bunny" || t.skin === "alien" ? 170 : 70) : t.skin === "wolf" && t.leaving ? 260 : t.skin === "catapult" || t.skin === "washer" || t.skin === "alien" ? (t.tracks || t.skin === "alien" ? 240 : t.skin === "washer" ? 150 : 90) : t.tracks ? 520 : 90;          // (🐰 it somersaults back into its standby spot, so it goes a bit quicker than the others back up)
       const dx = target - t.x; if (!t.park && !t.leaving && Math.abs(dx) <= 4) t.inn = true; t.v = Math.abs(dx) > 2 && !t.dead ? Math.sign(dx) * Math.min(sp, Math.abs(dx) * 3) : 0;
       // (🐺 in its standby spot it sits; it stands up before it goes anywhere: see sitTick)
       if ((t.skin === "wolf" || t.sit) && this.sitTick(t, now, t.park && !t.leaving && !t.crushB && (!t.idle || t.idle.kind === "howl") && t.tracks && t.turret && Math.abs(dx) <= 2 && !(now < (t.sitHold || 0)))) t.v = 0;
@@ -14415,7 +14430,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "ddd59d6", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "0dad020", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
