@@ -7905,16 +7905,19 @@ const BitGems = {
   // ---- keeping their distance: where each other gem is settling (where it's heading, if it's walking or rolling about),
   // and the nearest spot to x where this gem has room (null if there's none). Moving gems may pass through each other.
   restAt(o) { return o.walk ? o.walk.to : o.lie && o.lie.phase === "rest" ? o.lie.x0 + o.lie.dist : o.x; },
-  roomAt(c, x) { return !Scrap.on(x, c.w / 2) && this.list.every(o => o === c || o.held || o.air || Math.abs(this.restAt(o) - x) >= (c.w + o.w) / 2 + 10); },
+  // what's standing on the floor at x (hw: half as wide as it is) that a gem or a die mustn't cover: 🔩 a scrap pile, or 🪖 the place
+  // a fighter's taken (from when it's on its way in till it's gone: see Tanks.floorOn). Its left edge and how wide it is
+  taken(x, hw) { const p = Scrap.on(x, hw); return p ? { x: p.x, w: 200 } : Tanks.floorOn(x, hw); },
+  roomAt(c, x) { return !this.taken(x, c.w / 2) && this.list.every(o => o === c || o.held || o.air || Math.abs(this.restAt(o) - x) >= (c.w + o.w) / 2 + 10); },
   nearestRoom(c, x) { const lo = this.lo(c), hi = this.hi(c); x = Math.max(lo, Math.min(hi, x));
     for (let d = 0; d <= this.RIGHT; d += 10) { if (x - d < lo && x + d > hi) break;
       for (const t of d ? [x - d, x + d] : [x]) if (t >= lo && t <= hi && this.roomAt(c, t)) return t; }
     return null; },
-  // 🔩 a scrap pile has just come up where this gem is (or where it was heading): it gets up if it was lying down, and
+  // 🔩 🪖 a scrap pile has just come up (or a fighter's coming in) where this gem is (or where it was heading): it gets up if it was lying down, and
   // waddles off to the nearest free spot beside the pile (squeezed in right beside it if the floor is full)
-  offPile(c, now) { if (MIRROR || c.held || c.air || c.shat || c.topSpin || Math.abs(c.vx || 0) > .2) return; const at = this.restAt(c), p = Scrap.on(at, c.w / 2) || (c.walk ? null : Scrap.on(c.x, c.w / 2)); if (!p) return;
+  offPile(c, now) { if (MIRROR || c.held || c.air || c.shat || c.topSpin || Math.abs(c.vx || 0) > .2) return; const at = this.restAt(c), p = this.taken(at, c.w / 2) || (c.walk ? null : this.taken(c.x, c.w / 2)); if (!p) return;
     if (c.lie) { if (c.lie.phase !== "up") { c.roll = 0; c.lie = { phase: "up", at: now, ms: 450, from: c.tilt, to: 0 }; } return; }
-    let to = this.nearestRoom(c, c.x); if (to == null) to = p.x < 1280 ? p.x + 200 + c.w / 2 : p.x - 10 - c.w / 2;
+    let to = this.nearestRoom(c, c.x); if (to == null) to = p.x < 1280 ? p.x + p.w + c.w / 2 : p.x - 10 - c.w / 2;
     c.anim = null; c.walk = { x0: c.x, to, at: now, ms: Math.abs(to - c.x) * 4 + 500, steps: Math.max(2, Math.round(Math.abs(to - c.x) / 55)), lean: Math.sign(to - c.x) * .06 }; },
   make(o) { const w = this.Wd(o.bits); const c = { name: o.name, bits: o.bits, color: o.color || "", w, x: o.x || rand(200, this.RIGHT - 200), y: this.FLOOR, vy: 0, vx: 0, tilt: 0, tv: 0, air: false,
     next: performance.now() + rand(4000, 14000), walk: null, pulse: 0, born: performance.now() }; c.x = Math.max(this.lo(c), Math.min(this.hi(c), c.x)); return c; },
@@ -7938,7 +7941,7 @@ const BitGems = {
     this.save(); this.start();
   },
   freeSpot(w) { let best = rand(220, this.RIGHT - 220), bestD = -1;
-    for (let i = 0; i < 24; i++) { const x = rand(w / 2 + 40, this.RIGHT - w / 2 - 20), d = Math.min(...this.list.map(g => Math.abs(g.x - x) - (g.w + w) / 2), 9999); if (d > bestD) { bestD = d; best = x; } } return best; },
+    for (let i = 0; i < 24; i++) { const x = rand(w / 2 + 40, this.RIGHT - w / 2 - 20), d = Math.min(...this.list.map(g => Math.abs(g.x - x) - (g.w + w) / 2), 9999) - (this.taken(x, w / 2) ? 1e5 : 0); if (d > bestD) { bestD = d; best = x; } } return best; },
   // (who: whose gem it is, so the touchpad copy can show the same sparkle)
   dust(x, w, who) { Mirror.fwd("gem.dust", [who || "", Math.round(x), Math.round(w)]);
     for (let i = 0; i < 8; i++) this.fx.push({ x: x + rand(-w * .5, w * .5), y: this.FLOOR - 3, vx: rand(-2.5, 2.5), vy: rand(-1.8, -.3), life: .9, col: "rgba(200,195,190,1)", s: rand(2, 4.5) }); },
@@ -8301,8 +8304,8 @@ const Dice = {
           c.a += (c.ta - c.a) * Math.min(1, .22 * dt); c.vx *= .8; c.x += c.vx * dt; c.y = this.FLOOR - this.half(c);
           if (Math.abs(c.ta - c.a) < .01) { c.a = 0; c.st = "rest"; c.y = this.FLOOR - this.S / 2; c.restAt = now; this.clack(.25); this.save();
             this.puff("land", c); } }
-        else if (!MIRROR && Scrap.on(c.x, this.S / 2)) {          // 🔩 a scrap pile has come up under it: it's tossed up into the air, away from the pile, and lands on a new face
-          const dir = Scrap.on(c.x, this.S / 2).x < 1280 ? 1 : -1; c.st = "air"; c.glow = 0; c.restAt = null; c.kickAt = now + 900; c.q = Math.floor(c.a / Q); c.vx = dir * rand(11, 19); c.vy = -rand(23, 33); c.va = dir * rand(.2, .45); this.puff("kick", c); }
+        else if (!MIRROR && BitGems.taken(c.x, this.S / 2)) {          // 🔩 🪖 a scrap pile has come up under it, or a fighter's coming in there: it's tossed up into the air, away from the pile, and lands on a new face
+          const dir = BitGems.taken(c.x, this.S / 2).x < 1280 ? 1 : -1; c.st = "air"; c.glow = 0; c.restAt = null; c.kickAt = now + 900; c.q = Math.floor(c.a / Q); c.vx = dir * rand(11, 19); c.vy = -rand(23, 33); c.va = dir * rand(.2, .45); this.puff("kick", c); }
         else { c.y = this.FLOOR - this.S / 2; if (c.restAt != null || c.glow > 0) c.glow = Math.min(1, c.glow + .03 * dt); }
       }
       // a moving bit gem that bumps into a die sends it flying: a really hard toss all over the screen (sometimes up to the top)
@@ -9907,6 +9910,9 @@ const Tanks = {
   // where a fighter counts as standing: t.x, but a puppy's as if it was still the wolf in its usual place (its own t.x is well off
   // the screen, the puppy being so much smaller than the wolf's space it's drawn in). inPlace: is it out on the screen, ready to fight?
   homeX(t) { return t.x + (t.pupX && !t.park && !t.leaving ? (t.s ? -1 : 1) * (t.pupO || 0) : 0); },
+  // 💎 🎲 the floor each fighter needs, from its edge of the screen to just past where it stands to fight (and its water bowl or its
+  // sprinkler, out in front of it): gems and dice keep out of it, for as long as it's out. Its left edge and how wide, or null
+  floorOn(x, hw) { const now = performance.now(); if (!this._fl || now - this._fl.at > 90 || now < this._fl.at) this._fl = { at: now, L: this.slots.map(t => { if (!t) return null; let f = 56 + this.size(t).w + 24; if (t.skin === "duck" && t.spK > 0) f += this.H * this.bun(t) * .5; if (t.bowl) { const b = this.bowlAt(t)[0]; f = Math.max(f, (t.s ? 2560 - b : b) + 70); } f = Math.min(620, f); return t.s ? { x: 2560 - f, w: f + 400 } : { x: -400, w: f + 400 }; }) }; return this._fl.L.find(q => q && x + hw > q.x && x - hw < q.x + q.w) || null; },
   inPlace(t) { const x = this.homeX(t); return t.s ? x < 2560 + 40 : x > -40; },
   pupNow(t) { return t.skin === "wolf" && !t.dead && !t.turret ? this.PUP : 0; },
   trb(t) { return this.TRB[t.skin] || this.TRB.bunny; },
@@ -11813,7 +11819,7 @@ const Tanks = {
     g.save(); if (low) { g.translate(X(.72), Y(.62)); g.rotate(.22); g.translate(-X(.72), -Y(.62)); } poly("#7b8594", [[.72, .98], [.76, 1.06], [.79, .92]]); poly(m, [[.68, .86], [.78, .92], [.87, .8], [.93, .62], [.93, .46], [.84, .38], [.72, .42]]); poly("#5b6573", [[.74, .44], [.9, .45], [.92, .39], [.8, .33]]);          // its ear, its head, its jaw
     poly("#c2c9d2", [[.8, .84], [.84, .98], [.87, .8]]); { const bx = .905, by = .6, L = .12; poly("#d1d5db", [[bx - .03, by + .13], [bx + L, by + .16], [bx + .02, by - .06]]); seam([[bx, by + .13], [bx + .035, by - .02]]); seam([[bx + .04, by + .14], [bx + .065, by + .05]]); }          // its little horn, its drill
     seam([[.76, .82], [.84, .7], [.83, .5]]); bolt(.78, .5); bolt(.88, .5); g.fillStyle = "#0b0f19"; g.strokeStyle = O; g.lineWidth = 3; g.beginPath(); g.ellipse(X(.835), Y(.71), H * .045, H * .034, .3, 0, 6.283); g.fill(); g.stroke(); if (!low) { g.fillStyle = `rgba(${C.r},.35)`; g.beginPath(); g.arc(X(.838), Y(.71), H * .07, 0, 6.283); g.fill(); } g.fillStyle = glow; g.beginPath(); g.ellipse(X(.838), Y(.71), H * .03, low ? H * .007 : H * .02, .3, 0, 6.283); g.fill(); g.restore(); g.restore(); },
-  /* 🦆 THE MALLARD (store item 25): a plump mallard with a calm, serious face, the same for both teams but for the bright feathers
+  /* 🦆 THE MALLARD (store item 25): a mallard with a calm, serious face, the same for both teams but for the bright feathers
      on his wing, green or blue. And his flock, which goes about in a V.
        coming and going   he comes flying in at the head of the V, peels off, skids in to land, and the rest fly on over; when he
                           leaves he flaps off. Back out for another fight, the V goes over again (vees: every V that's just passing)
@@ -11835,7 +11841,7 @@ const Tanks = {
     if (fly) sh("#f97316", [[-.3, -.27], [-.52, -.24], [-.5, -.2], [-.28, -.2]]);
     g.save(); if (!fly) { g.translate(-.05 * H, -.35 * H); g.rotate(-.1); g.translate(.05 * H, .35 * H); }
     sh("#f8fafc", [[-.36, -.5], [-.66, -.47], [-.6, -.38], [-.36, -.26]]); g.lineWidth = L * 1.8; g.beginPath(); g.arc(-.5 * H, -.54 * H, .06 * H, .6, 4.4); g.stroke(); g.lineWidth = L;
-    el("#d6d3cb", -.06, -.35, .42, .215); el("#ece9e2", -.02, -.26, .3, .1, 0, 0); el("#7c4a2d", .24, -.38, .19, .185, -.2); g.restore();
+    el("#d6d3cb", -.08, -.36, .44, .165); el("#ece9e2", -.04, -.28, .3, .065, 0, 0); el("#7c4a2d", .22, -.39, .17, .145, -.2); g.restore();
     // his neck and head
     const hx = fly ? .52 : .36 + (p.fwd || 0) * .16, hy = fly ? -.52 : -.83 + (p.fwd || 0) * .1 + (p.duck || 0) * .12, nx = .26, ny = -.45; g.lineWidth = H * .2 + L * 2; g.beginPath(); g.moveTo(nx * H, ny * H); g.quadraticCurveTo((nx + .06) * H, (ny + hy) / 2 * H, hx * H, hy * H); g.stroke(); g.strokeStyle = "#0f6b3f"; g.lineWidth = H * .2 - 1; g.stroke(); g.strokeStyle = O; g.lineWidth = L;
     g.save(); g.translate(nx * H + .015 * H, (ny - .05) * H); g.rotate(fly ? 1.2 : .25); g.fillStyle = "#fff"; g.beginPath(); g.ellipse(0, 0, .115 * H, .035 * H, 0, 0, 6.283); g.fill(); g.restore();
@@ -11843,7 +11849,7 @@ const Tanks = {
     el("#0f6b3f", hx, hy, .15, .14); el("rgba(110,231,160,.55)", hx - .02, hy - .07, .08, .035, -.3, 0);
     if (p.squint) { g.lineWidth = L * 1.6; g.strokeStyle = "#04180e"; g.beginPath(); g.moveTo((hx + .02) * H, (hy - .05) * H); g.lineTo((hx + .08) * H, (hy - .015) * H); g.lineTo((hx + .02) * H, (hy + .02) * H); g.stroke(); } else { el("#fff", hx + .05, hy - .025, .035, .038, 0, 0); el("#0a0a0a", hx + .058, hy - .022, .024, .028, 0, 0); g.fillStyle = "#0f6b3f"; g.beginPath(); g.ellipse((hx + .05) * H, (hy - .055) * H, .045 * H, .022 * H, p.mad ? .5 : .08, 0, 6.283); g.fill(); if (p.mad) { g.lineWidth = L * 1.4; g.strokeStyle = "#04180e"; g.beginPath(); g.moveTo((hx + .0) * H, (hy - .075) * H); g.lineTo((hx + .095) * H, (hy - .03) * H); g.stroke(); } }
     g.lineWidth = L; g.strokeStyle = O; if (fly) wing(false); else if (p.point) { const a = p.point; sh("#8b8378", [[.1, -.47], [.2, -.5 - .05 * a, .42 + .1 * a, -.42 - .14 * a], [.34, -.3, .06, -.27]]); sh(C[0], [[.24, -.45], [.4, -.42 - .1 * a], [.32, -.35 - .04 * a], [.2, -.34]]); }
-    else { sh("#8b8378", [[.14, -.46], [-.1, -.6, -.46, -.42], [-.3, -.22, .06, -.25], [.17, -.32, .14, -.46]]); sh("#fff", [[-.04, -.4], [-.31, -.4], [-.25, -.295], [-.0, -.285]], 0); sh(C[0], [[-.06, -.385], [-.28, -.385], [-.235, -.31], [-.02, -.3]], 0); sh(C[1], [[-.08, -.375], [-.2, -.375], [-.19, -.355], [-.06, -.355]], 0); }
+    else { sh("#8b8378", [[.12, -.46], [-.1, -.57, -.48, -.42], [-.3, -.25, .04, -.27], [.15, -.34, .12, -.46]]); sh("#fff", [[-.04, -.4], [-.31, -.4], [-.25, -.295], [-.0, -.285]], 0); sh(C[0], [[-.06, -.385], [-.28, -.385], [-.235, -.31], [-.02, -.3]], 0); sh(C[1], [[-.08, -.375], [-.2, -.375], [-.19, -.355], [-.06, -.355]], 0); }
     g.restore(); return [hx * H, hy * H, .15 * H]; },
   // his head in one of his pictures: the middle of the biggest dark green patch in it, and how big (fractions of the frame), kept
   duckHead(A, i) { const M = A._dh || (A._dh = {}); if (M[i] !== undefined) return M[i]; let R = null; try { const F = this.fr(A, i), W0 = F.naturalWidth || F.width, H0 = F.naturalHeight || F.height, k = Math.min(1, 150 / H0), W = Math.round(W0 * k), Hh = Math.round(H0 * k), c = document.createElement("canvas"); c.width = W; c.height = Hh; const z = c.getContext("2d", { willReadFrequently: true }); z.drawImage(F, 0, 0, W, Hh); const d = z.getImageData(0, 0, W, Hh).data, S = new Uint8Array(W * Hh); for (let j = 0; j < S.length; j++) { const o = j * 4; if (d[o + 3] > 150 && d[o + 1] > d[o] * 1.25 + 6 && d[o + 1] > d[o + 2] * 1.05) S[j] = 1; }
@@ -14687,7 +14693,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "27c4d36", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "98980bb", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
