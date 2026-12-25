@@ -2799,7 +2799,7 @@ const SOLDIER_SVG = `<svg viewBox="0 0 120 160">
 const Scrap = {
   KEY: "scroopHaul", TEAMKEY: "scroopTeams", RESET: 8 * 3600 * 1000,
   FIRST: 60000, GAP: [60000, 600000], MAX: 1,     // first pile a minute after load, then a new one 1-10 minutes after each claim; one pile at a time
-  SLOTS: [2400, 2400],                             // one pile at a time on its own, bottom-right (its right edge picked at random, 25-100px from the right
+  SLOTS: [2400, 2400],                             // one pile at a time on its own, bottom left or bottom right at random (a random 25-100px from that
                                                    // side, each time it appears); the second is for a destroyed tank's pile (see fromTank)
   LEFT_UP: 25, up(x) { return x < 1280 ? this.LEFT_UP : 0; },          // (a pile on the left side sits this much higher than one on the right, and so does whoever digs it)
   piles: [], timer: 0, boardT: 0, built: false, teams: {}, teamAt: {},
@@ -2869,18 +2869,20 @@ const Scrap = {
   sync(sp) { this.build(); sp.forEach(([st, x], i) => { const p = this.piles[i]; if (!p) return;
     if (st === 1 && p.state === "none") this.spawn(x, i);
     else if (st === 0 && p.state === "up") { p.state = "none"; p.el.classList.remove("up", "hit"); p.el.classList.add("gone"); } }); },
+  // a spot for a pile, 25-100px in from the left or the right side (left: which; not said: either, at random, but never on top of one that's out). It's 190px wide
+  spot(left) { if (left == null) { const L = this.piles.some(p => p.state !== "none" && p.x < 1280), R = this.piles.some(p => p.state !== "none" && p.x >= 1280); left = L !== R ? R : Math.random() < .5; } return Math.round(left ? rand(25, 100) : 2560 - 190 - rand(25, 100)); },
   // a tank destroyed in a tank battle leaves a scrap pile on its side of the screen (the left tank: bottom left), unless
   // there's already a pile showing on that side
   fromTank(s) { if (MIRROR) return; this.build(); const left = s === 0;
     if (this.piles.some(p => p.state !== "none" && (left ? p.x < 1280 : p.x >= 1280))) return;
-    this.spawn(left ? Math.round(rand(25, 100)) : null); },
+    this.spawn(this.spot(left)); },
   spawn(atX, i) {
     this.build();
     const free = this.piles.filter(p => p.state === "none");
     if (!free.length) return null;
     const p = i != null && this.piles[i] && this.piles[i].state === "none" ? this.piles[i] : free[0];          // (the copy: the same pile as OBS's)
-    p.state = "up"; p.at = Date.now(); const h = p.el;
-    p.x = atX != null ? atX : Math.round(2560 - 190 - rand(25, 100)); h.style.left = p.x + "px"; h.style.bottom = this.up(p.x) + "px";      // the pile is 190px wide
+    p.x = atX != null ? atX : this.spot(); p.state = "up"; p.at = Date.now(); const h = p.el;
+    h.style.left = p.x + "px"; h.style.bottom = this.up(p.x) + "px";
     Mirror.fwd("Scrap.spawn", [p.x, this.piles.indexOf(p)]);
     h.innerHTML = heapSVG();      // a new look every time
     h.classList.remove("gone", "up", "hit"); void h.offsetWidth; h.classList.add("up");     // silent: no sound when a pile appears
@@ -3002,7 +3004,7 @@ const Scrap = {
   dig(name, login, color, test, opts) {
     this.build(); const side = test && opts && opts.side, onSide = x => !side || (side === "left" ? x.x < 1280 : x.x >= 1280);
     let p = this.piles.filter(x => x.state === "up" && onSide(x)).sort((a, b) => a.at - b.at)[0];    // the pile that's been waiting longest
-    if (!p && test) { p = this.spawn(side === "left" ? Math.round(rand(25, 100)) : null); if (!p) return; setTimeout(() => this.dig(name, login, color, true, opts), 1100); return; }
+    if (!p && test) { p = this.spawn(side ? this.spot(side === "left") : null); if (!p) return; setTimeout(() => this.dig(name, login, color, true, opts), 1100); return; }
     if (!p) return;                                   // no pile waiting (or they're all being scrooped): too late
     const k = (login || name).toLowerCase(), asked = Date.now();
     // one pile at a time: while they're still scrooping a pile, they can't take another (it stays up for someone else, or
@@ -14693,7 +14695,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "98980bb", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "a1a58ff", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
