@@ -2954,7 +2954,8 @@ const Scrap = {
   give(login, name, color, text) { if (MIRROR) return; const k = String(login || "").toLowerCase(); if (!k) return; this.build();
     const tok = String(text || "").trim().split(/\s+/).filter(Boolean), isN = v => /^(all|\d[\d,]*(\.\d+)?k?)$/i.test(v || ""), how = "🎁 type !give, their name, and how much · e.g. !give @theirname 100";
     let who = "", amt = ""; if (tok.length >= 2 && isN(tok[1])) { who = tok[0]; amt = tok[1]; } else if (tok.length >= 2 && isN(tok[0])) { who = tok[1]; amt = tok[0]; } else return this.note(name, color, how);
-    who = who.replace(/^@+/, "").replace(/[^\w]/g, ""); const rk = who.toLowerCase(); if (!rk) return this.note(name, color, how);
+    who = who.replace(/^@+/, "").replace(/[^\w]/g, ""); let rk = who.toLowerCase(); if (!rk) return this.note(name, color, how);
+    { const K = "kick:" + rk, C = this.chatters(), known = q => !!(this.all.users[q] || C[q]); if (known(K) && (k.startsWith("kick:") || !known(rk))) rk = K; }          // (someone on Kick: the giver's own chat first)
     if (rk === k) return this.note(name, color, "🎁 can't give salvage to yourself");
     const me = this.all.users[k], have = me ? me.pts || 0 : 0, chat = this.chatters()[rk];
     let to = this.all.users[rk]; if ((!to && !chat) || this.BOTS.test(rk)) return this.note(name, color, "🎁 can't find " + who + " (they need to have chatted or scrooped here)");
@@ -9301,7 +9302,7 @@ const Emotes = {
   chat(m) { if (MIRROR || !this.on || !m || !m.parts) return; const urls = [];
     m.parts.forEach(p => { if (p.img) { if (!p.gif) urls.push(p.img); } else String(p.text || "").split(/\s+/).forEach(w => { const u = w && ChatFeed.EXTRA[w]; if (u) urls.push(u); }); });
     const gap = Math.min(170, 3000 / Math.max(1, urls.length));          // every one in the message floats (a big message pops up within about 3 s)
-    const by = { login: String(m.login || m.name || "").toLowerCase(), name: m.name || m.login || "", color: m.color || "", src: m.src };       // (whose emotes these are: if one brings the plane down, they win loot)
+    const by = { login: m.src === "kick" ? Chat.kickKey(m) : String(m.login || m.name || "").toLowerCase(), name: m.name || m.login || "", color: m.color || "", src: m.src };       // (whose emotes these are: if one brings the plane down, they win loot)
     urls.forEach((u, i) => setTimeout(() => this.spawn(u, by), i * gap)); },
   spawn(url, by) { if (MIRROR || !this.on || !this.ok(url) || this.list.size >= this.MAX) return null; const n = this.list.size, life = Math.round((13000 + Math.random() * 5000) * (n >= 60 ? .5 : n >= 30 ? .72 : 1));
     const seed = (Math.random() * 4294967296) >>> 0;           // anywhere: one that pops up right on the plane blows it up
@@ -14135,6 +14136,50 @@ const Chat = {
     ws.onmessage = e => e.data.split("\r\n").forEach(line => this.line(line));
     ws.onclose = () => { setTimeout(() => this.connect(this.chan), this.backoff); this.backoff = Math.min(60000, this.backoff * 2); };
   },
+  BOTS: /^(nightbot|streamelements|moobot|fossabot|streamlabs|wizebot|sery_bot|botrix|botrixoficial|kickbot|kofistreambot|soundalerts|pokemoncommunitygame|blerp)$/i,
+  // who someone on Kick is to the games: their Kick name marked as Kick's, so their salvage, fighters and scores are their own and
+  // never those of a Twitch viewer with the same name. The streamer (Kick's own broadcaster badge says so) is the same as on Twitch
+  kickKey(m) { const n = String(m.name || m.login || "").trim().toLowerCase(); return (m.badges || []).some(b => b.set === "broadcaster") ? String((Live && Live.login) || "kruuuuze").toLowerCase() : n ? "kick:" + n : ""; },
+  // a message from Kick chat: the same commands as Twitch's
+  kickLine(m) { if (MIRROR || !m || m.src !== "kick") return; const k = this.kickKey(m), name = m.name || m.login || ""; if (!k || this.BOTS.test(name)) return;
+    const msg = (m.parts || []).map(p => p.text != null ? p.text : p.alt || "").join("").replace(/^[\s\u200b-\u200f\ufeff]+/, "").trim(), color = m.color || ""; Scrap.chatter(k, name, color); this.command(k, name, color, msg, (m.badges || []).some(b => b.set === "broadcaster")); },
+  // what someone typed, if it's a command (caster: it's the streamer)
+  command(login, name, color, msg, caster) {
+    if (/^!lurk\b/i.test(msg)) Recent.note("lurk", name, 1, color);
+    if (/^!lurk\b/i.test(msg)) Lurk.join(name, login, color);
+    else if (/^!(star[1-6]|staroff)\b/i.test(msg)) {         // wanted stars: the streamer only (counts as chat, so a lurking streamer leaves the tower)
+      if (caster) { const m = msg.match(/^!star([1-6])/i); Wanted.set(m ? +m[1] : 0); }
+      Lurk.leave(login);
+    }
+    else if (/^!rain\b/i.test(msg)) { Face.chatRain(); Lurk.leave(login); }
+    else if (/^!dice\b/i.test(msg)) { Dice.roll(login); Lurk.leave(login); }
+    else if (/^!snow\b/i.test(msg)) { Face.chatSnow(name, color); Lurk.leave(login); }
+    else if (/^!scroopleaderboard\b/i.test(msg)) { if (Scrap.boardOk("scroop")) Scrap.showBoard(); }
+    else if (/^!(?:tank|play)[12]\b/i.test(msg)) Tanks.cmd(+msg[5], login, name, color);
+    else if (/^!crush\b/i.test(msg)) Tanks.crushCmd(login, name, color);          // 🛞 straight across, through any oil barrel
+    else if (/^!(?:tank|play)\b/i.test(msg)) Tanks.cmdAny(login, name, color);      // !tank, or !play: whichever side is open
+    else if (/^!repair\b/i.test(msg) || msg.includes("kruuuuWrench1")) Tanks.repairCmd(login);          // (the wrench emote counts as !repair)
+    else if (/^!super\b/i.test(msg) || msg.includes("kruuuuWeeWoo")) Tanks.superCmd(login);          // ⭐ their fighter's super move, once a battle (the WeeWoo emote counts as !super)
+    else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
+    else if (/^!fla(c)?kleaderboard\b/i.test(msg)) { if (Scrap.boardOk("flak")) Flak.board(); }
+    else if (/^!store\b/i.test(msg)) { if (Scrap.boardOk("store")) Store.show(); else Store.wait(name, color, Scrap.boardLeft("store")); }          // 🛒 the store (once a minute at most; asked for sooner: a bubble says how long till it can open)
+    else if (/^!use\s+#?\d+/i.test(msg)) Store.use(login, name, color, msg.match(/^!use\s+#?(\d+)/i)[1]);
+    else if (/^!off\b/i.test(msg)) Store.off(login, name, color, (msg.match(/^!off\s+(\S+)/i) || [])[1]);
+    else if (/^!random\b/i.test(msg)) Store.random(login, name, color, (msg.match(/^!random\s+(\S+)/i) || [])[1]);
+    else if (/^!give\b/i.test(msg)) Scrap.give(login, name, color, msg.replace(/^!give\b/i, ""));          // 🎁 send some of their salvage to another viewer
+    else if (/^!mine\b/i.test(msg)) Store.mine(login, name, color);
+    else if (/^!buy\s+#?\d+/i.test(msg)) Store.buy(login, name, color, msg.match(/^!buy\s+#?(\d+)/i)[1]);
+    else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
+    else if (Store.byName(msg)) Store.use(login, name, color, Store.byName(msg));          // 🐸 !frog, !beaver…: that fighter, by its name
+    else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
+    else if (/^!uniform\s*[01]\b/i.test(msg)) Scrap.uniformCmd(login, name, color, +/[01]/.exec(msg.slice(8))[0]);
+    else if (/^!(mysalvage|balance)\b/i.test(msg)) Scrap.bubble(login, name, color);
+    else if (/^!flac?k\b/i.test(msg) || /(^|\s)kruuuuCrosshair1(\s|$)/i.test(msg)) Flak.order(login, name, color);
+    else if (/^!(green|blue)\b/i.test(msg)) Scrap.pick(login, msg.slice(1).split(/\s/)[0].toLowerCase());          // their !scroop soldier's color
+    else if (/^!(scroop|scoop|salvage)\b/i.test(msg) || msg.includes("kruuuuCatch1")) { if (/^!salvage\b/i.test(msg)) Scrap.bubble(login, name, color);          // (!salvage: their salvage bubble too)
+      Scrap.dig(name, login, color); }   // lurkers can scroop without leaving the tower
+    else Lurk.leave(login);
+  },
   line(line) {
     if (!line) return;
     if (line.startsWith("PING")) { this.ws.send("PONG" + line.slice(4)); return; }
@@ -14157,40 +14202,7 @@ const Chat = {
       const msg = line.slice(line.indexOf(" :", pm) + 2).trim();
       AutoFx.chat(login); Scrap.chatter(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
       WatchStreak.posted(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      if (/^!lurk\b/i.test(msg)) Recent.note("lurk", tags["display-name"] || login, 1, tags.color || chatColors[tags["user-id"]]);
-      if (/^!lurk\b/i.test(msg)) Lurk.join(tags["display-name"] || login, login, tags.color || chatColors[tags["user-id"]]);
-      else if (/^!(star[1-6]|staroff)\b/i.test(msg)) {         // wanted stars: the streamer only (counts as chat, so a lurking streamer leaves the tower)
-        if ((tags.badges || "").includes("broadcaster/")) { const m = msg.match(/^!star([1-6])/i); Wanted.set(m ? +m[1] : 0); }
-        Lurk.leave(login);
-      }
-      else if (/^!rain\b/i.test(msg)) { Face.chatRain(); Lurk.leave(login); }
-      else if (/^!dice\b/i.test(msg)) { Dice.roll(login); Lurk.leave(login); }
-      else if (/^!snow\b/i.test(msg)) { Face.chatSnow(tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]); Lurk.leave(login); }
-      else if (/^!scroopleaderboard\b/i.test(msg)) { if (Scrap.boardOk("scroop")) Scrap.showBoard(); }
-      else if (/^!(?:tank|play)[12]\b/i.test(msg)) Tanks.cmd(+msg[5], login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      else if (/^!crush\b/i.test(msg)) Tanks.crushCmd(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);          // 🛞 straight across, through any oil barrel
-      else if (/^!(?:tank|play)\b/i.test(msg)) Tanks.cmdAny(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);      // !tank, or !play: whichever side is open
-      else if (/^!repair\b/i.test(msg) || msg.includes("kruuuuWrench1")) Tanks.repairCmd(login);          // (the wrench emote counts as !repair)
-      else if (/^!super\b/i.test(msg) || msg.includes("kruuuuWeeWoo")) Tanks.superCmd(login);          // ⭐ their fighter's super move, once a battle (the WeeWoo emote counts as !super)
-      else if (/^!tankleaderboard\b/i.test(msg)) { if (Scrap.boardOk("tank")) Tanks.board(); }
-      else if (/^!fla(c)?kleaderboard\b/i.test(msg)) { if (Scrap.boardOk("flak")) Flak.board(); }
-      else if (/^!store\b/i.test(msg)) { if (Scrap.boardOk("store")) Store.show(); else Store.wait(tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], Scrap.boardLeft("store")); }          // 🛒 the store (once a minute at most; asked for sooner: a bubble says how long till it can open)
-      else if (/^!use\s+#?\d+/i.test(msg)) Store.use(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!use\s+#?(\d+)/i)[1]);
-      else if (/^!off\b/i.test(msg)) Store.off(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!off\s+(\S+)/i) || [])[1]);
-      else if (/^!random\b/i.test(msg)) Store.random(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], (msg.match(/^!random\s+(\S+)/i) || [])[1]);
-      else if (/^!give\b/i.test(msg)) Scrap.give(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.replace(/^!give\b/i, ""));          // 🎁 send some of their salvage to another viewer
-      else if (/^!mine\b/i.test(msg)) Store.mine(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      else if (/^!buy\s+#?\d+/i.test(msg)) Store.buy(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg.match(/^!buy\s+#?(\d+)/i)[1]);
-      else if (/^!leave\b/i.test(msg)) Tanks.leaveCmd(login);
-      else if (Store.byName(msg)) Store.use(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], Store.byName(msg));          // 🐸 !frog, !beaver…: that fighter, by its name
-      else if (/^!salvageleaderboard\b/i.test(msg)) { if (Scrap.boardOk("salvage")) Scrap.salvBoard(); }
-      else if (/^!uniform\s*[01]\b/i.test(msg)) Scrap.uniformCmd(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], +/[01]/.exec(msg.slice(8))[0]);
-      else if (/^!(mysalvage|balance)\b/i.test(msg)) Scrap.bubble(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      else if (/^!flac?k\b/i.test(msg) || /(^|\s)kruuuuCrosshair1(\s|$)/i.test(msg)) Flak.order(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);
-      else if (/^!(green|blue)\b/i.test(msg)) Scrap.pick(login, msg.slice(1).split(/\s/)[0].toLowerCase());          // their !scroop soldier's color
-      else if (/^!(scroop|scoop|salvage)\b/i.test(msg) || msg.includes("kruuuuCatch1")) { if (/^!salvage\b/i.test(msg)) Scrap.bubble(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]]);          // (!salvage: their salvage bubble too)
-        Scrap.dig(tags["display-name"] || login, login, tags.color || chatColors[tags["user-id"]]); }   // lurkers can scroop without leaving the tower
-      else Lurk.leave(login);
+      this.command(login, tags["display-name"] || login, tags.color || chatColors[tags["user-id"]], msg, (tags.badges || "").includes("broadcaster/"));
       return;
     }
     // (a Twitch watch streak shared in chat: ours carries on from it if it's higher, and the higher of the two is shown)
@@ -14598,7 +14610,7 @@ const ChatBox = {
   reset() { this.put({ x: this.DEF.x, y: this.DEF.y, w: this.DEF.w, h: this.DEF.h }); this.cur = null; this.layout(); this.show(true); },
   // ⬆ / ⬇ from the app: up or down by dy, kept on the screen, and saved
   shift(dy) { const c = this.box(); this.box({ y: Math.max(0, Math.min(1440 - c.h, c.y + (+dy || 0))) }); this.put(this.cur); },
-  connect() { const c = this.get(); ChatFeed.start({ twitch: c.twitch || (Live && Live.login) || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }, m => this.add(m)); },
+  connect() { const c = this.get(); ChatFeed.start({ twitch: c.twitch || (Live && Live.login) || "", kickRoom: c.kickRoom || "", kickKey: c.kickKey || "", kickCluster: c.kickCluster || "" }, m => { if (m && m.src === "kick") try { Chat.kickLine(m); } catch (e) { console.error(e); } this.add(m); }); },
   // names the app's Chat settings says to keep off the floating chat (their emotes don't float up either)
   hidden(m) { const h = this.get().hide || []; return h.length > 0 && [m.login, m.name].some(x => x && h.includes(String(x).trim().toLowerCase())); },
   // the streamer's own messages that are kept off the floating chat: any that contain "has won" (the winner lines their
@@ -14837,7 +14849,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "01c715e", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "641987c", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
