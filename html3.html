@@ -10214,17 +10214,12 @@ const Tanks = {
     if (U.slash) { const a = now - U.slash; if (a < 460) { const k = a / 460, x = U.ex, y = U.ge - U.He * .5, L = Math.max(U.we, U.He) * .75; g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; g.globalAlpha = 1 - k * k;
         for (let j = -1; j <= 1; j++) { const d = Math.min(1, a / 110), ox = j * L * .26; g.strokeStyle = "#ef4444"; g.lineWidth = 20; g.beginPath(); g.moveTo(x + ox - dir * L * .45, y - L * .5); g.lineTo(x + ox - dir * L * .45 + dir * L * .9 * d, y - L * .5 + L * d); g.stroke(); g.strokeStyle = "#ffffff"; g.lineWidth = 7; g.stroke(); }
         g.restore(); } } },
-  // the ⭐ beside its health: its super is still there to use. Drawn here, in the channel logo's colours (a star, lime
-  // green into purple, on the logo's starry black disc, with a gold ring): the picture maker cuts pictures out of a
-  // green or a magenta screen, so it can't make one that has both that green and that purple in it
-  supIcon(g, x, y, S, now) { const k = 1 + .03 * Math.sin(now / 260), R = S / 2, lw = Math.max(2.5, S * .085), r = R * .74;
-    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = "round";
-    g.fillStyle = "#06050c"; g.beginPath(); g.arc(0, 0, R, 0, 6.283); g.fill();
-    g.fillStyle = "rgba(255,255,255,.75)"; [[-.56, -.36], [.5, -.5], [.64, .3], [-.44, .58], [.04, -.74], [-.72, .12], [.3, .66]].forEach(q => g.fillRect(q[0] * R, q[1] * R, 1.6, 1.6));
-    const au = g.createLinearGradient(-R, -R, R, R); au.addColorStop(0, "#fff0a8"); au.addColorStop(.35, "#ffc928"); au.addColorStop(1, "#d18f00"); g.strokeStyle = au; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, R - lw / 2, 0, 6.283); g.stroke();
-    const P = new Path2D(); for (let j = 0; j < 10; j++) { const an = j * Math.PI / 5 - Math.PI / 2, q = j % 2 ? r * .47 : r; j ? P.lineTo(Math.cos(an) * q, Math.sin(an) * q + r * .05) : P.moveTo(Math.cos(an) * q, Math.sin(an) * q + r * .05); } P.closePath();
-    const gr = g.createLinearGradient(-r, r * .28, r, -r * .28); gr.addColorStop(0, "#a2db3e"); gr.addColorStop(.46, "#86c547"); gr.addColorStop(.54, "#6a1b9a"); gr.addColorStop(1, "#4a1178");
-    g.fillStyle = gr; g.fill(P); g.strokeStyle = "rgba(255,255,255,.3)"; g.lineWidth = 1; g.stroke(P); g.restore(); },
+  // the ⭐ beside its health: its super is still there to use. A plain golden star, with a thin dark edge so it shows up on anything
+  supIcon(g, x, y, S, now) { const k = 1 + .03 * Math.sin(now / 260), R = S / 2, r = R * .98;
+    g.save(); g.translate(x, y + R * .06); g.scale(k, k); g.lineJoin = "round";
+    const P = new Path2D(); for (let j = 0; j < 10; j++) { const an = j * Math.PI / 5 - Math.PI / 2, q = j % 2 ? r * .48 : r; P[j ? "lineTo" : "moveTo"](Math.cos(an) * q, Math.sin(an) * q); } P.closePath();
+    g.strokeStyle = "#111827"; g.lineWidth = 4; g.stroke(P);
+    const au = g.createLinearGradient(-R * .5, -R, R * .5, R); au.addColorStop(0, "#fff0a8"); au.addColorStop(.4, "#ffc928"); au.addColorStop(1, "#e09a00"); g.fillStyle = au; g.fill(P); g.restore(); },
   // how likely its shot is to hit: best at full health, lower as it's worn, lower with no tracks, far lower with no turret
   aim(t) { return .85 * (.45 + .55 * t.hp) * (t.tracks ? 1 : .7) * (t.turret ? 1 : .7); },          // (tracked, or turret on fire: each takes 30% off its chance to hit)
   // OBS: a shot, decided
@@ -14859,7 +14854,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "1103550", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "d0466dd", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
