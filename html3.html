@@ -10000,18 +10000,25 @@ const Tanks = {
      and drawn effects do it all. The flock, the parade and the herd use pictures there already are (the mango's
      bird flying, the penguin's belly slide, the buffalo's stampede). */
   SUPN: { tank: "GIANT SHELL", bunny: "MEGA STOMP", snowman: "AVALANCHE", santa: "CANDY CANE LANCE", tree: "STAR STRIKE", bananaf: "BANANA BOOMERANG", mangof: "FLOCK ATTACK", penguinf: "PENGUIN PARADE", buffalo: "HERD STAMPEDE", wolf: "WEREWOLF", trex: "GIANT CHOMP", beaver: "LOG AVALANCHE", catapult: "FLAMING BOULDER", rhino: "LIGHTNING RAM", frog: "BELLY FLOP", washer: "LAUNDRY TWISTER", alien: "UFO FLEET", duck: "FLYING V", meow: "ROYAL BARRAGE" },
-  supr: null,
+  supr: null, supQ: null, supW: null,
+  // the super that was asked for while the other's was playing: straight after it (unless its fighter was knocked out by it)
+  supNext(now) { if (this.supr) return;
+    if (this.supW) { const a = this.supW; this.supW = null; if (now - a.at < 6000) this.superGo(...a.a); return; }          // (the touchpad copy, a moment behind OBS)
+    const Q = this.supQ; if (!Q) return; const t = this.slots[Q.s], e = this.slots[1 - Q.s];
+    if (!t || t.k !== Q.k || t.dead || t.leaving || !t.sup || !e || e.dead || e.leaving) { this.supQ = null; return; }
+    if (!this.inPlace(t) || !this.inPlace(e) || (this.barrel && !this.barrel.boomAt)) { if (now - Q.at > 15000) this.supQ = null; return; }
+    this.supQ = null; this.superCmd(Q.k); },
   superCmd(login) { if (MIRROR) return; const k = String(login || "").toLowerCase(), s = this.slots.findIndex(t => t && t.k === k && !t.dead); if (s < 0) return;
     const t = this.slots[s], e = this.slots[1 - s], now = performance.now(), no = m => { this.say(t, m); Mirror.fwd("tank.say", [s, m]); }, inPlace = x => this.inPlace(x);
     if (!t.sup) return no("⭐ super already used this battle");
     if (!e || e.dead || e.leaving || t.leaving || !inPlace(t) || !inPlace(e) || now < (t.intro || 0)) return no("⭐ the super needs a battle under way");
     if (this.barrel && !this.barrel.boomAt) return no("⭐ after the oil barrel");
-    if (this.supr) return no("⭐ wait for the other super to finish");
+    if (this.supr) { this.supQ = { s, k, at: now }; return no("⭐ You're up next!"); }          // (the other's super is playing: theirs goes straight after it, supNext)
     // a critical's damage, and a critical's chance of a trouble (the same sums as decide)
     const dmg = Math.round(rand(.2, .32) * 100) / 100, r = Math.random(), brk = e.tracks && r < .15 * 1.8 ? "tracks" : e.turret && e.hp - dmg < .6 && r < .4 * 1.8 ? "turret" : "";
     const kfx = Math.round(e.hp * 100) - Math.round(dmg * 100) <= 0 ? Store.killFx(t.k) : "";
     this.superGo(s, dmg, brk, kfx); Mirror.fwd("tank.super", [s, dmg, brk, kfx]); },
-  superGo(s, dmg, brk, kfx) { const t = this.slots[s], e = this.slots[1 - s]; if (t && t.skin === "frog") kfx = ""; if (!t || !e || t.dead || this.supr) return; const now = performance.now(), sk = t.bunny ? t.skin || "bunny" : "tank", dir = s ? -1 : 1;
+  superGo(s, dmg, brk, kfx) { const t = this.slots[s], e = this.slots[1 - s]; if (t && t.skin === "frog") kfx = ""; if (MIRROR && t && this.supr) { this.supW = { a: [s, dmg, brk, kfx], at: performance.now() }; return; } if (!t || !e || t.dead || this.supr) return; const now = performance.now(), sk = t.bunny ? t.skin || "bunny" : "tank", dir = s ? -1 : 1;
     const z = this.size(t), ze = this.size(e), Ht = t.bunny ? this.H * this.bun(t) : this.H, He = e.bunny ? this.H * this.bun(e) : this.H, hx = this.cx(t), ex = this.cx(e), gy = this.GY + this.sideY(t), ge = this.GY + this.sideY(e);
     const U = this.supr = { s, k: t.k, sk, at: now, dmg: +dmg || 0, brk: brk || "", kfx: kfx || "", hit: false, dir, w: z.w, H: Ht, we: ze.w, He, hx, ex, gy, ge, n: [] };
     t.sup = false; t.last = e.last = now; this.pop(t, "⭐ " + this.SUPN[sk] + "!", "#fde047", now);
@@ -10420,7 +10427,7 @@ const Tanks = {
       if (this.busy()) requestAnimationFrame(step); else { this.running = false; g.clearRect(0, 0, 2560, 1440); } };
     requestAnimationFrame(step); },
   tick(now, dt) {
-    this.crushTick(now, dt); this.superTick(now);
+    this.crushTick(now, dt); this.superTick(now); this.supNext(now);
     this.slots.forEach(t => { if (!t) return;
       if (t.aimUntil && now > t.aimUntil) { t.aimTo = 0; t.aimUntil = 0; } const aT = t.aimTo || 0; if (aT || t.aimA) { t.aimA = (t.aimA || 0) + (aT - (t.aimA || 0)) * Math.min(1, dt * 7); if (!aT && t.aimA < .004) t.aimA = 0; }          // (its gun turning down to the barrel and back)
       if (t.skin === "wolf") { const p = !!this.pupNow(t); if (t.pupX !== undefined && p !== t.pupX && !t.park && !t.leaving) t.x += (t.s ? 1 : -1) * (p ? this.pupOff(t) : -(t.pupO || 0)); t.pupX = p; if (p) t.pupO = this.pupOff(t); }          // (🐺 it's a puppy now, by its edge; or a wolf again, back in its place)
@@ -10466,7 +10473,7 @@ const Tanks = {
     if (!MIRROR) this.slots.forEach(t => { const e = t && this.slots[1 - t.s]; if (!t || !e || t.dead || e.dead || t.leaving || e.leaving) return;
       const inPlace = x => this.inPlace(x); if (!inPlace(t) || !inPlace(e)) { t.nextShot = Math.max(t.nextShot, now + 1200); return; }
       if (this.barrel && !this.barrel.boomAt) { t.nextShot = Math.max(t.nextShot, now + 1500); return; }          // (an oil barrel out: it's shot first)
-      if (this.supr) { t.nextShot = Math.max(t.nextShot, now + 900); return; }          // (⭐ a super move playing: nobody fires until it's done)
+      if (this.supr || this.supQ) { t.nextShot = Math.max(t.nextShot, now + 900); return; }          // (⭐ a super move playing: nobody fires until it's done)
       if (now >= t.nextShot && !this.shells.some(sh => sh.s === t.s)) { t.nextShot = now + rand(2400, 3600); t.last = e.last = now; const a = this.decide(t, e); this.fire(...a); Mirror.fwd("tank.fire", a); } });
     for (let i = this.shells.length - 1; i >= 0; i--) { const sh = this.shells[i], k = (now - sh.at) / sh.dur;
       if (sh.ric && !MIRROR) {                                 // a bounced shell on its way up: does its path since the last frame pass through the plane?
@@ -14852,7 +14859,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "986a129", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "1103550", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
