@@ -9674,7 +9674,7 @@ const Tanks = {
     for (let i = 0; i < 14; i++) this.fx.push({ k: "spark", x: this.cx(t) + rand(-100, 100), y: this.sideY(t) + this.GY - rand(20, this.H), vx: rand(-150, 150), vy: rand(-300, -60), at: performance.now(), life: rand(400, 800), c: team === "blue" ? "#60a5fa" : "#4ade80" });
     if (!MIRROR) Mirror.fwd("tank.team", [k, team]); },
   // ---- what happens (in OBS and the copy alike)
-  add(s, k, name, color, team, streak, bunny) { this.prep(team); this.artWarm({ bunny: !!this.skinOf(bunny), skin: this.skinOf(bunny), team }); const now = performance.now(), o = this.slots[1 - s]; if (o) { o.spent = 0; o.spentD = 0; o.rep = this.REPAIRS; o.sup = true; o.bonus = false; o.park = false; o.parkAt = 0; o.intro = now + 5000; o.nextShot = Math.max(o.nextShot, now + 5200); }           // (a parked winner drives back in to fight)
+  add(s, k, name, color, team, streak, bunny) { this.prep(team); this.artWarm({ bunny: !!this.skinOf(bunny), skin: this.skinOf(bunny), team }); const now = performance.now(), o = this.slots[1 - s]; if (o) { o.spent = 0; o.spentD = 0; o.rep = this.REPAIRS; o.sup = true; o.bonus = o.gold = false; o.park = false; o.parkAt = 0; o.intro = now + 5000; o.nextShot = Math.max(o.nextShot, now + 5200); }           // (a parked winner drives back in to fight)
     // OBS: the app says which of this team's tank pictures OBS doesn't have (they show as the other team's, or stand-ins)
     if (!MIRROR) { const miss = ChefArt.NAMES.filter(n => n.startsWith("tank_" + team) && (n === "tank_" + team || n.startsWith("tank_" + team + "_")) && !ChefArt.sprites[n]);
       if (miss.length && window.remoteSend) window.remoteSend({ cmd: "artMissing", what: "🪖 The " + team + " team's tank", names: miss }); }
@@ -10292,7 +10292,7 @@ const Tanks = {
     const bT = sh.brk === "tracks" && e.tracks, bU = sh.brk === "turret" && e.turret; if (e.bunny) { if (bT) e.tracks = false; if (bU) e.turret = false; }
     if (!sh.bowl) this.anim(e, e.bunny && !sh.carrot && this.sp(this.pf(e) + "_shellhit") ? "shellhit" : sh.kind === "heavy" ? "heavyhit" : "hit", now);          // (🐰 hit by a tank's shell, not a carrot: its own animation)          // (🐺 its bowl took the hit, not the wolf: no flinch, it just gets drenched)
     this.pop(e, (sh.sup ? "SUPER " : "") + (sh.kind === "heavy" ? "CRITICAL! " : "") + "−" + Math.round(sh.dmg * 100) + "%", sh.kind === "heavy" ? "#f87171" : "#fde68a", now);
-    if (sh.bonus) { const t = this.slots[sh.s]; if (t && !t.dead) { t.rep = (t.rep || 0) + 1; t.repAt = now; this.pop(t, "🔧 +1 REPAIR!", "#a3e635", now); } }
+    if (sh.bonus) { const t = this.slots[sh.s]; if (t && !t.dead) { t.rep = (t.rep || 0) + 1; t.repAt = t.goldAt = now; t.gold = true; } }
     if (bT) { e.tracks = false; this.part(e, "tracks", now); }
     if (bU) { e.turret = false; this.part(e, "turret", now); }
     if (e.hp <= 0) this.kill(e, now, sh.kfx); },
@@ -10308,7 +10308,7 @@ const Tanks = {
       if (w && !w.dead) this.refund(w);          // (🔧 the winner's repairs this battle are paid back)
       if (w && !w.dead) setTimeout(() => { if (this.slots[w.s] !== w || w.dead) return;                                  // the battle's over: the winner is back to 100% (or leaves, if they asked to)
         if (!MIRROR && w.wantLeave) { w.leaving = true; Mirror.fwd("tank.go", [w.s]); return; }
-        if (!w.leaving) { w.rep = this.REPAIRS; w.sup = true; w.bonus = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%" + (w.refunded ? " · 🔧 repair scrap returned +" + fmt(w.refunded) : "")); w.refunded = 0; if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, eat ? eat + 3000 : 1800);
+        if (!w.leaving) { w.rep = this.REPAIRS; w.sup = true; w.bonus = w.gold = false; w.hp = 1; w.tracks = w.turret = true; w.tgone = false; w.parts = []; w.play = null; this.say(w, "🏆 back to 100%" + (w.refunded ? " · 🔧 repair scrap returned +" + fmt(w.refunded) : "")); w.refunded = 0; if (!this.slots[1 - w.s] || this.slots[1 - w.s].dead) w.park = true; } }, eat ? eat + 3000 : 1800);
       // the winner's loot, as for !flak: over the winning tank. And their salvage counts up under their win streak (once
       // they're back to 100% and waiting, their win streak showing)
       if (w && !w.dead) this.tankLoot(w, 1, eat ? eat + 3100 : 1900); }
@@ -10332,9 +10332,15 @@ const Tanks = {
   cx(t) { return t.x + (t.s ? -1 : 1) * this.size(t).w / 2; },             // its middle (x is the edge it sits against)
   art(t, moving) { const a = this.sp("tank_" + t.team), d = this.sp("tank_" + t.team + "_drive"); return { still: a, drive: moving ? d : null }; },
   // a picture; if this team's tank picture isn't there but the other team's is, that one (better than the stand-in)
+  // the wrench picture in gold: its own light and dark kept, all its colour turned golden. Made once for each picture
+  goldOf(im, w, h) { if (this.gw && this.gw.im === im) return this.gw.c; const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.drawImage(im, 0, 0, w, h, 0, 0, w, h); x.globalCompositeOperation = "color"; x.fillStyle = "#ffb800"; x.fillRect(0, 0, w, h); x.globalCompositeOperation = "soft-light"; x.fillStyle = "#ffe27a"; x.fillRect(0, 0, w, h); x.globalCompositeOperation = "overlay"; x.globalAlpha = .55; x.fillStyle = "#ffc928"; x.fillRect(0, 0, w, h); x.globalAlpha = 1; x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0, w, h, 0, 0, w, h); this.gw = { im, c }; return c; },
+  // 🔧 the bonus repair's just been won: it pops up in gold over their name, for 4 seconds
+  goldPop(g, t, cx, ny, now) { const e = now - (t.goldAt || -1e9); if (e < 0 || e > 4000) return; const k = e < 260 ? .3 + .95 * (e / 260) : e < 420 ? 1.25 - .25 * (e - 260) / 160 : 1 + .025 * Math.sin(e / 170), txt = "BONUS REPAIR!", y = ny - (t.say && now - t.sayAt < 3500 ? 108 : 68) - Math.min(1, e / 500) * 6;
+    g.save(); g.globalAlpha *= Math.min(1, e / 120, (4000 - e) / 500); g.font = "900 46px 'Segoe UI', sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; const tw = g.measureText(txt).width, W = tw + 62, x = Math.max(W * .63, Math.min(2560 - W * .63, cx)); g.translate(x, y); g.scale(k, k); this.wrench(g, -W / 2 + 24, -2, 52, true);
+    g.lineJoin = "round"; g.lineWidth = 9; g.strokeStyle = "#000"; g.strokeText(txt, -W / 2 + 62, 0); const l = g.createLinearGradient(0, -22, 0, 22); l.addColorStop(0, "#fff3b0"); l.addColorStop(.45, "#ffd23a"); l.addColorStop(1, "#f0a400"); g.fillStyle = l; g.fillText(txt, -W / 2 + 62, 0); g.restore(); },
   // a repair wrench, S px across at (x, y): the art piece (tank_wrench), or a drawn one until it's made
   wrench(g, x, y, S, gold) { const a = this.sp("tank_wrench");
-    if (a) { const iw = a.img.naturalWidth / (a.frames || 1), ih = a.img.naturalHeight, k = S / Math.max(iw, ih); if (gold) { g.shadowColor = "#fde047"; g.shadowBlur = 10; } g.drawImage(a.img, 0, 0, iw, ih, x - iw * k / 2, y - ih * k / 2, iw * k, ih * k); g.shadowBlur = 0; return; }
+    if (a) { const iw = a.img.naturalWidth / (a.frames || 1), ih = a.img.naturalHeight, k = S / Math.max(iw, ih); if (gold) { g.shadowColor = "#ffb300"; g.shadowBlur = 9; } g.drawImage(gold ? this.goldOf(a.img, iw, ih) : a.img, 0, 0, iw, ih, x - iw * k / 2, y - ih * k / 2, iw * k, ih * k); g.shadowBlur = 0; return; }
     g.save(); g.translate(x, y); g.rotate(-Math.PI / 4); const u = S / 30; g.lineJoin = "round"; g.lineWidth = 3 * u; g.strokeStyle = "#000"; g.fillStyle = gold ? "#fde047" : "#cbd5e1";
     const P = new Path2D(); P.rect(-10 * u, -2.6 * u, 15 * u, 5.2 * u); P.arc(8 * u, 0, 6.5 * u, .55, Math.PI * 2 - .55); P.lineTo(8 * u, 0); P.closePath(); P.moveTo(-8 * u, 0); P.arc(-10.5 * u, 0, 4.2 * u, 0, Math.PI * 2);
     g.stroke(P); g.fill(P); g.fillStyle = "#000"; g.beginPath(); g.arc(-10.5 * u, 0, 1.5 * u, 0, 7); g.fill(); g.restore(); },
@@ -12942,12 +12948,13 @@ const Tanks = {
     if (!t.park && !(now < (t.intro || 0))) {                                            // (parked, waiting for the next battle: its name and win streak)
     g.fillStyle = "#000b"; g.fillRect(cx - bw / 2 - 4, ny + 26, bw + 8, 22); g.fillStyle = t.hp > .6 ? "#4ade80" : t.hp > .3 ? "#facc15" : "#ef4444"; g.fillRect(cx - bw / 2, ny + 30, bw * Math.max(0, t.hp), 14);
     g.font = "800 22px 'Segoe UI', sans-serif"; g.fillStyle = "#fff"; g.fillText(Math.round(t.hp * 100) + "%" + this.stat(t), cx, ny + 64);
-    { // their repairs left: wrenches to the left of the health number (used ones are faint; the bonus one comes in gold)
+    { // their repairs left: wrenches to the left of the health number (used ones are faint; the bonus one is golden, and is the last to be used)
       const txt = Math.round(t.hp * 100) + "%" + this.stat(t), tw = g.measureText(txt).width, n = Math.max(this.REPAIRS, t.rep || 0), S = 36, x0 = cx - tw / 2 - 10 - n * S;
-      for (let i = 0; i < n; i++) { const has = i < (t.rep || 0), gold = has && i >= this.REPAIRS, fresh = gold && now - (t.repAt || 0) < 900 ? 1 + .5 * Math.sin((now - t.repAt) / 900 * Math.PI) : 1;
+      for (let i = 0; i < n; i++) { const has = i < (t.rep || 0), gold = has && (t.gold ? i === t.rep - 1 : i >= this.REPAIRS), fresh = gold && now - (t.repAt || 0) < 900 ? 1 + .5 * Math.sin((now - t.repAt) / 900 * Math.PI) : 1;
         g.globalAlpha = has ? 1 : .22; this.wrench(g, x0 + i * S + S / 2, ny + 63, S * fresh, gold); } g.globalAlpha = 1;
       if (t.sup) { this.supIcon(g, cx + tw / 2 + 10 + 16, ny + 66, 31, now);          // (its top is under the health bar (which ends at ny + 48), its bottom level with the wrenches', and it's clear of the text: no glow round it, so nothing spills over)
         g.font = "800 22px 'Segoe UI', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; } } }          // (⭐ its super move, still to use: on the other side from the wrenches; gone once it's used)
+    if (t.goldAt) this.goldPop(g, t, cx, ny, now);
     if (t.say && now - t.sayAt < 3500) { const a2 = Math.min(1, (3500 - (now - t.sayAt)) / 400); g.globalAlpha = a2; g.font = "800 30px 'Segoe UI', sans-serif"; g.lineWidth = 6; const hw = g.measureText(t.say).width / 2 + 14, sx = Math.max(hw, Math.min(g.canvas.width - hw, cx)); g.strokeText(t.say, sx, ny - 46); g.fillStyle = "#fde68a"; g.fillText(t.say, sx, ny - 46); g.globalAlpha = 1; }
     g.restore(); },
   // stand-in until the art is made (facing right): tracks, hull in the team color, turret and gun
@@ -14885,7 +14892,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "bf81590", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "88f02ea", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
