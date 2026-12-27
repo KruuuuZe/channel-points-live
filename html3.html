@@ -324,16 +324,18 @@ body.nfon #salvbar{top:213px}
 .nfbx .tx .t2{font-size:112px;color:#f4ffe0;text-shadow:0 0 18px #a855f7aa,0 4px 0 #000} .nfbx .t2 b{font:inherit;color:#b6f23c;text-shadow:0 0 16px #84cc1699,0 4px 0 #000;margin-right:.28em}
 .stbx .srow{position:relative;height:104px;padding:0 36px;display:flex;align-items:center;gap:26px}
 .stbx .srow + .srow{border-top:2px solid #1fd15e55}
-.stbx .vp{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}          /* (a row's window: four things across) */
-.stbx .vp.sc{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent 100%)}
-.stbx .tr{display:flex;align-items:center;height:100%;will-change:transform}
-.stbx .it{flex:none;box-sizing:border-box;padding:0 10px 0 16px;display:flex;align-items:center}
-.stbx .iti{display:inline-flex;align-items:center;gap:12px;white-space:nowrap;transform-origin:0 50%;flex:none}
+.stbx .vp{flex:1;min-width:0;height:100%;position:relative}
+.stbx .tr{display:flex;align-items:center;gap:8px;height:100%}
+.stbx .it{flex:1 1 0;min-width:0;box-sizing:border-box;border-radius:16px;background:#ffffff0d;border:2px solid #c084fc40;display:flex;align-items:center}
+.stbx .iti{display:flex;align-items:center;width:100%;height:100%;box-sizing:border-box;min-width:0}
 .stbx .no{font:900 44px/1 "Segoe UI",Arial,sans-serif;color:#b6f23c;text-shadow:0 0 12px #65a30d}
 .stbx .ic{width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;filter:drop-shadow(0 0 10px #a855f7aa)} .stbx .ic img{width:100%;height:100%;object-fit:contain}
-.stbx .nm{font:900 40px/1 "Segoe UI",Arial,sans-serif;color:#eef7d8;text-shadow:0 3px 0 #000}
-.stbx .co{font:900 36px/1 "Segoe UI",Arial,sans-serif;color:#c084fc;text-shadow:0 0 10px #7c3aed}
+.stbx .nm{font:900 30px/1.04 "Segoe UI",Arial,sans-serif;color:#eef7d8;text-shadow:0 3px 0 #000;min-width:0} .stbx .nm i{font-style:normal;color:#fde047}
+/* (the top row: a number, an icon and a name side by side; the shelf: a big icon, its name, its number) */
+.stbx .srow.s1{height:100px;padding:0 26px;gap:16px} .stbx .it.i1{height:82px} .stbx .i1 .iti{gap:9px;padding:0 6px 0 12px} .stbx .i1 .no{font-size:38px} .stbx .i1 .ic{width:58px;height:58px;font-size:48px;flex:none} .stbx .i1 .nm{flex:1;font-size:var(--f,31px)}
+.stbx .srow.s2{height:214px;padding:0 26px;gap:16px} .stbx .it.i2{height:200px} .stbx .i2 .iti{flex-direction:column;justify-content:space-between;padding:5px 3px 7px} .stbx .i2 .ic{order:0;width:var(--ic,100px);height:var(--ic,100px);font-size:calc(var(--ic,100px)*.84);flex:none} .stbx .i2 .nm{order:1;width:100%;flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:var(--f,25px)} .stbx .i2 .no{order:2;font-size:38px;line-height:.95}
 .stbx .hd{flex:none;white-space:nowrap;font:900 44px/1 "Segoe UI Black","Segoe UI",Arial,sans-serif;letter-spacing:.05em;background:linear-gradient(90deg,#c6f432,#7ad33a 55%,#3fb04a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000);line-height:1.05;font-size:38px}
+.stbx .hd{font-size:31px;letter-spacing:.02em;line-height:1.14} .stbx .hd b{font:900 27px/1.2 "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#fde047;-webkit-text-fill-color:#fde047}
 .stbx .how{flex:none;font:800 30px/1.2 "Segoe UI",Arial,sans-serif;color:#c084fc;white-space:nowrap}
 .stbx .srow.hw{height:58px;justify-content:center}          /* (how to buy and use: one line along the bottom) */ .stbx .how b{color:#b6f23c}
 .stbx .dot{width:12px;height:12px;border-radius:50%;background:#1fd15e;box-shadow:0 0 12px #1fd15e;flex:none}
@@ -3168,7 +3170,7 @@ Scrap.start();
    - kill effects: when your tank lands the shot that destroys the other tank, that tank goes out your way
    - scroop upgrades: each hammer hit on a scrap pile flashes fire or lightning */
 const Store = {
-  KEY: "kzStore", SHOW: 15000,
+  KEY: "kzStore", SHOW: 10000,          // (SHOW: how long the banner stays up)
   ITEMS: [
     { id: "banana", kind: "kill", name: "Banana Burst", what: "your kill turns their tank into exploding bananas", cost: 3000, icon: "icon_banana", emo: "🍌" },
     { id: "mango", kind: "kill", name: "Mango Blast", what: "your kill bursts their tank into flying mangoes", cost: 3000, icon: "icon_mango", emo: "🥭" },
@@ -3316,39 +3318,28 @@ const Store = {
     say(); b.append(el("b", null, name), tx); box.append(b); const iv = setInterval(say, 250);
     b.animate([{ transform: "translateY(-40px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1, offset: .06 }, { transform: "none", opacity: 1, offset: .92 }, { transform: "translateY(-20px)", opacity: 0 }], { duration: 5000, easing: "ease-out", fill: "forwards" });
     setTimeout(() => { clearInterval(iv); b.remove(); }, 5050); },
-  /* !store: a banner drops in along the very top, in three rows: the tank kill effects, the scroop effects, the tank
-     fighters (each thing numbered, with its icon and price), a row's title at its left end; and how to buy and use in
-     one line along the bottom. A row shows FOUR things at a time, in four equal columns. A row with more than four waits 3 seconds on its
-     first four, then slides slowly to the left (about 1.8 seconds a thing) until its last one is in view, and stops
-     there. The banner stays until every row has shown everything: once the last thing is in view it stays 5 seconds
-     more, then breaks like glass and drops away (10 seconds in all if no row has more than four). */
-  PER: 4, HOLD0: 3000, STEP: 1800, LAST: 5000,
+  /* !store: a banner drops in along the very top with EVERYTHING in the store on it at once, nothing moving. Two rows: the tank kill effects and
+     the scroop effects side by side (number, icon, name), and under them all the tank fighters on one long shelf (a big icon, the name, the
+     number). Each group costs the same, so its price is said once, under its title. How to buy and use is in one line along the bottom.
+     10 seconds, then it breaks like glass and drops away. More fighters: the shelf's places just get a little narrower. */
+  PER: 4,
   show(fromObs) { if (!fromObs && !MIRROR) Mirror.fwd("store.show", []); NewFighter.off();
     const box = $("#storebox"); if (!box) return; const ok = n => { const a = ChefArt.sprites[n]; return a && a.img && a.img.complete && a.img.naturalWidth ? a : null; };
     clearTimeout(this.t); clearTimeout(this.gt); if (this.sh) { this.sh.remove(); this.sh = null; } box.classList.remove("sand", "on");
-    const row = (title, kind) => { let h = '<div class="srow"><span class="hd">' + title + '</span><div class="vp"><div class="tr">';
-      this.ITEMS.forEach((it, i) => { if (!kind.split(",").includes(it.kind)) return; const a = ok(it.icon);
-        h += '<span class="it"><span class="iti"><span class="no">' + (i + 1) + '.</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + '</span><span class="co">' + fmt(it.cost) + "</span></span></span>"; });
-      return h + "</div></div></div>"; };
-    box.innerHTML = '<div class="bx"></div>' + row("💥 TANK KILL<br>EFFECTS", "kill") + row("🔨 SCROOP<br>EFFECTS", "scroop") + row("🎖 TANK<br>FIGHTERS", "skin") +       // (the 10,000 ones: a third row)
-      '<div class="srow hw"><span class="how">Buy: <b>!buy #</b> (e.g. <b>!buy 1</b>) · prices are in salvage · <b>!use #</b> or <b>!name</b> (e.g. <b>!frog</b>) to switch · <b>!off</b> / <b>!random</b> tank or scroop · <b>!off skin</b> for a tank · <b>!mine</b></span></div>';
-    // the rows line up: every title the same width, so the windows beside them match; each thing gets a quarter of its
-    // window, and all of them are drawn at one size: the size at which the longest of them fits its quarter
-    const rows = [...box.querySelectorAll(".srow:not(.hw)")], sc0 = box.getBoundingClientRect().width / 2560 || 1, hdW = Math.ceil(Math.max(...rows.map(r => r.querySelector(".hd").getBoundingClientRect().width)) / sc0) + 2; let extraMax = 0, k = 1;          // (sc0: the touchpad copy is shown smaller, and that measure is of what's shown)
-    rows.forEach(r => { r.querySelector(".hd").style.width = hdW + "px"; });
-    rows.forEach(r => { const vp = r.querySelector(".vp"), its = [...r.querySelectorAll(".it")], slot = vp.clientWidth / this.PER; r._slot = slot; r._extra = Math.max(0, its.length - this.PER); extraMax = Math.max(extraMax, r._extra);
-      its.forEach(it => { it.style.width = slot + "px"; k = Math.min(k, (slot - 26) / Math.max(1, it.firstChild.offsetWidth)); }); });
-    if (k < 1) box.querySelectorAll(".iti").forEach(q => q.style.transform = "scale(" + k.toFixed(3) + ")");
+    const part = (title, kind, w) => { const its = this.ITEMS.map((it, i) => [it, i + 1]).filter(q => q[0].kind === kind), one = its.every(q => q[0].cost === its[0][0].cost);          // (a price of its own on each only if they aren't all the same)
+      return '<span class="hd">' + title + (one ? '<br><b>🔩 ' + fmt(its[0][0].cost) + " each</b>" : "") + '</span><div class="vp"><div class="tr">' + its.map(([it, n]) => { const a = ok(it.icon);
+        return '<span class="it i' + w + '"><span class="iti"><span class="no">' + n + '</span><span class="ic">' + (a ? '<img src="' + a.img.src + '">' : it.emo) + '</span><span class="nm">' + it.name + (one ? "" : " <i>" + fmt(it.cost) + "</i>") + "</span></span></span>"; }).join("") + "</div></div>"; };
+    box.innerHTML = '<div class="bx"></div><div class="srow s1">' + part("💥 KILL EFFECTS", "kill", 1) + part("🔨 SCROOPS", "scroop", 1) + '</div><div class="srow s2">' + part("🎖 TANK<br>FIGHTERS", "skin", 2) +
+      '</div><div class="srow hw"><span class="how">Buy: <b>!buy 9</b> · Switch: <b>!use 9</b> or <b>!frog</b> · Back to a tank: <b>!off skin</b> · Effects: <b>!off</b> / <b>!random</b> tank or scroop · Yours: <b>!mine</b></span></div>';
+    // everything's made to fit its place: the names in the top row all at one size, and the shelf's icons and names at the size its places allow
+    const T = [...box.querySelectorAll(".i1")], F = [...box.querySelectorAll(".i2")], fit = (l, f, min) => { const nm = l.map(e => e.querySelector(".nm")), tall = e => { const r = document.createRange(), z = e.getBoundingClientRect(); r.selectNodeContents(e); return r.getBoundingClientRect().height / (z.width / e.offsetWidth || 1) > (e.closest(".i2") ? 47 : 66) || e.parentNode.scrollHeight > e.parentNode.clientHeight + 1; }, set = () => l.forEach(e => e.style.setProperty("--f", f + "px")); set(); while (f > min && nm.some(e => e.scrollWidth > e.clientWidth + 1 || tall(e))) { f--; set(); } };
+    if (F.length) { const w = F[0].clientWidth; F.forEach(e => e.style.setProperty("--ic", Math.min(104, w - 12) + "px")); } fit(T, 31, 18); F.forEach(e => fit([e], 25, 13));
     { const hw = box.querySelector(".hw .how"), kh = Math.min(1, (2560 - 90) / Math.max(1, hw.offsetWidth)); if (kh < 1) hw.style.transform = "scale(" + kh.toFixed(3) + ")"; }
-    // a row with more than four: it slides left to show the rest (all such rows take the same time, so they arrive together)
-    const move = extraMax * this.STEP;
-    rows.forEach(r => { if (!r._extra) return; r.querySelector(".vp").classList.add("sc"); r.querySelector(".tr").animate([{ transform: "none" }, { transform: "translateX(" + Math.round(-r._extra * r._slot) + "px)" }], { duration: move, delay: this.HOLD0, easing: "ease-in-out", fill: "both" }); });
     void box.offsetWidth; box.classList.add("on"); document.body.classList.add("storeon");
     { const map = this.pics = new Map(), imgs = [...box.querySelectorAll(".ic img")]; let i = 0; const step = () => { if (this.pics !== map || i >= imgs.length) return; this.pic0(imgs[i++], map); setTimeout(step, 60); }; setTimeout(step, 900); }          // (the icons' small pictures for the break, got ready meanwhile)
-    this.t = setTimeout(() => this.glass(box), extraMax ? this.HOLD0 + move + this.LAST : 10000); },          // (5 seconds after the last thing has come into view)
+    this.t = setTimeout(() => this.glass(box), this.SHOW); },
   // the banner breaks like glass, the way the countdown timer does when it's hidden: it becomes glass-like pieces, all
-  // about the same size, which drop away one after another from the right side across to the left. No sound. (A row
-  // that had slid along is kept where it had got to.)
+  // about the same size, which drop away one after another from the right side across to the left. No sound.
   // Each piece is a small box just big enough for its shard, cut to the shard's shape, holding ONLY what shows through
   // it: the banner's starry backing, and copies of the few things (a title, a thing or two, the bottom line) that reach
   // into it, set where they stood. (Not a copy of the whole banner per piece: a hundred whole banners, each with every
@@ -3376,7 +3367,7 @@ const Store = {
     rows.forEach(r => { r.its = r.its.filter(it => it.q.x < r.q.x + r.q.w && it.q.x + it.q.w > r.q.x); });          // (only the things in the row's window)
     // a copy of a thing: its picture (if it has one) as a small canvas copied from one drawn once, glow and all (so a
     // piece needs no glow worked out for it as it falls)
-    const pics = this.pics || (this.pics = new Map()), P = this.PIC, pic = img => { const m = this.pic0(img, pics), c = el("canvas"); c.style.cssText = "position:absolute;left:" + -P.pad + "px;top:" + -P.pad + "px;width:" + (72 + 2 * P.pad) + "px;height:" + (72 + 2 * P.pad) + "px";
+    const pics = this.pics || (this.pics = new Map()), P = this.PIC, pic = img => { const m = this.pic0(img, pics), c = el("canvas"), z = (img.offsetWidth || 72) / 72; c.style.cssText = "position:absolute;left:" + -P.pad * z + "px;top:" + -P.pad * z + "px;width:" + (72 + 2 * P.pad) * z + "px;height:" + (72 + 2 * P.pad) * z + "px";
       if (m) { c.width = c.height = m.width; c.getContext("2d").drawImage(m, 0, 0); } else c.width = c.height = 1; return c; };
     const copy = n => { if (n.nodeType !== 1) return n.cloneNode(false); if (n.tagName === "IMG") return pic(n); const c = n.cloneNode(false); if (c.className === "ic" && n.firstElementChild && n.firstElementChild.tagName === "IMG") c.style.cssText += ";position:relative;filter:none";
       for (const k of n.childNodes) c.append(copy(k)); return c; };
@@ -14892,7 +14883,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "88f02ea", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "5819f9d", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
