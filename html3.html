@@ -8619,7 +8619,7 @@ window.onRemote = c => {
     if (!c.v && Tanks.barrel && !Tanks.barrel.boomAt) Tanks.barrel = null; }          // (turned off: a barrel already sitting there goes too)          // 🛢 oil barrels turning up by themselves: on / off
   else if (c.cmd === "scoutPos") { try { localStorage.setItem("kzScoutPos", c.v === "middle" ? "middle" : "top"); } catch (e) {} }          // ✈️ where the scout plane turns up by itself          // ⏳ the war countdown: on/off, where, how big, which war and when
   else if (c.cmd === "svidVol") SharedVid.setVol(c.vol);
-  else if (c.cmd === "svid") SharedVid.set(c.st);                              // 🔗 a shared link's video, from the app                                // 📺 live look-in, from the app                  // from the Camera page (or a tap on the bag on the touchpad)
+  else if (c.cmd === "svid") { if (c.pw) Zoom.pw = c.pw; SharedVid.set(c.st); }                              // 🔗 a shared link's video, from the app                                // 📺 live look-in, from the app                  // from the Camera page (or a tap on the bag on the touchpad)
   else if (c.cmd === "effect" && c.name === "plane") toast(Plane.toggle() ? "✈️ Plane is on: touch the touchpad" : "✈️ Plane is away", false, 2500);
   else if (c.cmd === "planeGo") Plane.go(c.x, c.y);
   else if (c.cmd === "planeTouch") Plane.touch();
@@ -8943,19 +8943,20 @@ function lootFit(o) { const w = o.offsetWidth, h = o.offsetHeight; let ww = w, u
 const SharedVid = {
   st: { on: false, item: null }, key: "", player: null, endT: 0, ytWait: null, twWait: null,
   set(st) { this.st = Object.assign({ on: false, item: null }, st || {}); if (this.st.vol != null) this.setVol(this.st.vol); const it = this.st.on && this.st.item, k = it ? it.kind + ":" + it.id + ":" + (it.n || 0) : "";
-    $("#svid").classList.toggle("on", !!it); if (k === this.key) { if (it) this.plate(it); return; } this.key = k; this.close(); if (it) this.open(it); Mirror.send(true); },
+    $("#svid").classList.toggle("on", !!it); if (k === this.key) { if (it) this.plate(it); return; } this.key = k; this.close(); this.obsNo = 0; this.volSt(""); if (it) this.open(it); Mirror.send(true); },
   close() { if (this.inFrame) { this.inFrame = false; this.obsVol(null); } clearTimeout(this.endT); clearInterval(this.cdT); clearInterval(this.clipT); this.viaVod = false; this.clipAt = 0; this.vEl = null; document.querySelectorAll("#svid .svcd").forEach(x => x.remove()); try { this.player && this.player.destroy && this.player.destroy(); } catch (e) {} this.player = null; $("#svid .box").innerHTML = ""; Float.remove(this.fl); this.fl = null; setTimeout(() => Float.sweep(), 1200); },
   // ---- a Twitch clip in Twitch's clip player can't be turned down from the page, so while one plays OBS turns this
   // overlay's own browser source down to the slider's level (through OBS WebSocket, as the Zoom Square uses), and back
   // to where it was after. (Other overlay sounds during the clip are turned down with it.) If OBS WebSocket isn't set
   // up it quietly does nothing. If the overlay reloads mid-clip, it puts the volume back when it starts.
   async obsVol(v) { if (MIRROR) return; const KEY = "svObsVol";
-    if (v == null && !localStorage.getItem(KEY)) return; if (this.obsNo && Date.now() < this.obsNo) return;
-    Zoom.quiet = true; let ok = false; try { ok = await Zoom.connect(); } finally { Zoom.quiet = false; } if (!ok) { this.obsNo = Date.now() + 600000; return; }
+    if (v == null && !localStorage.getItem(KEY)) return; if (this.obsNo && Date.now() < this.obsNo) return; const no = msg => { this.obsNo = Date.now() + 600000; this.volSt("⚠ This clip can't follow the slider: " + msg); };
+    Zoom.quiet = true; let ok = false; try { ok = await Zoom.connect(); } finally { Zoom.quiet = false; } if (!ok) return no("OBS WebSocket didn't answer (in OBS: Tools › WebSocket Server Settings), or its password isn't in the app.");
     if (!this.obsIn) { const L = await Zoom.req("GetInputList", { inputKind: "browser_source" }), me = location.href.split("?")[0].split("#")[0].replace(/\/+$/, "").split("/").pop() || "html3.html";
       for (const i of (L && L.inputs) || []) { const st = await Zoom.req("GetInputSettings", { inputName: i.inputName }); const u = st && st.inputSettings && (st.inputSettings.url || st.inputSettings.local_file || "");
         if (u && u.split("?")[0].includes(me.replace(/\.html$/, ""))) { this.obsIn = i.inputName; break; } }
-      if (!this.obsIn) { this.obsNo = Date.now() + 600000; return; } }
+      if (!this.obsIn) return no("OBS has no browser source showing this overlay."); }
+    if (v != null) { const st = await Zoom.req("GetInputSettings", { inputName: this.obsIn }); if (st && st.inputSettings && !st.inputSettings.reroute_audio) return no("in OBS, open the properties of \"" + this.obsIn + "\" and tick \"Control audio via OBS\"."); this.volSt(""); }
     let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     if (v == null) { if (saved && saved.n === this.obsIn) await Zoom.req("SetInputVolume", { inputName: this.obsIn, inputVolumeMul: saved.mul }, true); localStorage.removeItem(KEY); return; }
     if (!saved) { const r = await Zoom.req("GetInputVolume", { inputName: this.obsIn }); saved = { n: this.obsIn, mul: r && r.inputVolumeMul != null ? r.inputVolumeMul : 1 }; localStorage.setItem(KEY, JSON.stringify(saved)); }
@@ -8974,6 +8975,8 @@ const SharedVid = {
     set($("#svid .plate:not(.bot)"), String(it.from || "").trim().slice(0, 30), "Shared by");
     set($("#svid .plate.bot"), it.kind === "img" ? "" : String(it.ch || "").trim().slice(0, 30), ""); },
   vol: 1,
+  // tells the app (under the volume slider) when a clip can't be turned down, and why
+  volSt(msg) { if (msg === this.volMsg || MIRROR) return; this.volMsg = msg; if (window.remoteSend) window.remoteSend({ cmd: "svidVolSt", msg }); },
   setVol(v) { this.vol = Math.max(0, Math.min(1, +v)); if (isNaN(this.vol)) this.vol = 1; if (this.inFrame) { clearTimeout(this.ovT); this.ovT = setTimeout(() => this.obsVol(this.vol), 150); } const p = this.player; if (!p) return;
     try { if (p.setVolume && p.unMute) { p.unMute(); p.setVolume(Math.round(this.vol * 100)); } else if (p.setVolume) { p.setMuted(false); p.setVolume(this.vol); } } catch (e) {} },
   open(it) { const box = $("#svid .box");
@@ -14883,7 +14886,7 @@ window.KZDirect = function (opt) {
 (() => {
   const qs = new URLSearchParams(location.search), key = qs.get("ctl");
   if (!key || !window.WebSocket) return;
-  const PAGE = "html3", VERSION = "a3aeb90", INST = Math.random().toString(36).slice(2, 8);
+  const PAGE = "html3", VERSION = "8e007e4", INST = Math.random().toString(36).slice(2, 8);
   const QUICK = { mir: 1, rtt: 1 };                                 // sent many times a second: only the newest matters
   let said = false, direct = null;
   const seen = new Set(), seenList = [], fresh = id => { if (!id) return true; if (seen.has(id)) return false; seen.add(id); seenList.push(id); if (seenList.length > 800) seen.delete(seenList.shift()); return true; };
