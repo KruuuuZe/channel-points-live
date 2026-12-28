@@ -60,7 +60,7 @@ p{color:#a59cc4;font-size:13px;margin:0}
         if (found === v.apk) return; found = v.apk;
         txt.innerHTML = 'This is build ' + mine + '. <span class="new">Build ' + v.apk + ' is ready.</span>';
         btn.hidden = false; btn.disabled = false; btn.textContent = "⬇ Update app";
-        btn.onclick = () => { busy = true; btn.disabled = true; txt.textContent = "Starting the download…"; bridge.update(LIVE + "ChannelPoints.apk?b=" + v.apk); };
+        btn.onclick = () => { if (bridge.artBusy && bridge.artBusy() && !btn._sure) { btn._sure = 1; setTimeout(() => btn._sure = 0, 8000); txt.textContent = "Art is still being made, and updating now would stop it. Tap again to update anyway."; return; } busy = true; btn.disabled = true; txt.textContent = "Starting the download…"; bridge.update(LIVE + "ChannelPoints.apk?b=" + v.apk); };
       } else txt.textContent = "Build " + mine + " · up to date ✓";
     }).catch(() => { if (!found) txt.textContent = "This is build " + mine + ". Couldn't check for updates."; });
   };
